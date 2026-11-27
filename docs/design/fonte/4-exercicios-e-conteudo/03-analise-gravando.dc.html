@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Rigor · Gravando execução</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&amp;family=Inter:wght@400;500;600&amp;display=swap">
+<style>
+body{margin:0;background:#0A0B0D}
+a{color:#FF7377}a:hover{color:#E5484D}
+input::placeholder{color:#9AA1A9}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; background: #0A0B0D; color: #F5F6F7; font-family: Inter, system-ui, sans-serif; display: flex; flex-direction: column; overflow: hidden; position: relative">
+<div style="position: absolute; inset: 0; background: #16181C; display: flex; align-items: center; justify-content: center; color: #9AA1A9; font-size: 14px">[Câmera]</div>
+<svg aria-hidden="true" style="position: absolute; left: 120px; top: 230px" width="150" height="360" viewBox="0 0 150 360" fill="none" stroke="#A8C7FA" stroke-width="3" stroke-linecap="round"><circle cx="75" cy="30" r="20"/><path d="M75 50V170M75 80L25 130M75 80L125 130M75 170L40 260L50 350M75 170L110 260L100 350"/></svg>
+<div style="position: relative; display: flex; justify-content: space-between; align-items: center; padding: 16px 8px"><a href="CoExercicio.dc.html" aria-label="Fechar" style="display: flex; align-items: center; justify-content: center; width: 44px; height: 44px"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#F5F6F7" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6L18 18M18 6L6 18"/></svg></a><span style="display: flex; align-items: center; gap: 8px; height: 32px; padding: 0 12px; border-radius: 999px; background: rgba(10,11,13,0.8); font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums"><span style="width: 8px; height: 8px; border-radius: 999px; background: #E5484D"></span>00:18</span><span style="width: 44px"></span></div>
+<div style="position: absolute; left: 20px; right: 20px; top: 84px; padding: 12px 14px; border-radius: 12px; background: rgba(10,11,13,0.85); font-size: 13px; line-height: 18px">Celular de lado, a uns 3 metros, pegando o corpo inteiro.</div>
+<div style="position: absolute; left: 0; right: 0; bottom: 40px; display: flex; flex-direction: column; align-items: center; gap: 12px"><span style="font-size: 13px; color: #F5F6F7; font-variant-numeric: tabular-nums">3 reps detectadas</span><a href="CoAnaliseResultado.dc.html" aria-label="Parar gravação" style="width: 76px; height: 76px; box-sizing: border-box; border-radius: 999px; border: 4px solid #F5F6F7; display: flex; align-items: center; justify-content: center"><span style="width: 28px; height: 28px; border-radius: 6px; background: #E5484D"></span></a></div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

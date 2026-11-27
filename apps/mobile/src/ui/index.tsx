@@ -1,0 +1,741 @@
+import { type Color, fonts, palette, type Theme } from "@rigor/design-tokens";
+import {
+  ArrowLeft,
+  Check,
+  ChevronRight,
+  type LucideIcon,
+} from "lucide-react-native";
+import { createContext, type ReactNode, useContext } from "react";
+import {
+  KeyboardAvoidingView,
+  Text as NativeText,
+  Platform,
+  Pressable,
+  ScrollView,
+  type StyleProp,
+  Switch,
+  TextInput,
+  type TextInputProps,
+  type TextProps,
+  View,
+  type ViewStyle,
+} from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
+import Svg, { Circle, Rect } from "react-native-svg";
+
+const schemes = { dark: palette("dark"), light: palette("light") };
+export const ThemeContext = createContext<Theme>("dark");
+export const useColors = () => schemes[useContext(ThemeContext)];
+export const row = {
+  flexDirection: "row",
+  alignItems: "center",
+  gap: 10,
+} as const;
+export const fill = { flex: 1 } as const;
+export function Text({
+  tone = "text",
+  size = 14,
+  weight = "regular",
+  style,
+  ...props
+}: TextProps & {
+  tone?: Color;
+  size?: number;
+  weight?: "regular" | "medium" | "semibold";
+}) {
+  const c = useColors();
+  return (
+    <NativeText
+      {...props}
+      style={[
+        {
+          color: c[tone],
+          fontSize: size,
+          lineHeight: Math.round(size * 1.43),
+          fontFamily: fonts[weight],
+        },
+        style,
+      ]}
+    />
+  );
+}
+export function Display({
+  size = 40,
+  lineHeight = Math.round(size * 1.01),
+  tone = "text",
+  style,
+  ...props
+}: TextProps & { size?: number; lineHeight?: number; tone?: Color }) {
+  const c = useColors();
+  return (
+    <NativeText
+      accessibilityRole="header"
+      {...props}
+      style={[
+        {
+          fontFamily: fonts.display,
+          fontSize: size,
+          lineHeight,
+          textTransform: "uppercase",
+          letterSpacing: size * 0.01,
+          color: c[tone],
+          includeFontPadding: false,
+        },
+        style,
+      ]}
+    />
+  );
+}
+export function Label({
+  children,
+  tone = "muted",
+}: {
+  children: ReactNode;
+  tone?: Color;
+}) {
+  return (
+    <Text
+      size={12}
+      weight="semibold"
+      tone={tone}
+      style={{ letterSpacing: 0.9, textTransform: "uppercase" }}
+    >
+      {children}
+    </Text>
+  );
+}
+export function Icon({
+  glyph: Glyph,
+  size = 20,
+  tone = "text",
+}: {
+  glyph: LucideIcon;
+  size?: number;
+  tone?: Color;
+}) {
+  return (
+    <Glyph
+      size={size}
+      color={useColors()[tone]}
+      strokeWidth={1.75}
+      accessible={false}
+      aria-hidden
+    />
+  );
+}
+export function Symbol({ width = 40 }: { width?: number }) {
+  const c = useColors();
+  return (
+    <Svg
+      width={width}
+      height={(width * 56) / 88}
+      viewBox="0 0 88 56"
+      accessibilityLabel="Rigor"
+      accessible
+    >
+      <Rect y={12} width={13} height={32} rx={2.5} fill={c.text} />
+      <Rect x={15} width={19} height={56} rx={3.5} fill={c.text} />
+      <Rect x={34} y={23} width={20} height={10} rx={1} fill={c.primary} />
+      <Rect x={54} width={19} height={56} rx={3.5} fill={c.text} />
+      <Rect x={75} y={12} width={13} height={32} rx={2.5} fill={c.text} />
+    </Svg>
+  );
+}
+export function Button({
+  label,
+  onPress,
+  variant = "primary",
+  disabled = false,
+  icon,
+  style,
+}: {
+  label: string;
+  onPress: () => void;
+  variant?: "primary" | "outline" | "ghost";
+  disabled?: boolean;
+  icon?: LucideIcon;
+  style?: StyleProp<ViewStyle>;
+}) {
+  const c = useColors();
+  const tone =
+    variant === "primary"
+      ? "onPrimary"
+      : variant === "ghost"
+        ? "muted"
+        : "text";
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityState={{ disabled }}
+      onPress={onPress}
+      disabled={disabled}
+      style={({ pressed }) => [
+        {
+          ...row,
+          minHeight: variant === "primary" ? 56 : 48,
+          padding: 10,
+          paddingHorizontal: 14,
+          justifyContent: "center",
+          borderRadius: 12,
+          borderWidth: variant === "outline" ? 1 : 0,
+          borderColor: c.border,
+          backgroundColor: variant === "primary" ? c.primary : "transparent",
+          opacity: disabled ? 0.5 : pressed ? 0.7 : 1,
+        },
+        style,
+      ]}
+    >
+      {icon && <Icon glyph={icon} tone={tone} />}
+      <Text
+        tone={tone}
+        size={16}
+        weight="semibold"
+        style={{ textAlign: "center", flexShrink: 1 }}
+      >
+        {label}
+      </Text>
+    </Pressable>
+  );
+}
+export function IconButton({
+  label,
+  icon,
+  onPress,
+}: {
+  label: string;
+  icon: LucideIcon;
+  onPress: () => void;
+}) {
+  return (
+    <Pressable
+      accessibilityLabel={label}
+      accessibilityRole="button"
+      onPress={onPress}
+      style={({ pressed }) => ({
+        width: 48,
+        height: 48,
+        justifyContent: "center",
+        alignItems: "center",
+        opacity: pressed ? 0.6 : 1,
+      })}
+    >
+      <Icon glyph={icon} />
+    </Pressable>
+  );
+}
+export function Screen({
+  children,
+  header,
+  footer,
+  tab = false,
+  bodyStyle,
+}: {
+  children: ReactNode;
+  header?: ReactNode;
+  footer?: ReactNode;
+  tab?: boolean;
+  bodyStyle?: StyleProp<ViewStyle>;
+}) {
+  const c = useColors();
+  return (
+    <SafeAreaView
+      edges={
+        tab ? ["top", "left", "right"] : ["top", "left", "right", "bottom"]
+      }
+      style={{ flex: 1, backgroundColor: c.background }}
+    >
+      <KeyboardAvoidingView
+        behavior={Platform.OS === "ios" ? "padding" : undefined}
+        style={{ flex: 1, width: "100%", maxWidth: 540, alignSelf: "center" }}
+      >
+        {header}
+        <ScrollView
+          keyboardShouldPersistTaps="handled"
+          contentContainerStyle={[
+            { flexGrow: 1, padding: 20, gap: 16 },
+            bodyStyle,
+          ]}
+        >
+          {children}
+        </ScrollView>
+        {footer && (
+          <View
+            style={{
+              borderTopWidth: 1,
+              borderColor: c.border,
+              paddingHorizontal: 20,
+              paddingVertical: 12,
+              gap: 6,
+            }}
+          >
+            {footer}
+          </View>
+        )}
+      </KeyboardAvoidingView>
+    </SafeAreaView>
+  );
+}
+export function Header({
+  back,
+  children,
+  right,
+}: {
+  back: () => void;
+  children?: ReactNode;
+  right?: ReactNode;
+}) {
+  return (
+    <View
+      style={{ ...row, marginHorizontal: 8, justifyContent: "space-between" }}
+    >
+      <IconButton label="Voltar" icon={ArrowLeft} onPress={back} />
+      <View style={fill}>
+        {typeof children === "string" ? (
+          <Text weight="semibold" style={{ textAlign: "center" }}>
+            {children}
+          </Text>
+        ) : (
+          children
+        )}
+      </View>
+      <View style={{ minWidth: 48, alignItems: "center" }}>{right}</View>
+    </View>
+  );
+}
+export function Card({
+  children,
+  tone = "surface",
+  style,
+}: {
+  children: ReactNode;
+  tone?: Color;
+  style?: StyleProp<ViewStyle>;
+}) {
+  const c = useColors();
+  return (
+    <View
+      style={[
+        {
+          backgroundColor: c[tone],
+          borderRadius: 14,
+          borderWidth: tone === "surface" ? 1 : 0,
+          borderColor: c.border,
+          padding: 14,
+          gap: 8,
+        },
+        style,
+      ]}
+    >
+      {children}
+    </View>
+  );
+}
+export function Option({
+  title,
+  description,
+  icon,
+  selected,
+  onPress,
+  check = false,
+}: {
+  title: string;
+  description?: string;
+  icon?: LucideIcon;
+  selected: boolean;
+  onPress: () => void;
+  check?: boolean;
+}) {
+  const c = useColors();
+  return (
+    <Pressable
+      accessibilityRole={check ? "checkbox" : "radio"}
+      accessibilityState={{ checked: selected }}
+      onPress={onPress}
+      style={({ pressed }) => ({
+        ...row,
+        padding: 14,
+        borderRadius: 14,
+        borderWidth: 1,
+        borderColor: selected ? c.primary : c.border,
+        backgroundColor: selected ? c.raised : c.surface,
+        minHeight: 54,
+        opacity: pressed ? 0.75 : 1,
+      })}
+    >
+      {icon && (
+        <View
+          style={{
+            backgroundColor: c.background,
+            width: 42,
+            height: 42,
+            borderRadius: 12,
+            alignItems: "center",
+            justifyContent: "center",
+          }}
+        >
+          <Icon glyph={icon} tone={selected ? "accent" : "text"} />
+        </View>
+      )}
+      <View style={fill}>
+        <Text size={15} weight="semibold">
+          {title}
+        </Text>
+        {description && (
+          <Text size={13} tone="muted">
+            {description}
+          </Text>
+        )}
+      </View>
+      <View
+        style={{
+          width: 21,
+          height: 21,
+          borderRadius: check ? 5 : 12,
+          borderWidth: selected && !check ? 6 : 2,
+          borderColor: selected ? c.primary : c.border,
+          backgroundColor: selected && check ? c.primary : "transparent",
+          justifyContent: "center",
+          alignItems: "center",
+        }}
+      >
+        {selected && check && <Icon glyph={Check} tone="onPrimary" size={15} />}
+      </View>
+    </Pressable>
+  );
+}
+export function Chip({
+  label,
+  selected,
+  onPress,
+  circle = false,
+}: {
+  label: string;
+  selected: boolean;
+  onPress: () => void;
+  circle?: boolean;
+}) {
+  const c = useColors();
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityState={{ selected }}
+      onPress={onPress}
+      style={({ pressed }) => ({
+        minHeight: 48,
+        minWidth: 42,
+        paddingHorizontal: circle ? 0 : 10,
+        alignItems: "center",
+        justifyContent: "center",
+        borderRadius: circle ? 30 : 9,
+        borderColor: selected ? c.primary : c.border,
+        borderWidth: 1,
+        flexGrow: 1,
+        backgroundColor: selected ? (circle ? c.primary : c.raised) : c.surface,
+        opacity: pressed ? 0.7 : 1,
+      })}
+    >
+      <Text
+        size={13}
+        weight="semibold"
+        tone={circle && selected ? "onPrimary" : "text"}
+      >
+        {label}
+      </Text>
+    </Pressable>
+  );
+}
+export function Field({
+  label,
+  unit,
+  style,
+  ...props
+}: TextInputProps & { label: string; unit?: string }) {
+  const c = useColors();
+  return (
+    <View style={{ gap: 5, flexShrink: 1 }}>
+      <Text size={13} tone="muted">
+        {label}
+      </Text>
+      <View
+        style={{
+          ...row,
+          borderRadius: 12,
+          borderWidth: 1,
+          borderColor: c.border,
+          backgroundColor: c.surface,
+          paddingHorizontal: 14,
+        }}
+      >
+        <TextInput
+          accessibilityLabel={label}
+          placeholderTextColor={c.muted}
+          selectionColor={c.accent}
+          {...props}
+          style={[
+            {
+              flex: 1,
+              minHeight: 52,
+              color: c.text,
+              fontFamily: fonts.semibold,
+              fontSize: 17,
+              paddingVertical: 9,
+            },
+            style,
+          ]}
+        />
+        {unit && (
+          <Text tone="muted" size={13}>
+            {unit}
+          </Text>
+        )}
+      </View>
+    </View>
+  );
+}
+export function ProgressSegments({
+  step,
+  total,
+}: {
+  step: number;
+  total: number;
+}) {
+  const c = useColors();
+  return (
+    <View
+      style={{ ...row, gap: 4 }}
+      accessibilityLabel={`Etapa ${step} de ${total}`}
+      accessible
+    >
+      {Array.from({ length: total }, (_, i) => (
+        <View
+          key={i}
+          style={{
+            flex: 1,
+            backgroundColor: i < step ? c.primary : c.border,
+            height: 4,
+            borderRadius: 4,
+          }}
+        />
+      ))}
+    </View>
+  );
+}
+export function NumberWithUnit({
+  value,
+  unit,
+  size = 50,
+}: {
+  value: string | number;
+  unit: string;
+  size?: number;
+}) {
+  return (
+    <View style={{ ...row, alignItems: "baseline", flexWrap: "wrap" }}>
+      <Display
+        accessibilityRole="text"
+        size={size}
+        style={{ fontVariant: ["tabular-nums"] }}
+      >
+        {value}
+      </Display>
+      <Text tone="muted">{unit}</Text>
+    </View>
+  );
+}
+export function Ring({
+  progress,
+  children,
+  size = 160,
+  tone = "ice",
+}: {
+  progress: number;
+  children?: ReactNode;
+  size?: number;
+  tone?: Color;
+}) {
+  const c = useColors();
+  const r = size / 2 - 6;
+  const length = 2 * Math.PI * r;
+  return (
+    <View
+      style={{
+        width: size,
+        height: size,
+        justifyContent: "center",
+        alignItems: "center",
+      }}
+    >
+      <Svg
+        width={size}
+        height={size}
+        style={{ position: "absolute" }}
+        aria-hidden
+      >
+        <Circle
+          cx={size / 2}
+          cy={size / 2}
+          r={r}
+          strokeWidth={9}
+          stroke={c.border}
+        />
+        <Circle
+          cx={size / 2}
+          cy={size / 2}
+          r={r}
+          strokeWidth={9}
+          stroke={c[tone]}
+          strokeLinecap="round"
+          strokeDasharray={[length, length]}
+          strokeDashoffset={length * (1 - Math.max(0, Math.min(1, progress)))}
+          rotation={-90}
+          origin={`${size / 2}, ${size / 2}`}
+        />
+      </Svg>
+      {children}
+    </View>
+  );
+}
+export function Toggle({
+  label,
+  value,
+  onChange,
+}: {
+  label: string;
+  value: boolean;
+  onChange: (value: boolean) => void;
+}) {
+  const c = useColors();
+  return (
+    <View style={{ ...row, minHeight: 48, justifyContent: "space-between" }}>
+      <Text style={fill}>{label}</Text>
+      <Switch
+        accessibilityLabel={label}
+        value={value}
+        onValueChange={onChange}
+        trackColor={{ false: c.border, true: c.success }}
+      />
+    </View>
+  );
+}
+export function ListLink({
+  title,
+  subtitle,
+  onPress,
+  glyph,
+}: {
+  title: string;
+  subtitle?: string;
+  onPress: () => void;
+  glyph?: LucideIcon;
+}) {
+  const c = useColors();
+  return (
+    <Pressable
+      accessibilityRole="button"
+      onPress={onPress}
+      style={({ pressed }) => ({
+        ...row,
+        minHeight: 50,
+        borderBottomWidth: 1,
+        borderColor: c.border,
+        opacity: pressed ? 0.6 : 1,
+        paddingVertical: 8,
+      })}
+    >
+      {glyph && <Icon glyph={glyph} tone="muted" />}
+      <View style={fill}>
+        <Text weight="semibold">{title}</Text>
+        {subtitle && (
+          <Text size={12} tone="muted">
+            {subtitle}
+          </Text>
+        )}
+      </View>
+      <Icon glyph={ChevronRight} size={17} tone="muted" />
+    </Pressable>
+  );
+}
+export function Placeholder({
+  label,
+  height = 160,
+}: {
+  label: string;
+  height?: number;
+}) {
+  return (
+    <Card
+      tone="raised"
+      style={{
+        minHeight: height,
+        alignItems: "center",
+        justifyContent: "center",
+      }}
+    >
+      <Label>{label}</Label>
+    </Card>
+  );
+}
+export function Bars({ values }: { values: number[] }) {
+  const c = useColors();
+  const max = Math.max(1, ...values);
+  return (
+    <View style={{ ...row, alignItems: "flex-end", height: 104 }}>
+      {values.map((v, i) => (
+        <View
+          accessibilityLabel={`${v}`}
+          accessible
+          key={`${i}-${v}`}
+          style={{
+            flex: 1,
+            height: Math.max(3, (v / max) * 100),
+            borderTopLeftRadius: 4,
+            borderTopRightRadius: 4,
+            backgroundColor: i === values.length - 1 ? c.primary : c.border,
+          }}
+        />
+      ))}
+    </View>
+  );
+}
+export function Avatar({ name }: { name: string }) {
+  const c = useColors();
+  return (
+    <View
+      style={{
+        width: 46,
+        height: 46,
+        borderRadius: 23,
+        backgroundColor: c.iceSurface,
+        alignItems: "center",
+        justifyContent: "center",
+      }}
+    >
+      <Text tone="ice" weight="semibold">
+        {name
+          .trim()
+          .split(/\s+/)
+          .slice(0, 2)
+          .map((part) => part[0])
+          .join("")
+          .toUpperCase()}
+      </Text>
+    </View>
+  );
+}
+export function Sheet({
+  title,
+  close,
+  children,
+  footer,
+}: {
+  title: string;
+  close: () => void;
+  children: ReactNode;
+  footer?: ReactNode;
+}) {
+  return (
+    <Screen header={<Header back={close}>{title}</Header>} footer={footer}>
+      {children}
+    </Screen>
+  );
+}

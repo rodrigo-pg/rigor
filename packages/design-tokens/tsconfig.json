@@ -1,0 +1,4 @@
+{
+  "extends": "@rigor/config/tsconfig.json",
+  "include": ["src"]
+}

@@ -1,0 +1,157 @@
+# 10 — Telas e fluxos
+
+Fonte visual: **[design/README.md](design/README.md)** — imagem e HTML de cada tela exportados do canvas "Rigor — telas do app". O número entre parênteses é o prefixo do arquivo da tela na pasta do fluxo (ex.: Fluxo 2, (3) → `design/telas/2-motor-de-treino/03-serie-em-andamento.png`). **Implemente cada tela comparando com a imagem.** Cada tela abaixo indica rota (expo-router), dados (endpoints) e estados obrigatórios. Todos os números e nomes das pranchas são exemplos.
+
+Estados que **toda** tela com dados implementa: carregando (skeleton com as formas da tela, não spinner solto), vazio (texto do tom de voz), erro (mensagem + "Tentar de novo"), offline (dados em cache + aviso discreto).
+
+## Navegação
+
+- Sem sessão → `(onboarding)/bem-vindo`.
+- Sessão anônima com onboarding incompleto → retoma na última etapa (rascunho em MMKV).
+- Sessão anônima com programa → `(onboarding)/plano` (precisa criar conta).
+- Registrado sem programa → onboarding autenticado (a partir de Objetivo).
+- Registrado com programa → `(tabs)/hoje`. Treino em andamento → banner "Voltar ao treino" em todas as abas.
+- Abas: **Hoje**, **Treinos**, **Progresso**, **Social**, **Perfil**.
+
+---
+
+## Fluxo 1 · Onboarding (página "1 · Onboarding")
+
+Imagens: [`design/telas/1-onboarding/`](design/telas/1-onboarding/) · HTML com medidas: [`design/fonte/1-onboarding/`](design/fonte/1-onboarding/)
+
+O rascunho das respostas vive em `onboardingStore` (zustand + MMKV) e só é enviado em `gerando`. Validação com zod por etapa. Barra de progresso de 9 segmentos.
+
+| Tela (prancha) | Rota | Conteúdo e regras | Dados |
+| --- | --- | --- | --- |
+| Boas-vindas (0) | `bem-vindo` | "Motivação acaba. Rigor fica.", amostra da sugestão; Começar → `signInAnonymously` | — |
+| Objetivo (1) | `objetivo` | 4 opções (radio) | — |
+| Experiência (2) | `experiencia` | 4 opções | — |
+| Sobre você (3) | `sobre-voce` | sexo, idade, altura, peso; teclado numérico; vírgula decimal | — |
+| Rotina (4) | `rotina` | dias/semana (2–6), quais dias (deve bater com o nº escolhido), duração; mostra estimativa de séries (`domain.fitDuration`) | — |
+| Onde treina (5) | `academia` | preset + nome da academia | `GET /catalog/equipment-types` (preload) |
+| Equipamentos (6) | `equipamentos` | lista pré-marcada pelo preset, anilhas; "Fotografar a faixa de peso" exige conta registrada, então no onboarding o botão mostra "Disponível depois de criar a conta" e a leitura fica para Perfil › Academias | — |
+| Lesões (7) | `lesoes` | regiões, lado, gatilhos; "Nada dói" pula | — |
+| Cargas atuais (8) | `cargas` | 4 levantamentos opcionais; mostra e1RM estimado ao vivo (`domain.e1rm`) | — |
+| Saúde e lembretes (9) | `saude` | pede permissões HealthKit/Health Connect, notificações; Apple Watch (fase posterior se o app de relógio não existir) | — |
+| Montando o plano (10) | `gerando` | `POST /v1/onboarding` com o rascunho; checklist animado conforme etapas; erro → tentar de novo | `POST /v1/onboarding` |
+| Plano pronto (11) | `plano` | divisão, semana, treino A com cargas, adaptação por lesão, "5 treinos grátis" (texto conforme região), link "Por que esse plano?" | `GET /v1/program`, `GET /v1/training/today` |
+| Por que esse plano (11a) | `ciencia/index` | 6 princípios com referência | `GET /v1/catalog/methodology` |
+| Detalhe do princípio (11b) | `ciencia/[principio]` | estudo, como aplicamos, citação, DOI, "Ler o estudo" (abre navegador) | `GET /v1/catalog/methodology/:slug` |
+| Criar conta (12) | `conta` | Apple, Google, e-mail; após login: claim (ver 06), `POST /billing/region`, `Purchases.logIn`, consentimentos, push | `POST /v1/auth/claim`, `POST /v1/me/consents` |
+
+Consentimentos coletados no onboarding: termos e privacidade (Criar conta), dados de saúde (Saúde e lembretes, antes de pedir HealthKit), processamento por IA (no primeiro uso de recurso de IA).
+
+## Fluxo 2 · Motor de treino (página "2 · Motor de treino")
+
+Imagens: [`design/telas/2-motor-de-treino/`](design/telas/2-motor-de-treino/) · HTML com medidas: [`design/fonte/2-motor-de-treino/`](design/fonte/2-motor-de-treino/)
+
+| Tela | Rota | Conteúdo e regras | Dados |
+| --- | --- | --- | --- |
+| Hoje (1) | `(tabs)/hoje` | sequência, data/semana, prontidão (toque → Prontidão), treino do dia (toque num peso → Por que), dica da IA (regra que mais mudou), card de alimentação (se ativa), aviso de cota, Começar treino | `GET /v1/training/today`, `GET /v1/gamification/summary`, `GET /v1/nutrition/days/:date` |
+| Ajustar treino (2) | `(modals)/ajustar-treino` | duração (recalcula com `domain.fitDuration` local e mostra diff), trocar academia | `PUT /v1/training-profile` (se "sempre"), `POST /v1/gyms/:id/activate` |
+| Série em andamento (3) | `treino/[sessionId]/index` | cabeçalho com cronômetro e progresso, Trocar, Vídeo, Analisar execução, sugestão (toque → Por que), tabela de séries editável, anilhas por lado, Registrar série | `POST /v1/training/sessions` (início), `POST …/commands` (fila offline) |
+| Por que esse peso (4) | `(modals)/porque-carga` | dados do `rationale` + botões "Usar X kg" / "Manter" + link da metodologia | `GET …/rationale` (com fallback local a partir de `prescription.rationaleInputs`) |
+| Calculadora de anilhas (5) | `(modals)/anilhas` | desenho da barra, por lado, inventário da academia, tipo de barra | local (`domain.plates`) |
+| Descanso (6) | `treino/[sessionId]/descanso` | anel, ±15 s, pular, próxima série, aviso do modo foco; notificação local quando acabar (app em background) | local |
+| Avaliação de esforço (7) | `treino/[sessionId]/esforco` | aparece após a última série do exercício; Fácil/Ideal/Difícil; texto do efeito (regra prevista); "Sentiu dor? Avisar" → `report_pain` | comando `set_effort` |
+| Trocar exercício (8) | `treino/[sessionId]/trocar` | motivo, alternativas com carga sugerida, "só hoje" | `GET …/substitutes`, comando `swap_exercise` |
+| Treino concluído (9) | `treino/[sessionId]/resumo` | XP, tempo, volume, resumo da IA (polling até `ready`), lista com PRs, Compartilhar, Concluir | `POST …/complete`, `GET …/summary` |
+
+Regras de UX do treino: tudo funciona offline; registrar série vibra e inicia o descanso; editar carga de uma série atualiza as seguintes daquele exercício se o usuário confirmar ("Aplicar às próximas?").
+
+## Fluxo 3 · Assinatura (página "3 · Assinatura")
+
+Imagens: [`design/telas/3-assinatura/`](design/telas/3-assinatura/) · HTML com medidas: [`design/fonte/3-assinatura/`](design/fonte/3-assinatura/)
+
+| Tela | Rota | Conteúdo | Dados |
+| --- | --- | --- | --- |
+| Aviso de último grátis (1) | banner em `hoje` | anel de cota, "Ver" → paywall | `today.quotaWarning`, `GET /v1/billing/status` |
+| Paywall (2) | `(modals)/paywall` | resultado dos treinos grátis (volume, PRs), benefícios, planos (preço do SDK), Restaurar compras, termos e privacidade | `Purchases.getOfferings()`, `GET /v1/progress/overview` |
+| Assinatura ativa (3) | `(modals)/assinatura-ativa` | teste até, primeira cobrança, gerenciar | `GET /v1/billing/status` |
+
+## Fluxo 4 · Exercícios e conteúdo (página "4 · Exercícios e conteúdo")
+
+Imagens: [`design/telas/4-exercicios-e-conteudo/`](design/telas/4-exercicios-e-conteudo/) · HTML com medidas: [`design/fonte/4-exercicios-e-conteudo/`](design/fonte/4-exercicios-e-conteudo/)
+
+| Tela | Rota | Conteúdo | Dados |
+| --- | --- | --- | --- |
+| Biblioteca (1) | `(tabs)/treinos/index` | abas Exercícios/Planos, busca, filtros por músculo, "Só da minha academia", "Baixados" (local) | `GET /v1/catalog/exercises` (paginado) |
+| Exercício (2) | `(tabs)/treinos/exercicio/[id]` | vídeo (baixar offline), passos, abas Execução/Seu histórico/Variações, analisar execução | `GET /v1/catalog/exercises/:id`, `GET /v1/training/exercises/:id/history` |
+| Gravando execução (3) | `analise-execucao/gravar` | câmera, guia de posicionamento, reps detectadas ao vivo, parar | local (pose) → upload de quadros |
+| Resultado da análise (4) | `analise-execucao/[id]` | quadro com destaque, nota, achados, dica | `POST /v1/training/form-analyses`, `GET …/:id` |
+| Planos (5) | `(tabs)/treinos/planos/index` | plano atual + sugestão, planos de criadores | `GET /v1/program`, `GET /v1/catalog/creator-plans` |
+| Plano de criador (6) | `(tabs)/treinos/planos/[id]` | vídeo, criador, duração, fases, Começar (Premium) | `GET /v1/catalog/creator-plans/:id`, `POST /v1/program/from-creator-plan/:id` |
+
+## Fluxo 5 · Progresso e saúde (página "5 · Progresso e saúde")
+
+Imagens: [`design/telas/5-progresso-e-saude/`](design/telas/5-progresso-e-saude/) · HTML com medidas: [`design/fonte/5-progresso-e-saude/`](design/fonte/5-progresso-e-saude/)
+
+| Tela | Rota | Conteúdo | Dados |
+| --- | --- | --- | --- |
+| Visão geral (1) | `(tabs)/progresso/index` | sequência, anéis musculares da semana, força, prontidão, peso, fotos, atalho da retrospectiva | `GET /v1/progress/overview` |
+| Força (2) | `progresso/forca` | total, nível, histórico, por grupo | `GET /v1/progress/strength` |
+| Prontidão (3) | `progresso/prontidao` | nota, recomendação, componentes, 14 dias | `GET /v1/progress/readiness` |
+| Medidas (4) | `progresso/medidas` | tipo, valor, variação, gráfico, histórico, adicionar | `GET/POST /v1/progress/body-metrics` |
+| Fotos (5) | `progresso/fotos` | pose, comparação lado a lado, período, adicionar, compartilhar (gera imagem local) | `GET/POST /v1/progress/photos` |
+| Retrospectiva (6) | `retrospectiva/[mes]` | stories (5 slides, toque avança), compartilhar | `GET /v1/progress/recaps/:yyyymm` |
+
+## Fluxo 6 · Gamificação e social (página "6 · Gamificação e social")
+
+Imagens: [`design/telas/6-gamificacao-e-social/`](design/telas/6-gamificacao-e-social/) · HTML com medidas: [`design/fonte/6-gamificacao-e-social/`](design/fonte/6-gamificacao-e-social/)
+
+| Tela | Rota | Conteúdo | Dados |
+| --- | --- | --- | --- |
+| Feed (1) | `(tabs)/social/index` | abas Feed/Grupos/Nível, posts (PR, foto), reações, comentários | `GET /v1/social/feed` |
+| Grupos (2) | `social/grupos` | meus grupos, sugestão da academia, criar grupo/desafio | `GET /v1/social/groups`, `…/suggested` |
+| Desafio (3) | `social/grupo/[id]` | título, período, meu progresso, ranking | `GET /v1/social/groups/:id`, `GET /v1/social/challenges/:id` |
+| Nível e medalhas (4) | `social/nivel` | nível, XP, como ganhar, medalhas | `GET /v1/gamification/summary`, `…/badges` |
+| Proteção de sequência (5) | `(modals)/sequencia` | semanas, proteções, usar | `POST /v1/gamification/streak-freezes/use` |
+| Editor de story (6) | `editor-story` | modelos, figurinhas, foto do usuário; render local para imagem (react-native-view-shot) e compartilhamento nativo para Instagram Stories | local |
+| Modo foco (7) | `(modals)/modo-foco` | apps a bloquear (seleção nativa do sistema), liberar no descanso, ativar sozinho | `PUT /v1/me/settings` + módulo nativo |
+
+Compartilhar e os 4 cards (prancha 08 a 12 deste fluxo): rota `compartilhar/[tipo]`, render local. A tela Recorde (celebração após PR) está no fluxo 2, prancha 10, rota `treino/[sessionId]/recorde`.
+
+## Fluxo 7 · Perfil e suporte (página "7 · Perfil e suporte")
+
+Imagens: [`design/telas/7-perfil-e-suporte/`](design/telas/7-perfil-e-suporte/) · HTML com medidas: [`design/fonte/7-perfil-e-suporte/`](design/fonte/7-perfil-e-suporte/)
+
+| Tela | Rota | Conteúdo | Dados |
+| --- | --- | --- | --- |
+| Perfil (1) | `(tabs)/perfil/index` | dados, plano e metas, academias, lesões, unidades, saúde, assinatura, metodologia, ajuda, sugestões, sair, excluir conta | `GET /v1/me` |
+| Academias (2) | `perfil/academias/index` | lista com ativa, adicionar | `GET/POST /v1/gyms` |
+| Equipamentos da academia (3) | `perfil/academias/[id]` | abas equipamentos/anilhas/recordes, ler faixa por foto, personalizado | `GET /v1/gyms/:id`, `PUT …/equipment`, `POST …/stack-scan`, `GET /v1/training/records?gymId=` |
+| Check-in de lesão (4) | `(modals)/check-in-lesao` | 4 respostas e efeito | `POST /v1/injuries/:id/checkins` |
+| Suporte (5) | `perfil/suporte` | chat, anexar foto, status ao vivo, handoff | `GET/POST /v1/support/conversations/:id/messages` |
+| Sugestões (6) | `perfil/sugestoes` | filtros, votar, sugerir | `GET/POST /v1/support/feature-requests`, `…/vote` |
+
+## Fluxo 8 · Alimentação (página "8 · Alimentação")
+
+Imagens: [`design/telas/8-alimentacao/`](design/telas/8-alimentacao/) · HTML com medidas: [`design/fonte/8-alimentacao/`](design/fonte/8-alimentacao/)
+
+| Tela | Rota | Conteúdo | Dados |
+| --- | --- | --- | --- |
+| Meta (1) | `nutricao/meta` | modo, kcal e macros (treino/descanso), explicação | `GET/PUT /v1/nutrition/profile`, `GET /v1/nutrition/targets` |
+| Preferências (2) | `nutricao/preferencias` | refeições/dia, restrições, como come, horário do treino | `PUT /v1/nutrition/profile` |
+| Cardápio (3) | `nutricao/cardapio` | refeições do dia com horário, kcal, troca, gerar outra, lista de compras | `POST /v1/nutrition/meal-plans`, `GET …/:date`, `POST …/planned-meals/:id/swap` |
+| Alimentação hoje (4) | `(tabs)/hoje/alimentacao` | anel de kcal restantes, macros, refeições (feita/próxima/pendente), fotografar, buscar | `GET /v1/nutrition/days/:date` |
+| Foto da refeição (5) | `nutricao/camera` | visor com cantos e régua, etiquetas ao vivo (opcional: detecção leve no aparelho), modos foto/galeria/código de barras | upload + `POST /v1/nutrition/meal-photos/analyze` |
+| Refeição reconhecida (6) | `nutricao/refeicao/[id]` | foto com etiquetas, total, itens com ± gramas e "Confira", adicionar item, salvar, aviso de diferença para o planejado | `GET /v1/nutrition/meal-photos/:id`, `POST /v1/nutrition/meal-logs` |
+| Ajuste semanal (7) | `nutricao/semana` | tendência de peso, aderência, proteína média, decisão | `GET /v1/nutrition/weekly-reviews/latest`, `POST …/accept` |
+| Lista de compras (8) | `nutricao/compras` | semana, itens por categoria, marcar, enviar (share sheet) | `GET/PATCH /v1/nutrition/shopping-lists/:weekStart` |
+
+Pontos de entrada da alimentação: convite opcional após "Plano pronto", card em Hoje, dica de pós-treino no resumo do treino.
+
+## Notificações push (catálogo)
+
+| Gatilho | Texto (pt-BR) | Destino |
+| --- | --- | --- |
+| Lembrete de treino | "Costas hoje. 52 min, 6 exercícios." | Hoje |
+| Resumo pronto | "Resumo do treino B pronto. 1 recorde." | Resumo |
+| Sequência em risco | "Faltam 2 treinos para manter 12 semanas." | Proteção |
+| Check-in de lesão | "Como está o ombro direito?" | Check-in |
+| Retrospectiva | "Seu novembro está pronto." | Retrospectiva |
+| Desafio | "Faltam 3 treinos para passar o Rafa." | Desafio |
+| Ajuste semanal | "Revisão da semana: mantemos 2.750 kcal." | Ajuste semanal |
+| Suporte | "Marina respondeu no suporte." | Suporte |
+| Cobrança | "Problema no pagamento. Atualize na loja." | Assinatura |
+Máximo 1 push de engajamento por dia; transacionais (suporte, cobrança, resumo) não contam.

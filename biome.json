@@ -1,0 +1,27 @@
+{
+  "files": {
+    "includes": [
+      "**",
+      "!**/bun.lock",
+      "!**/docs",
+      "!**/dist",
+      "!**/.expo",
+      "!**/.turbo",
+      "!**/expo-env.d.ts"
+    ]
+  },
+  "formatter": {
+    "indentStyle": "space"
+  },
+  "linter": {
+    "rules": {
+      "correctness": {
+        "noReactNativeRawText": {
+          "level": "error",
+          "options": { "skip": ["Display", "Label", "Header", "NativeText"] }
+        }
+      },
+      "suspicious": { "noShadowRestrictedNames": "off" }
+    }
+  }
+}

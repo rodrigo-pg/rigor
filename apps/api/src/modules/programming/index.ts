@@ -1,0 +1,159 @@
+import { makeProgram, plateSizes } from "@rigor/domain";
+import {
+  adaptInjuries,
+  type InjuryResponse,
+  injuryInterval,
+} from "@rigor/domain/injury";
+import type { Injury, OnboardingInput } from "@rigor/shared-types";
+import { eq } from "drizzle-orm";
+import type { Db, Tx } from "../../platform/db";
+import { AppError, type Auth } from "../../platform/http";
+import { programs } from "../../platform/schema";
+import { lockUser } from "../identity";
+
+export async function getProgram(db: Db | Tx, userId: string) {
+  return (
+    await db.select().from(programs).where(eq(programs.userId, userId))
+  )[0];
+}
+export async function saveProgram(
+  db: Db,
+  auth: Auth,
+  input: OnboardingInput,
+  consent?: "v1",
+) {
+  if (input.injuries.length && !consent)
+    throw new AppError(
+      422,
+      "HEALTH_CONSENT_REQUIRED",
+      "Autorize o uso dos dados de saúde antes de informar lesões.",
+    );
+  if (input.plates.some((value) => !plateSizes.includes(value)))
+    throw new AppError(400, "REQUEST_INVALID", "Anilha inválida.");
+  const program = makeProgram(input);
+  if (!program.days.some((day) => day.exercises.length))
+    throw new AppError(
+      422,
+      "PROGRAM_NO_EXERCISES",
+      "Não há exercícios compatíveis.",
+    );
+  return db.transaction(async (tx) => {
+    if ((await lockUser(tx, auth.userId))?.claimed)
+      throw new AppError(
+        409,
+        "AUTH_ALREADY_CLAIMED",
+        "Esta sessão já foi vinculada.",
+      );
+    const current = await getProgram(tx, auth.userId);
+    if (current) return current.program;
+    await tx.insert(programs).values({
+      userId: auth.userId,
+      profile: input,
+      program,
+      healthConsentAt: consent ? new Date() : null,
+    });
+    return program;
+  });
+}
+export async function checkInInjury(
+  db: Db,
+  userId: string,
+  region: Injury["region"],
+  answer: InjuryResponse,
+  hasActive: (tx: Tx) => Promise<boolean>,
+) {
+  return db.transaction(async (tx) => {
+    await lockUser(tx, userId);
+    const current = await getProgram(tx, userId);
+    if (
+      !current?.healthConsentAt ||
+      !current.profile.injuries.some((injury) => injury.region === region)
+    )
+      throw new AppError(404, "INJURY_NOT_FOUND", "Restrição não encontrada.");
+    if (await hasActive(tx))
+      throw new AppError(
+        409,
+        "TRAINING_IN_PROGRESS",
+        "Finalize o treino antes de atualizar a restrição.",
+      );
+    const now = new Date();
+    const last = current.injuryReviews[region];
+    if (last && now.getTime() - Date.parse(last.at) < injuryInterval)
+      throw new AppError(
+        409,
+        "INJURY_CHECKIN_NOT_DUE",
+        "O próximo check-in abre duas semanas após a última resposta.",
+      );
+    const injuries = adaptInjuries(current.profile, region, answer).map(
+      (injury) =>
+        injury.region === region
+          ? { ...injury, lastCheckInAt: now.toISOString() }
+          : injury,
+    );
+    const profile = { ...current.profile, injuries };
+    const program = answer === "same" ? current.program : makeProgram(profile);
+    await tx
+      .update(programs)
+      .set({
+        program,
+        profile,
+        injuryReviews: {
+          ...current.injuryReviews,
+          [region]: { at: now.toISOString(), answer },
+        },
+      })
+      .where(eq(programs.userId, userId));
+    return { program, profile };
+  });
+}
+export async function updateProgramGym(
+  tx: Tx,
+  userId: string,
+  gym: {
+    name: string;
+    preset: OnboardingInput["preset"];
+    equipment: OnboardingInput["equipment"];
+    plates: number[];
+  },
+) {
+  const active = await getProgram(tx, userId);
+  if (!active)
+    throw new AppError(
+      404,
+      "PROGRAM_NOT_FOUND",
+      "Monte seu plano antes de escolher uma academia.",
+    );
+  const profile = {
+    ...active.profile,
+    gymName: gym.name,
+    preset: gym.preset,
+    equipment: gym.equipment,
+    plates: gym.plates,
+  };
+  const program = makeProgram(profile);
+  if (!program.days.some((day) => day.exercises.length))
+    throw new AppError(
+      422,
+      "PROGRAM_NO_EXERCISES",
+      "Não há exercícios compatíveis.",
+    );
+  await tx
+    .update(programs)
+    .set({ profile, program })
+    .where(eq(programs.userId, userId));
+}
+export async function claimProgram(tx: Tx, from: string, to: string) {
+  const old = await getProgram(tx, from);
+  if (!old)
+    throw new AppError(404, "PROGRAM_NOT_FOUND", "Plano não encontrado.");
+  const existing = await getProgram(tx, to);
+  if (existing) {
+    await tx.delete(programs).where(eq(programs.userId, from));
+    return existing;
+  }
+  await tx
+    .update(programs)
+    .set({ userId: to })
+    .where(eq(programs.userId, from));
+  return old;
+}

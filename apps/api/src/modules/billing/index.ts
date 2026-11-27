@@ -1,0 +1,221 @@
+import { timingSafeEqual } from "node:crypto";
+import { freeQuota, normalizeCountry } from "@rigor/domain/billing";
+import { and, eq, isNull, lt, or } from "drizzle-orm";
+import { z } from "zod";
+import type { Db, Tx } from "../../platform/db";
+import { AppError } from "../../platform/http";
+import { billingCustomers, billingEvents } from "./schema";
+
+export type Subscriber = {
+  productId: string;
+  store: string | null;
+  expiresAt: Date | null;
+  lifetime: boolean;
+  trial: boolean;
+  willRenew: boolean;
+  billingIssue: boolean;
+} | null;
+export type BillingOptions = {
+  enforce?: boolean;
+  subscriber?: (userId: string) => Promise<Subscriber>;
+  webhookAuth?: string;
+};
+const subscription = z.object({
+  store: z.string().optional(),
+  period_type: z.string().optional(),
+  unsubscribe_detected_at: z.string().nullish(),
+  billing_issues_detected_at: z.string().nullish(),
+  grace_period_expires_date: z.iso.datetime({ offset: true }).nullish(),
+});
+const response = z.object({
+  subscriber: z.object({
+    entitlements: z.record(
+      z.string(),
+      z.object({
+        product_identifier: z.string(),
+        expires_date: z.iso.datetime({ offset: true }).nullable(),
+        grace_period_expires_date: z.iso.datetime({ offset: true }).nullish(),
+      }),
+    ),
+    subscriptions: z.record(z.string(), subscription),
+  }),
+});
+export function revenueCat(key: string, fetcher = fetch) {
+  return async (userId: string): Promise<Subscriber> => {
+    try {
+      const res = await fetcher(
+        `https://api.revenuecat.com/v1/subscribers/${encodeURIComponent(userId)}`,
+        {
+          headers: {
+            authorization: `Bearer ${key}`,
+            accept: "application/json",
+          },
+          signal: AbortSignal.timeout(8000),
+        },
+      );
+      if (res.status === 404) return null;
+      if (!res.ok) throw new Error();
+      const { subscriber } = response.parse(await res.json());
+      const entitlement = subscriber.entitlements.premium;
+      if (!entitlement) return null;
+      const sub = subscriber.subscriptions[entitlement.product_identifier];
+      const expiration = entitlement.expires_date;
+      const expiresAt = expiration
+        ? new Date(
+            Math.max(
+              Date.parse(expiration),
+              Date.parse(
+                entitlement.grace_period_expires_date ??
+                  sub?.grace_period_expires_date ??
+                  expiration,
+              ),
+            ),
+          )
+        : null;
+      return {
+        productId: entitlement.product_identifier,
+        store: sub?.store ?? null,
+        expiresAt,
+        lifetime: expiration === null,
+        trial: sub?.period_type === "trial",
+        willRenew: Boolean(sub && expiration && !sub.unsubscribe_detected_at),
+        billingIssue: Boolean(sub?.billing_issues_detected_at),
+      };
+    } catch {
+      throw new AppError(
+        503,
+        "BILLING_STORE_UNAVAILABLE",
+        "A loja não respondeu. Tente novamente.",
+      );
+    }
+  };
+}
+async function customer(db: Db | Tx, userId: string) {
+  return (
+    await db
+      .select()
+      .from(billingCustomers)
+      .where(eq(billingCustomers.userId, userId))
+  )[0];
+}
+export async function lockRegion(db: Db, userId: string, input: string) {
+  const region = normalizeCountry(input);
+  if (!region)
+    throw new AppError(400, "BILLING_REGION_INVALID", "Região inválida.");
+  await db
+    .insert(billingCustomers)
+    .values({ userId, region })
+    .onConflictDoNothing();
+  await db
+    .update(billingCustomers)
+    .set({ region })
+    .where(
+      and(eq(billingCustomers.userId, userId), isNull(billingCustomers.region)),
+    );
+  return { country: (await customer(db, userId))?.region ?? region };
+}
+export async function status(
+  db: Db | Tx,
+  id: string,
+  used: number,
+  options: BillingOptions,
+) {
+  const item = await customer(db, id);
+  const premium = Boolean(
+    item?.lifetime ||
+      (item?.expiresAt && item.expiresAt.getTime() > Date.now()),
+  );
+  return {
+    premium,
+    trial: premium && (item?.trial ?? false),
+    expiresAt: item?.expiresAt?.toISOString() ?? null,
+    willRenew: premium && (item?.willRenew ?? false),
+    billingIssue: item?.billingIssue ?? false,
+    store: item?.store ?? null,
+    productId: item?.productId ?? null,
+    freeQuota: freeQuota(item?.region ?? null, used),
+    quotaEnforced: Boolean(options.enforce),
+    purchasesEnabled: Boolean(options.subscriber),
+    manageUrl:
+      item?.store === "app_store"
+        ? "https://apps.apple.com/account/subscriptions"
+        : item?.store === "play_store"
+          ? "https://play.google.com/store/account/subscriptions"
+          : null,
+  };
+}
+export async function assertQuota(
+  db: Tx,
+  id: string,
+  used: number,
+  options: BillingOptions,
+) {
+  const result = await status(db, id, used, options);
+  if (options.enforce && !result.premium && result.freeQuota.remaining === 0)
+    throw new AppError(
+      402,
+      "BILLING_FREE_QUOTA_EXCEEDED",
+      "Sua cota de treinos grátis acabou.",
+    );
+  return { countsForQuota: !result.premium };
+}
+export async function refresh(
+  db: Db | Tx,
+  id: string,
+  options: BillingOptions,
+) {
+  if (!options.subscriber)
+    throw new AppError(
+      503,
+      "BILLING_NOT_CONFIGURED",
+      "Compras ainda não estão disponíveis.",
+    );
+  const checkedAt = new Date();
+  const sub = await options.subscriber(id);
+  const values = {
+    productId: sub?.productId ?? null,
+    store: sub?.store ?? null,
+    expiresAt: sub?.expiresAt ?? null,
+    lifetime: sub?.lifetime ?? false,
+    trial: sub?.trial ?? false,
+    willRenew: sub?.willRenew ?? false,
+    billingIssue: sub?.billingIssue ?? false,
+    checkedAt,
+  };
+  await db
+    .insert(billingCustomers)
+    .values({ userId: id, ...values })
+    .onConflictDoUpdate({
+      target: billingCustomers.userId,
+      set: values,
+      setWhere: or(
+        isNull(billingCustomers.checkedAt),
+        lt(billingCustomers.checkedAt, checkedAt),
+      ),
+    });
+}
+export function requireWebhook(header: string | null, secret?: string) {
+  const actual = Buffer.from(header ?? "");
+  const expected = Buffer.from(secret ?? "");
+  if (
+    !secret ||
+    actual.length !== expected.length ||
+    !timingSafeEqual(actual, expected)
+  )
+    throw new AppError(
+      401,
+      "BILLING_WEBHOOK_UNAUTHORIZED",
+      "Webhook não autorizado.",
+    );
+}
+export async function recordEvent(tx: Tx, id: string) {
+  return (
+    (
+      await tx
+        .insert(billingEvents)
+        .values({ id })
+        .onConflictDoNothing()
+        .returning()
+    ).length > 0
+  );
+}

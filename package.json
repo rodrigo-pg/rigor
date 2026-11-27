@@ -1,0 +1,23 @@
+{
+  "name": "rigor",
+  "private": true,
+  "packageManager": "bun@1.4.5",
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "scripts": {
+    "dev": "turbo dev",
+    "dev:mobile": "bun --cwd apps/mobile dev",
+    "check": "biome check . && bun scripts/check-api-imports.ts && turbo typecheck",
+    "test": "bun test",
+    "dev:api": "bun --cwd apps/api dev",
+    "db:generate": "bun --cwd apps/api db:generate",
+    "db:migrate": "bun --cwd apps/api db:migrate"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "^2.4.0",
+    "turbo": "^2.9.0",
+    "typescript": "~6.0.3"
+  }
+}

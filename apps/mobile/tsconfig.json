@@ -1,0 +1,19 @@
+{
+  "extends": "@rigor/config/tsconfig.json",
+  "include": [
+    "app/**/*.tsx",
+    "src",
+    "app.config.ts",
+    ".expo/types/**/*.ts",
+    "expo-env.d.ts"
+  ],
+  "compilerOptions": {
+    "customConditions": ["react-native"],
+    "paths": {
+      "react-native-view-shot": [
+        "./node_modules/react-native-view-shot/lib/index.d.ts"
+      ]
+    },
+    "lib": ["ES2022", "DOM"]
+  }
+}

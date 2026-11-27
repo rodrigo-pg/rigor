@@ -1,0 +1,27 @@
+{
+  "name": "@rigor/domain",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./progression": "./src/progression.ts",
+    "./billing": "./src/billing.ts",
+    "./nutrition": "./src/nutrition.ts",
+    "./records": "./src/records.ts",
+    "./meal-plan": "./src/meal-plan.ts",
+    "./gamification": "./src/gamification.ts",
+    "./nutrition-review": "./src/nutrition-review.ts",
+    "./session-lifetime": "./src/session-lifetime.ts",
+    "./injury": "./src/injury.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@rigor/shared-types": "workspace:*"
+  },
+  "devDependencies": {
+    "@rigor/config": "workspace:*",
+    "@types/bun": "^1.3.0"
+  }
+}

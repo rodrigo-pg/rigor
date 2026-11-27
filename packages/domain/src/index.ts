@@ -1,0 +1,534 @@
+import type {
+  Command,
+  Equipment,
+  Exercise,
+  GymPreset,
+  OnboardingInput,
+  Prescription,
+  Program,
+  Session,
+} from "@rigor/shared-types";
+
+export const e1rm = (load: number, reps: number, rir = 0) =>
+  load * (1 + (reps + rir) / 30);
+export const kg = (value: number) =>
+  value.toLocaleString("pt-BR", { maximumFractionDigits: 2 });
+export const plateSizes = [1.25, 2.5, 5, 10, 15, 20, 25];
+export const gymEquipment: Record<GymPreset, Equipment[]> = {
+  full: [
+    "barbell",
+    "dumbbells",
+    "bench",
+    "bands",
+    "rack",
+    "leg_press",
+    "pulldown",
+    "cable",
+    "leg_curl",
+    "leg_extension",
+    "smith",
+  ],
+  small: ["dumbbells", "bench", "bands", "pulldown", "leg_extension"],
+  home: ["dumbbells", "bands"],
+};
+export function plates(target: number, inventory: readonly number[], bar = 20) {
+  const sums = new Map<number, number[]>([[0, []]]);
+  const limit = Math.max(0, (target * 1.01 - bar) / 2);
+  for (const plate of [...inventory].sort((a, b) => b - a)) {
+    if (!plateSizes.includes(plate)) continue;
+    for (const [sum, used] of [...sums]) {
+      const next = sum + plate;
+      if (next > limit) continue;
+      const candidate = [...used, plate];
+      const existing = sums.get(next);
+      const firstDifference = existing
+        ? candidate.findIndex((value, i) => value !== existing[i])
+        : -1;
+      if (
+        !existing ||
+        candidate.length < existing.length ||
+        (candidate.length === existing.length &&
+          firstDifference >= 0 &&
+          (candidate[firstDifference] ?? 0) > (existing[firstDifference] ?? 0))
+      )
+        sums.set(next, candidate);
+    }
+  }
+  const best = Math.max(...sums.keys());
+  return { loadKg: bar + 2 * best, perSide: sums.get(best) ?? [] };
+}
+
+function exercise(
+  id: string,
+  name: string,
+  muscle: string,
+  pattern: string,
+  equipment: Equipment[],
+  loadKind: Exercise["loadKind"],
+  ...steps: string[]
+): Exercise {
+  return { id, name, muscle, pattern, equipment, loadKind, steps };
+}
+export const exercises: Exercise[] = [
+  exercise(
+    "bench-press",
+    "Supino reto",
+    "Peito",
+    "push",
+    ["barbell", "bench", "rack"],
+    "bar",
+    "Apoie os pés no chão e firme as escápulas.",
+    "Desça a barra com controle. Retorne sem perder o apoio.",
+  ),
+  exercise(
+    "barbell-row",
+    "Remada curvada",
+    "Costas",
+    "pull",
+    ["barbell"],
+    "bar",
+    "Incline o tronco sem arredondar as costas.",
+    "Puxe a barra em direção à cintura.",
+  ),
+  exercise(
+    "squat",
+    "Agachamento livre",
+    "Pernas",
+    "squat",
+    ["barbell", "rack"],
+    "bar",
+    "Firme os pés e estabilize o tronco.",
+    "Flexione quadris e joelhos até uma amplitude confortável.",
+  ),
+  exercise(
+    "deadlift",
+    "Levantamento terra",
+    "Posterior",
+    "hinge",
+    ["barbell"],
+    "bar",
+    "Posicione a barra sobre o meio do pé.",
+    "Empurre o chão e estenda os quadris sem puxar com os braços.",
+  ),
+  exercise(
+    "incline-press",
+    "Supino inclinado c/ halteres",
+    "Peito",
+    "push",
+    ["dumbbells", "bench"],
+    "dumbbell",
+    "Ajuste a inclinação do banco antes de pegar os halteres.",
+    "Desça os halteres sob controle e suba sem bater um no outro.",
+  ),
+  exercise(
+    "pulldown",
+    "Puxada pegada neutra",
+    "Costas",
+    "pull",
+    ["pulldown"],
+    "stack",
+    "Ajuste o apoio das coxas.",
+    "Leve os cotovelos para baixo sem balançar o tronco.",
+  ),
+  exercise(
+    "stiff",
+    "Stiff",
+    "Posterior",
+    "hinge",
+    ["dumbbells"],
+    "dumbbell",
+    "Mantenha uma leve flexão dos joelhos.",
+    "Leve os quadris para trás e mantenha os halteres perto das pernas.",
+  ),
+  exercise(
+    "leg-press",
+    "Leg press 45°",
+    "Pernas",
+    "squat",
+    ["leg_press"],
+    "stack",
+    "Firme os pés na plataforma.",
+    "Desça sem perder o contato do quadril com o banco.",
+  ),
+  exercise(
+    "leg-curl",
+    "Cadeira flexora",
+    "Posterior",
+    "hinge",
+    ["leg_curl"],
+    "stack",
+    "Alinhe os joelhos ao eixo da máquina.",
+    "Flexione os joelhos e controle a volta.",
+  ),
+  exercise(
+    "leg-extension",
+    "Cadeira extensora",
+    "Pernas",
+    "squat",
+    ["leg_extension"],
+    "stack",
+    "Alinhe os joelhos ao eixo da máquina.",
+    "Estenda os joelhos sem impulso.",
+  ),
+  exercise(
+    "calf",
+    "Panturrilha em pé",
+    "Pernas",
+    "calf",
+    [],
+    "body",
+    "Segure num apoio estável.",
+    "Eleve os calcanhares e desça devagar.",
+  ),
+  exercise(
+    "push-up",
+    "Flexão de braços",
+    "Peito",
+    "push",
+    [],
+    "body",
+    "Alinhe cabeça, tronco e quadril.",
+    "Flexione os cotovelos e suba mantendo a postura.",
+  ),
+  exercise(
+    "one-arm-row",
+    "Remada unilateral",
+    "Costas",
+    "pull",
+    ["dumbbells"],
+    "dumbbell",
+    "Apoie a mão livre numa superfície firme.",
+    "Remate com o cotovelo próximo ao tronco sem girar o corpo.",
+  ),
+  exercise(
+    "split-squat",
+    "Agachamento dividido",
+    "Pernas",
+    "squat",
+    [],
+    "body",
+    "Adote uma base dividida estável.",
+    "Flexione os joelhos sem perder o equilíbrio.",
+  ),
+  exercise(
+    "bridge",
+    "Ponte de glúteos",
+    "Posterior",
+    "hinge",
+    [],
+    "body",
+    "Deite com os pés apoiados e joelhos flexionados.",
+    "Eleve o quadril sem arquear a lombar.",
+  ),
+  exercise(
+    "lateral-raise",
+    "Elevação lateral",
+    "Ombros",
+    "overhead",
+    ["dumbbells"],
+    "dumbbell",
+    "Eleve os braços até uma altura confortável.",
+    "Desça sem soltar o peso.",
+  ),
+  exercise(
+    "curl",
+    "Rosca direta",
+    "Braços",
+    "curl",
+    ["dumbbells"],
+    "dumbbell",
+    "Mantenha os cotovelos junto ao tronco.",
+    "Flexione os braços e desça devagar.",
+  ),
+  exercise(
+    "smith-squat",
+    "Agachamento no smith",
+    "Pernas",
+    "squat",
+    ["smith"],
+    "bar",
+    "Ajuste os travamentos antes da série.",
+    "Desça de forma controlada.",
+  ),
+];
+export function canUse(
+  ex: Exercise,
+  input: Pick<OnboardingInput, "equipment" | "injuries">,
+) {
+  return (
+    ex.equipment.every((item) => input.equipment.includes(item)) &&
+    !input.injuries.some(
+      (injury) =>
+        injury.trialExerciseId !== ex.id &&
+        injury.triggers.some(
+          (trigger) =>
+            (trigger === "deep_flexion" ? "squat" : trigger) === ex.pattern,
+        ),
+    )
+  );
+}
+export function warmupSets(
+  item: Prescription,
+  inventory: readonly number[] = [],
+) {
+  if (
+    item.role !== "main" ||
+    item.loadKg < 40 ||
+    item.exercise.loadKind === "body"
+  )
+    return [];
+  const kind = item.exercise.loadKind;
+  const round = (load: number) =>
+    kind === "bar"
+      ? plates(load, inventory).loadKg
+      : Math.floor(load / (kind === "stack" ? 5 : 2)) *
+        (kind === "stack" ? 5 : 2);
+  const ramps = [
+    { loadKg: round(item.loadKg * 0.5), reps: 5 },
+    { loadKg: round(item.loadKg * 0.75), reps: 3 },
+  ];
+  const result = kind === "bar" ? [{ loadKg: 20, reps: 10 }, ...ramps] : ramps;
+  // Keep two sets even when the available plates only allow an empty bar.
+  return result.filter(
+    ({ loadKg }, index) =>
+      loadKg > 0 &&
+      loadKg < item.loadKg &&
+      (index !== 1 || kind !== "bar" || loadKg > 20),
+  );
+}
+export function estimateDuration(
+  items: readonly Prescription[],
+  inventory: readonly number[] = [],
+) {
+  return Math.ceil(
+    items.reduce(
+      (acc, ex) =>
+        acc +
+        ex.sets * (40 + ex.restSec) +
+        90 +
+        60 * warmupSets(ex, inventory).length,
+      0,
+    ) / 60,
+  );
+}
+export function fitDuration(
+  items: readonly Prescription[],
+  minutes: number,
+  inventory: readonly number[] = [],
+) {
+  const next = items.map((item) => ({ ...item }));
+  while (estimateDuration(next, inventory) > minutes) {
+    const acc = next
+      .filter((item) => item.role === "accessory" && item.sets > 2)
+      .sort((a, b) => b.sets - a.sets)[0];
+    if (acc) {
+      acc.sets--;
+      continue;
+    }
+    const last = next.map((item) => item.role).lastIndexOf("accessory");
+    if (last >= 0) {
+      next.splice(last, 1);
+      continue;
+    }
+    const secondary = next.find(
+      (item) => item.role === "secondary" && item.sets > 2,
+    );
+    if (!secondary) break;
+    secondary.sets--;
+  }
+  return next;
+}
+const patterns: Record<string, string[]> = {
+  Superior: ["push", "pull", "push", "pull", "overhead", "curl"],
+  Inferior: ["squat", "hinge", "squat", "hinge", "calf"],
+  "Corpo inteiro": ["squat", "push", "pull", "hinge", "calf"],
+  Empurrar: ["push", "push", "overhead", "curl"],
+  Puxar: ["pull", "pull", "hinge", "curl"],
+  Pernas: ["squat", "hinge", "squat", "calf"],
+};
+export function makeProgram(input: OnboardingInput): Program {
+  const beginner =
+    input.experience === "new" || input.experience === "beginner";
+  const week = [...new Set(input.days)]
+    .sort((a, b) => a - b)
+    .slice(0, beginner ? 5 : 6);
+  const split =
+    week.length <= 2 || (week.length === 3 && beginner)
+      ? week.map(() => "Corpo inteiro")
+      : week.length === 3
+        ? ["Superior", "Inferior", "Corpo inteiro"]
+        : week.length === 4
+          ? ["Superior", "Inferior", "Superior", "Inferior"]
+          : beginner
+            ? ["Superior", "Inferior", "Superior", "Inferior", "Corpo inteiro"]
+            : week.length === 5
+              ? ["Empurrar", "Puxar", "Pernas", "Superior", "Inferior"]
+              : ["Empurrar", "Puxar", "Pernas", "Empurrar", "Puxar", "Pernas"];
+  const title = [...new Set(split)].join(" / ");
+  return {
+    name: title,
+    weeks: 8,
+    deloadWeek: 6,
+    days: week.map((weekday, index) => {
+      const focus = split[index] ?? "Corpo inteiro";
+      const selected: Prescription[] = [];
+      for (const pattern of patterns[focus] ?? []) {
+        const ex = exercises.find(
+          (item) =>
+            item.pattern === pattern &&
+            canUse(item, input) &&
+            !selected.some((row) => row.exercise.id === item.id),
+        );
+        if (!ex) continue;
+        const role =
+          selected.length === 0
+            ? "main"
+            : selected.length === 1
+              ? "secondary"
+              : "accessory";
+        const reps =
+          input.goal === "strength"
+            ? role === "main"
+              ? 5
+              : role === "secondary"
+                ? 8
+                : 10
+            : role === "main"
+              ? input.goal === "health"
+                ? 10
+                : 8
+              : role === "secondary"
+                ? 10
+                : 12;
+        const baseline = Object.entries(input.lifts).find(
+          ([id]) => id === ex.id,
+        )?.[1];
+        const target = baseline
+          ? e1rm(baseline.loadKg, baseline.reps) / (1 + (reps + 3) / 30)
+          : ex.loadKind === "bar"
+            ? 20
+            : ex.loadKind === "body"
+              ? 0
+              : 2;
+        const trial = input.injuries.some(
+          (injury) => injury.trialExerciseId === ex.id,
+        );
+        const safeTarget = trial ? target * 0.7 : target;
+        const loadKg =
+          ex.loadKind === "bar"
+            ? plates(safeTarget, input.plates).loadKg
+            : Math.floor(safeTarget);
+        selected.push({
+          exercise: ex,
+          role,
+          sets: role === "main" && !beginner ? 4 : 3,
+          reps,
+          restSec: role === "main" ? 150 : role === "secondary" ? 120 : 75,
+          loadKg,
+          ruleId: trial ? "injury_trial" : "first_session",
+          ...(trial ? { rir: 3 } : {}),
+        });
+      }
+      const fitted = fitDuration(selected, input.durationMin, input.plates);
+      return {
+        label: String.fromCharCode(65 + index),
+        weekday,
+        focus,
+        exercises: fitted,
+        durationMin: estimateDuration(fitted, input.plates),
+      };
+    }),
+  };
+}
+export function availableSwaps(
+  session: Session,
+  exerciseId: string,
+  input: Pick<OnboardingInput, "equipment" | "injuries">,
+) {
+  const original = session.day.exercises.find(
+    (item) => item.exercise.id === exerciseId,
+  );
+  return original
+    ? exercises.filter(
+        (ex) =>
+          ex.pattern === original.exercise.pattern &&
+          canUse(ex, input) &&
+          !session.day.exercises.some((item) => item.exercise.id === ex.id),
+      )
+    : [];
+}
+export function applyCommand(
+  session: Session,
+  cmd: Command,
+  profile: Pick<OnboardingInput, "equipment" | "injuries">,
+): Session {
+  if (session.completedAt || session.abandonedAt)
+    throw new Error("Treino já encerrado.");
+  if (cmd.type === "abandon")
+    return { ...session, abandonedAt: cmd.occurredAt };
+  if (cmd.type === "complete") {
+    if (!session.entries.length)
+      throw new Error("Registre pelo menos uma série.");
+    return { ...session, completedAt: cmd.occurredAt };
+  }
+  const id = cmd.type === "log_set" ? cmd.entry.exerciseId : cmd.exerciseId;
+  const current = session.day.exercises.find((item) => item.exercise.id === id);
+  if (!current) throw new Error("Exercício fora da sessão.");
+  if (cmd.type === "log_set") {
+    if (
+      !Number.isInteger(cmd.entry.set) ||
+      cmd.entry.set < 1 ||
+      cmd.entry.set > current.sets ||
+      cmd.entry.reps < 1 ||
+      cmd.entry.loadKg < 0 ||
+      session.pain.includes(id)
+    )
+      throw new Error("Série inválida.");
+    return {
+      ...session,
+      entries: [
+        ...session.entries.filter(
+          (item) => item.exerciseId !== id || item.set !== cmd.entry.set,
+        ),
+        cmd.entry,
+      ],
+    };
+  }
+  if (cmd.type === "set_effort") {
+    if (!session.entries.some((item) => item.exerciseId === id))
+      throw new Error("Registre a série antes do esforço.");
+    return { ...session, efforts: { ...session.efforts, [id]: cmd.effort } };
+  }
+  if (cmd.type === "report_pain")
+    return { ...session, pain: [...new Set([...session.pain, id])] };
+  const replacement = availableSwaps(session, id, profile).find(
+    (item) => item.id === cmd.replacementId,
+  );
+  if (!replacement || session.entries.some((item) => item.exerciseId === id))
+    throw new Error("Troca indisponível após registrar séries.");
+  return {
+    ...session,
+    day: {
+      ...session.day,
+      exercises: session.day.exercises.map((item) =>
+        item.exercise.id === id
+          ? {
+              ...item,
+              exercise: replacement,
+              loadKg:
+                replacement.loadKind === "bar"
+                  ? 20
+                  : replacement.loadKind === "body"
+                    ? 0
+                    : 2,
+            }
+          : item,
+      ),
+    },
+  };
+}
+export const sessionVolume = (session: Session) =>
+  session.entries.reduce(
+    (volume, entry) => volume + entry.loadKg * entry.reps,
+    0,
+  );

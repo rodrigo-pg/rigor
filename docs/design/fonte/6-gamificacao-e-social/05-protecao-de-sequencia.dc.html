@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Rigor · Proteção de sequência</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&amp;family=Inter:wght@400;500;600&amp;display=swap">
+<style>
+body{margin:0;background:#0A0B0D}
+a{color:#FF7377}a:hover{color:#E5484D}
+input::placeholder{color:#9AA1A9}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; background: #0A0B0D; color: #F5F6F7; font-family: Inter, system-ui, sans-serif; display: flex; flex-direction: column; overflow: hidden; position: relative">
+<div style="position: absolute; inset: 0; padding: 72px 20px; display: flex; flex-direction: column; gap: 16px"><h1 style="margin: 0; font-family: 'Barlow Condensed', 'Arial Narrow', sans-serif; font-weight: 700; text-transform: uppercase; letter-spacing: 0.01em; font-size: 40px; line-height: 40px; color: #F5F6F7">Progresso</h1><div style="height: 140px; border-radius: 14px; background: #14161A"></div><div style="height: 220px; border-radius: 14px; background: #14161A"></div></div>
+<div aria-hidden="true" style="position: absolute; inset: 0; background: rgba(0,0,0,0.66)"></div>
+<div role="dialog" aria-modal="true" style="position: absolute; left: 0; right: 0; bottom: 0; display: flex; flex-direction: column; gap: 16px; padding: 10px 20px 32px 20px; border-radius: 20px 20px 0 0; background: #14161A; border-top: 1px solid #272B31"><span style="align-self: center; width: 40px; height: 4px; border-radius: 999px; background: #272B31"></span>
+<div style="display: flex; justify-content: space-between; align-items: center"><span style="font-size: 12px; line-height: 16px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: #9AA1A9; color: #FFB224">Sequência em risco</span><a href="PgVisao.dc.html" aria-label="Fechar" style="display: flex; align-items: center; justify-content: center; width: 44px; height: 44px"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#F5F6F7" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6L18 18M18 6L6 18"/></svg></a></div>
+<div style="display: flex; align-items: center; gap: 14px"><span style="font-family: 'Barlow Condensed', 'Arial Narrow', sans-serif; font-weight: 700; text-transform: uppercase; letter-spacing: 0.01em; font-size: 80px; line-height: 76px; color: #E5484D">12</span><span style="font-size: 15px; line-height: 21px">semanas seguidas.<br>Faltam 2 treinos até domingo.</span></div>
+<div style="display: flex; gap: 8px"><span style="flex-grow: 1; height: 72px; border-radius: 12px; background: #1C1F24; border: 1px solid #272B31; display: flex; align-items: center; justify-content: center"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#A8C7FA" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d='M12 3L20 6V12C20 17 16 20 12 21C8 20 4 17 4 12V6Z'/></svg></span><span style="flex-grow: 1; height: 72px; border-radius: 12px; background: #1C1F24; border: 1px solid #272B31; display: flex; align-items: center; justify-content: center"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#A8C7FA" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d='M12 3L20 6V12C20 17 16 20 12 21C8 20 4 17 4 12V6Z'/></svg></span><span style="flex-grow: 1; height: 72px; border-radius: 12px; background: #0A0B0D; border: 1px solid #272B31; display: flex; align-items: center; justify-content: center"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#272B31" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d='M12 3L20 6V12C20 17 16 20 12 21C8 20 4 17 4 12V6Z'/></svg></span></div>
+<p style="margin: 0; font-size: 14px; line-height: 20px; color: #F5F6F7">Você tem 2 proteções. Usar uma mantém a sequência mesmo sem treinar esta semana. Ganhe mais completando 4 semanas seguidas.</p>
+<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px"><button type="button" style="height: 50px; border-radius: 12px; border: 1px solid #272B31; background: transparent; color: #F5F6F7; font-family: inherit; font-size: 16px; font-weight: 600">Usar proteção</button><a href="TrHoje.dc.html" style="display: flex; align-items: center; justify-content: center; height: 50px; box-sizing: border-box; border-radius: 12px; background: #E5484D; color: #0A0B0D; font-size: 16px; font-weight: 600; text-decoration: none">Ver treino de hoje</a></div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

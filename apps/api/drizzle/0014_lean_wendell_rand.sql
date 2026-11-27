@@ -1,0 +1,1 @@
+ALTER TABLE "programs" ADD COLUMN "injury_reviews" jsonb DEFAULT '{}'::jsonb NOT NULL;

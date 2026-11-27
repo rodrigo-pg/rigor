@@ -1,0 +1,139 @@
+export const goals = ["hypertrophy", "strength", "fat_loss", "health"] as const;
+export const experiences = [
+  "new",
+  "beginner",
+  "intermediate",
+  "advanced",
+] as const;
+export const presets = ["full", "small", "home"] as const;
+export const equipment = [
+  "barbell",
+  "dumbbells",
+  "bench",
+  "bands",
+  "rack",
+  "leg_press",
+  "pulldown",
+  "cable",
+  "leg_curl",
+  "leg_extension",
+  "smith",
+] as const;
+export const lifts = [
+  "bench-press",
+  "squat",
+  "barbell-row",
+  "deadlift",
+] as const;
+export const regions = [
+  "Ombro",
+  "Cotovelo",
+  "Punho",
+  "Pescoço",
+  "Lombar",
+  "Quadril",
+  "Joelho",
+  "Tornozelo",
+] as const;
+export const triggers = [
+  "overhead",
+  "push",
+  "pull",
+  "deep_flexion",
+  "hinge",
+] as const;
+export const efforts = ["easy", "ideal", "hard"] as const;
+export type Equipment = (typeof equipment)[number];
+export type Effort = (typeof efforts)[number];
+export type Lift = (typeof lifts)[number];
+export type GymPreset = (typeof presets)[number];
+export type Injury = {
+  region: (typeof regions)[number];
+  side: "left" | "right" | "both";
+  triggers: (typeof triggers)[number][];
+  trialExerciseId?: string;
+  lastCheckInAt?: string;
+};
+export interface OnboardingInput {
+  goal: (typeof goals)[number];
+  experience: (typeof experiences)[number];
+  sex: "male" | "female" | "other";
+  age: number;
+  heightCm: number;
+  weightKg: number;
+  days: number[];
+  durationMin: number;
+  gymName: string;
+  preset: GymPreset;
+  equipment: Equipment[];
+  plates: number[];
+  injuries: Injury[];
+  lifts: Partial<Record<Lift, { loadKg: number; reps: number }>>;
+}
+export type Exercise = {
+  id: string;
+  name: string;
+  muscle: string;
+  pattern: string;
+  equipment: Equipment[];
+  steps: string[];
+  loadKind: "bar" | "dumbbell" | "stack" | "body";
+};
+export type Prescription = {
+  exercise: Exercise;
+  sets: number;
+  reps: number;
+  loadKg: number;
+  restSec: number;
+  role: "main" | "secondary" | "accessory";
+  rir?: number;
+  ruleId:
+    | "injury_trial"
+    | "first_session"
+    | "hit_target_easy"
+    | "hit_target_ideal"
+    | "hit_target_hard"
+    | "missed_once"
+    | "missed_twice"
+    | "jump_too_large"
+    | "progressing_reps"
+    | "deload_week";
+};
+export type TrainingDay = {
+  label: string;
+  focus: string;
+  weekday: number;
+  exercises: Prescription[];
+  durationMin: number;
+};
+export type Program = {
+  name: string;
+  weeks: number;
+  deloadWeek: number;
+  days: TrainingDay[];
+};
+export type SetEntry = {
+  exerciseId: string;
+  set: number;
+  loadKg: number;
+  reps: number;
+};
+export type Command = { clientId: string; occurredAt: string } & (
+  | { type: "log_set"; entry: SetEntry }
+  | { type: "set_effort"; exerciseId: string; effort: Effort }
+  | { type: "swap_exercise"; exerciseId: string; replacementId: string }
+  | { type: "report_pain"; exerciseId: string }
+  | { type: "complete" }
+  | { type: "abandon" }
+);
+export type Session = {
+  id: string;
+  startedAt: string;
+  day: TrainingDay;
+  entries: SetEntry[];
+  efforts: Record<string, Effort>;
+  pain: string[];
+  completedAt?: string;
+  abandonedAt?: string;
+  abandonedReason?: "timeout";
+};
