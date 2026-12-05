@@ -7,3 +7,9 @@
 .git
 AGENTS.md
 docs
+*.p8
+*.p12
+*.ips
+*.pdf
+apps/mobile/*
+!apps/mobile/package.json
