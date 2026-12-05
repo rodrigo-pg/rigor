@@ -1,14 +1,18 @@
-import { kg } from "@rigor/domain";
 import { slots, sumMeals } from "@rigor/domain/nutrition";
+import { format } from "@rigor/i18n";
 import { useMutation } from "@tanstack/react-query";
+import { fetch as expoFetch } from "expo/fetch";
 import { CameraView, useCameraPermissions } from "expo-camera";
+import { File } from "expo-file-system";
 import { ImageManipulator, SaveFormat } from "expo-image-manipulator";
 import * as ImagePicker from "expo-image-picker";
 import { router, useIsFocused } from "expo-router";
 import { Minus, Plus } from "lucide-react-native";
-import { useRef, useState } from "react";
-import { Image, View } from "react-native";
+import { useEffect, useRef, useState } from "react";
+import { Image, Platform, View } from "react-native";
+import { track } from "../../../lib/analytics";
 import { api } from "../../../lib/api";
+import { copy } from "../../../lib/i18n";
 import { backendEnabled } from "../../../lib/supabase";
 import {
   Button,
@@ -26,6 +30,9 @@ import {
   Toggle,
 } from "../../../ui";
 import { useNutrition } from "..";
+import { mealSlotLabel, nutritionNumber } from "../presentation";
+
+const t = copy.foodCapture;
 
 export function MealPhoto() {
   const [access, request] = useCameraPermissions();
@@ -43,6 +50,8 @@ export function MealPhoto() {
   const [adjust, setAdjust] = useState<Record<string, number>>({});
   const [cameraError, setCameraError] = useState("");
   const data = useNutrition();
+  const pending = useRef<AbortController>(null);
+  useEffect(() => () => pending.current?.abort(), []);
   const analyze = useMutation({
     mutationFn: async () => {
       if (!image || !consent) throw new Error();
@@ -53,22 +62,58 @@ export function MealPhoto() {
         );
       const rendered = await context.renderAsync();
       const saved = await rendered.saveAsync({
-        base64: true,
         compress: 0.65,
         format: SaveFormat.JPEG,
       });
-      if (!saved.base64 || saved.base64.length > 950000) throw new Error();
-      const result = await api.v1.nutrition["meal-photos"].analyze.post({
-        jpeg: saved.base64,
-        consent: "v1",
+      pending.current?.abort();
+      const controller = new AbortController();
+      pending.current = controller;
+      const signal = controller.signal;
+      const photos = api.v1.nutrition["meal-photos"];
+      const reservation = await photos["upload-url"].post(undefined, {
+        fetch: { signal },
       });
-      if (result.status === 402) {
+      if (reservation.status === 402) {
         router.push("/paywall");
         return [];
       }
-      if (result.error || !result.data || "error" in result.data)
+      if (reservation.error || !reservation.data || "error" in reservation.data)
         throw new Error();
-      return result.data.items;
+      const { id, storagePath, uploadUrl } = reservation.data;
+      const bytes =
+        Platform.OS === "web"
+          ? await (await fetch(saved.uri, { signal })).arrayBuffer()
+          : await new File(saved.uri).arrayBuffer();
+      if (bytes.byteLength > 712500) throw new Error();
+      const upload = await expoFetch(uploadUrl, {
+        method: "PUT",
+        headers: { "content-type": "image/jpeg", "cache-control": "no-store" },
+        body: bytes,
+        signal,
+      });
+      if (!upload.ok) throw new Error();
+      const queued = await photos.analyze.post(
+        { storagePath, mealSlot: slot, consent: "v1" },
+        { fetch: { signal } },
+      );
+      if (queued.error || queued.status !== 202) throw new Error();
+      for (let step = 0; step < 30 && !signal.aborted; step++) {
+        const result = await photos({ id }).get({ fetch: { signal } });
+        if (
+          result.error ||
+          !result.data ||
+          !("status" in result.data) ||
+          result.data.status === "failed"
+        )
+          throw new Error();
+        if (result.data.status === "ready") {
+          const items = result.data.result?.items ?? [];
+          track("meal_photo_analyzed", { items: items.length });
+          return items;
+        }
+        await new Promise((resolve) => setTimeout(resolve, 2000));
+      }
+      throw new Error();
     },
   });
   const select = (item: { uri: string; width: number; height: number }) => {
@@ -89,7 +134,7 @@ export function MealPhoto() {
       const first = result.assets?.[0];
       if (first) select(first);
     } catch {
-      setCameraError("Não deu para abrir a galeria.");
+      setCameraError(t.galleryFailed);
     }
   };
   const capture = async () => {
@@ -100,7 +145,7 @@ export function MealPhoto() {
       });
       if (result) select(result);
     } catch {
-      setCameraError("Não deu para tirar a foto.");
+      setCameraError(t.captureFailed);
     }
   };
   const estimates = (analyze.data ?? []).map((item) => {
@@ -122,14 +167,14 @@ export function MealPhoto() {
   return (
     <Screen
       header={
-        <Header back={back}>
-          {image ? "Refeição reconhecida" : "Foto da refeição"}
+        <Header back={back} backLabel={copy.groups.back}>
+          {estimates.length ? t.recognized : t.photo}
         </Header>
       }
       footer={
         items.length ? (
           <Button
-            label="Salvar refeição"
+            label={copy.foodDiary.save}
             disabled={data.add.isPending || totals.kcal > 5000}
             onPress={() =>
               data.add.mutate(
@@ -148,12 +193,10 @@ export function MealPhoto() {
         ) : undefined
       }
     >
-      <Display>
-        {image ? "Confira a refeição" : "Fotografe sua refeição"}
-      </Display>
+      <Display>{image ? t.review : t.photograph}</Display>
       {!backendEnabled ? (
         <Card>
-          <Text tone="muted">Conecte a API para usar o reconhecimento.</Text>
+          <Text tone="muted">{t.connect}</Text>
         </Card>
       ) : (
         <>
@@ -161,7 +204,7 @@ export function MealPhoto() {
             {slots.map((name) => (
               <Chip
                 key={name}
-                label={name}
+                label={mealSlotLabel(name)}
                 selected={slot === name}
                 onPress={() => setSlot(name)}
               />
@@ -169,7 +212,7 @@ export function MealPhoto() {
           </View>
           {image ? (
             <Image
-              accessibilityLabel="Foto da refeição escolhida"
+              accessibilityLabel={t.preview}
               source={{ uri: image.uri }}
               style={{ height: 170, borderRadius: 14 }}
               resizeMode="cover"
@@ -182,16 +225,13 @@ export function MealPhoto() {
                 ref={camera}
                 style={fill}
                 onCameraReady={() => setReady(true)}
-                onMountError={() => setCameraError("A câmera não abriu.")}
+                onMountError={() => setCameraError(t.cameraFailed)}
               />
             </View>
           ) : (
             <Card>
-              <Label>Como fotografar</Label>
-              <Text>
-                Coloque todo o prato no quadro. Não inclua pessoas, documentos
-                ou informações pessoais na imagem.
-              </Text>
+              <Label>{t.guide}</Label>
+              <Text>{t.framing}</Text>
             </Card>
           )}
           {cameraError && (
@@ -204,13 +244,13 @@ export function MealPhoto() {
               {!image &&
                 (open ? (
                   <Button
-                    label="Tirar foto"
+                    label={t.shutter}
                     disabled={!ready}
                     onPress={() => void capture()}
                   />
                 ) : (
                   <Button
-                    label="Abrir câmera"
+                    label={t.camera}
                     variant="outline"
                     onPress={() =>
                       void (async () => {
@@ -221,12 +261,9 @@ export function MealPhoto() {
                           if (status.granted) {
                             setReady(false);
                             setOpen(true);
-                          } else
-                            setCameraError(
-                              "Permita o acesso à câmera ou use a galeria.",
-                            );
+                          } else setCameraError(t.permission);
                         } catch {
-                          setCameraError("Use a galeria neste aparelho.");
+                          setCameraError(t.galleryOnly);
                         }
                       })()
                     }
@@ -234,25 +271,19 @@ export function MealPhoto() {
                 ))}
               <Button
                 variant="outline"
-                label="Galeria"
+                label={t.gallery}
                 onPress={() => void gallery()}
               />
             </View>
           ) : null}
           {image && !analyze.isSuccess && (
             <Card>
-              <Toggle
-                label="Autorizo enviar esta foto à OpenAI para reconhecer alimentos."
-                value={consent}
-                onChange={setConsent}
-              />
+              <Toggle label={t.consent} value={consent} onChange={setConsent} />
               <Text size={12} tone="muted">
-                A foto é processada sem EXIF e não fica anexada ao diário.
+                {t.privacy}
               </Text>
               <Button
-                label={
-                  analyze.isPending ? "Analisando…" : "Reconhecer alimentos"
-                }
+                label={analyze.isPending ? t.analyzing : t.recognize}
                 disabled={!consent || analyze.isPending}
                 onPress={() => analyze.mutate()}
               />
@@ -260,22 +291,24 @@ export function MealPhoto() {
           )}
           {analyze.isError && (
             <Text accessibilityRole="alert" tone="warning">
-              Não deu para analisar a foto. Tente novamente ou faça o registro
-              manual.
+              {t.analysisFailed}
             </Text>
           )}
           {analyze.isSuccess && !estimates.length && (
-            <Text tone="muted">
-              Nenhum alimento do catálogo foi confirmado. Escolha outra foto ou
-              registre manualmente.
-            </Text>
+            <Text tone="muted">{t.empty}</Text>
           )}
           {estimates.length > 0 && (
             <>
-              <NumberWithUnit value={kg(totals.kcal)} unit="kcal estimadas" />
+              <NumberWithUnit
+                value={nutritionNumber(totals.kcal)}
+                unit={t.estimated}
+              />
               <Text tone="muted">
-                {kg(totals.protein)} g prot. · {kg(totals.carbs)} g carbo. ·{" "}
-                {kg(totals.fat)} g gord.
+                {format(t.macros, {
+                  protein: nutritionNumber(totals.protein),
+                  carbs: nutritionNumber(totals.carbs),
+                  fat: nutritionNumber(totals.fat),
+                })}
               </Text>
               {estimates.map((item) => (
                 <Card style={row} key={item.foodId}>
@@ -286,12 +319,12 @@ export function MealPhoto() {
                       size={12}
                     >
                       {item.confidence < 0.65
-                        ? "Confira o alimento e a porção"
-                        : "Confira a porção"}
+                        ? t.confirmFood
+                        : t.confirmPortion}
                     </Text>
                   </View>
                   <IconButton
-                    label={`Diminuir ${item.name}`}
+                    label={format(t.decrease, { food: item.name })}
                     icon={Minus}
                     onPress={() =>
                       setAdjust({
@@ -300,9 +333,9 @@ export function MealPhoto() {
                       })
                     }
                   />
-                  <Text>{item.grams} g</Text>
+                  <Text>{nutritionNumber(item.grams)} g</Text>
                   <IconButton
-                    label={`Aumentar ${item.name}`}
+                    label={format(t.increase, { food: item.name })}
                     icon={Plus}
                     onPress={() =>
                       setAdjust({
@@ -317,7 +350,7 @@ export function MealPhoto() {
           )}
           {data.add.isError && (
             <Text tone="warning" accessibilityRole="alert">
-              Não deu para registrar a refeição.
+              {copy.foodDiary.saveFailed}
             </Text>
           )}
         </>

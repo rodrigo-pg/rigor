@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { track } from "../../lib/analytics";
 import { api } from "../../lib/api";
 import { backendEnabled } from "../../lib/supabase";
 import {
@@ -64,6 +65,7 @@ export function usePurchase() {
         else if (action.type === "purchase") {
           try {
             await sdk.purchasePackage(action.item);
+            track("purchase_completed");
           } catch (error) {
             if (
               typeof error === "object" &&

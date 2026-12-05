@@ -44,6 +44,7 @@ export const triggers = [
 ] as const;
 export const efforts = ["easy", "ideal", "hard"] as const;
 export type Equipment = (typeof equipment)[number];
+export type StackValues = Partial<Record<Equipment, number[]>>;
 export type Effort = (typeof efforts)[number];
 export type Lift = (typeof lifts)[number];
 export type GymPreset = (typeof presets)[number];
@@ -67,6 +68,7 @@ export interface OnboardingInput {
   preset: GymPreset;
   equipment: Equipment[];
   plates: number[];
+  stacks?: StackValues;
   injuries: Injury[];
   lifts: Partial<Record<Lift, { loadKg: number; reps: number }>>;
 }
@@ -87,7 +89,10 @@ export type Prescription = {
   restSec: number;
   role: "main" | "secondary" | "accessory";
   rir?: number;
+  recoveryAdjusted?: boolean;
+  stackKg?: number[];
   ruleId:
+    | "stalled"
     | "injury_trial"
     | "first_session"
     | "hit_target_easy"
@@ -108,6 +113,7 @@ export type TrainingDay = {
 };
 export type Program = {
   name: string;
+  creatorPlanId?: string;
   weeks: number;
   deloadWeek: number;
   days: TrainingDay[];
@@ -120,6 +126,10 @@ export type SetEntry = {
 };
 export type Command = { clientId: string; occurredAt: string } & (
   | { type: "log_set"; entry: SetEntry }
+  | { type: "update_set"; entry: SetEntry }
+  | { type: "delete_set"; exerciseId: string; set: number }
+  | { type: "skip_exercise"; exerciseId: string }
+  | { type: "add_set"; exerciseId: string }
   | { type: "set_effort"; exerciseId: string; effort: Effort }
   | { type: "swap_exercise"; exerciseId: string; replacementId: string }
   | { type: "report_pain"; exerciseId: string }
@@ -133,7 +143,10 @@ export type Session = {
   entries: SetEntry[];
   efforts: Record<string, Effort>;
   pain: string[];
+  skipped?: string[];
+  extraSets?: Record<string, number>;
   completedAt?: string;
+  gymId?: string;
   abandonedAt?: string;
   abandonedReason?: "timeout";
 };

@@ -1,6 +1,8 @@
+import { format } from "@rigor/i18n";
 import { router } from "expo-router";
 import { Sparkles } from "lucide-react-native";
 import { View } from "react-native";
+import { copy, locale } from "../../../lib/i18n";
 import {
   Bars,
   Button,
@@ -16,31 +18,43 @@ import {
 } from "../../../ui";
 import { useWeeklyReview } from "../week";
 
-const number = (value: number) =>
-  new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 2 }).format(value);
-const signed = (value: number) => `${value > 0 ? "+" : ""}${number(value)}`;
+const t = copy.nutritionWeek;
+const number = new Intl.NumberFormat(locale, { maximumFractionDigits: 2 })
+  .format;
+const signed = new Intl.NumberFormat(locale, {
+  maximumFractionDigits: 2,
+  signDisplay: "exceptZero",
+}).format;
+const date = new Intl.DateTimeFormat(locale, {
+  day: "numeric",
+  month: "short",
+  timeZone: "UTC",
+}).format;
 export function Week() {
   const { review, query, save } = useWeeklyReview();
   const back = () =>
     router.canGoBack() ? router.back() : router.replace("/hoje/alimentacao");
   return (
     <Screen
-      header={<Header back={back}>Semana</Header>}
+      header={
+        <Header back={back} backLabel={copy.groups.back}>
+          {t.title}
+        </Header>
+      }
       footer={
         review ? (
           <>
             {save.isError && (
-              <Text tone="warning">
-                Não deu para salvar a decisão. Atualize a revisão e tente
-                novamente.
+              <Text tone="warning" accessibilityRole="alert">
+                {t.saveFailed}
               </Text>
             )}
             {review.accepted ? (
-              <Button label="Voltar para alimentação" onPress={back} />
+              <Button label={t.back} onPress={back} />
             ) : (
               <>
                 <Button
-                  label={review.change ? "Aplicar ajuste" : "Ok, manter"}
+                  label={review.change ? t.apply : t.okay}
                   disabled={save.isPending}
                   onPress={() =>
                     save.mutate({
@@ -52,7 +66,7 @@ export function Week() {
                 />
                 {!!review.change && (
                   <Button
-                    label="Manter a meta atual"
+                    label={t.keep}
                     variant="ghost"
                     disabled={save.isPending}
                     onPress={() =>
@@ -72,30 +86,26 @@ export function Week() {
     >
       {query.isError ? (
         <>
-          <Text tone="warning">Não deu para carregar a revisão.</Text>
-          <Button
-            label="Tentar novamente"
-            onPress={() => void query.refetch()}
-          />
+          <Text tone="warning" accessibilityRole="alert">
+            {t.loadFailed}
+          </Text>
+          <Button label={copy.retry} onPress={() => void query.refetch()} />
         </>
       ) : review ? (
         <>
           <Label tone="accent">
-            Ajuste semanal ·{" "}
-            {new Date(`${review.end}T12:00:00Z`).toLocaleDateString("pt-BR", {
-              day: "numeric",
-              month: "short",
-              timeZone: "UTC",
+            {format(t.date, {
+              date: date(new Date(`${review.end}T12:00:00Z`)),
             })}
           </Label>
           <Display size={40}>
             {review.status === "insufficient"
-              ? "Mais registros,\nmelhor leitura"
+              ? t.insufficient
               : review.status === "in_range"
-                ? "Peso no\nritmo certo"
+                ? t.inRange
                 : review.change
-                  ? "Hora de um\npequeno ajuste"
-                  : "Vamos acompanhar\nmais uma semana"}
+                  ? t.adjust
+                  : t.wait}
           </Display>
           <Card>
             <View
@@ -105,14 +115,14 @@ export function Week() {
                 justifyContent: "space-between",
               }}
             >
-              <Text tone="muted">Média de peso</Text>
+              <Text tone="muted">{t.mean}</Text>
               <Text
                 weight="semibold"
                 tone={review.status === "in_range" ? "success" : "text"}
               >
                 {review.trend === null
-                  ? "Sem tendência estimada"
-                  : `${signed(review.trend)} kg/semana`}
+                  ? t.noTrend
+                  : format(t.trend, { value: signed(review.trend) })}
               </Text>
             </View>
             {review.chart.some((item) => item.kg !== null) && (
@@ -124,33 +134,44 @@ export function Week() {
                       key={item.start}
                       size={11}
                       tone="muted"
-                      accessibilityLabel={`Semana ${index + 1}: ${item.kg === null ? "sem pesagem" : `${number(item.kg)} kg`}`}
+                      accessibilityLabel={format(t.chartLabel, {
+                        week: index + 1,
+                        value:
+                          item.kg === null
+                            ? t.noWeight
+                            : `${number(item.kg)} kg`,
+                      })}
                     >
-                      s{index + 1}
+                      {format(t.chartTick, { week: index + 1 })}
                     </Text>
                   ))}
                 </View>
               </>
             )}
             <Text tone="muted" size={12}>
-              Meta: {signed(review.low)} a {signed(review.high)} kg por semana.
+              {format(t.range, {
+                low: signed(review.low),
+                high: signed(review.high),
+              })}
             </Text>
           </Card>
           <View style={{ ...row, alignItems: "stretch" }}>
             <Card style={fill}>
               <Text tone="muted" size={12}>
-                Na meta
+                {t.onTarget}
               </Text>
               <Display size={29} tone="success">
-                {review.onTarget} de 7 dias
+                {format(t.days, { count: review.onTarget })}
               </Display>
               <Text tone="muted" size={12}>
-                {review.loggedDays} dias registrados
+                {review.loggedDays === 1
+                  ? t.loggedOne
+                  : format(t.logged, { count: review.loggedDays })}
               </Text>
             </Card>
             <Card style={fill}>
               <Text tone="muted" size={12}>
-                Proteína média
+                {t.protein}
               </Text>
               <Display
                 size={29}
@@ -161,10 +182,12 @@ export function Week() {
                     : "accent"
                 }
               >
-                {review.protein === null ? "—" : `${review.protein} g`}
+                {review.protein === null ? "—" : `${number(review.protein)} g`}
               </Display>
               <Text tone="muted" size={12}>
-                meta {review.proteinTarget} g
+                {format(t.proteinTarget, {
+                  value: number(review.proteinTarget),
+                })}
               </Text>
             </Card>
           </View>
@@ -172,25 +195,31 @@ export function Week() {
             <Icon glyph={Sparkles} tone="ice" size={20} />
             <Text style={fill}>
               {review.accepted === "apply"
-                ? `Ajuste aplicado: ${signed(review.change)} kcal por dia.`
+                ? format(t.applied, { change: signed(review.change) })
                 : review.accepted === "keep"
-                  ? "Você manteve a meta atual."
+                  ? t.kept
                   : review.status === "insufficient"
-                    ? "Mantemos sua meta. Registre refeições em pelo menos quatro dias da semana e pese-se em quatro dias diferentes nos últimos 14 dias."
+                    ? t.needData
                     : review.change
-                      ? `Sugerimos ${signed(review.change)} kcal por dia. No descanso: ${number(review.currentKcal)} → ${number(review.proposedKcal)} kcal.`
-                      : `Mantemos ${number(review.currentKcal)} kcal na meta de descanso.`}
+                      ? format(t.proposed, {
+                          change: signed(review.change),
+                          current: number(review.currentKcal),
+                          proposed: number(review.proposedKcal),
+                        })
+                      : format(t.unchanged, {
+                          current: number(review.currentKcal),
+                        })}
             </Text>
           </Card>
           <Text tone="muted" size={12}>
-            A revisão é semanal e não substitui orientação nutricional.
+            {t.advice}
           </Text>
         </>
       ) : (
         <Text tone="muted">
           {query.isPending && query.fetchStatus !== "idle"
-            ? "Carregando…"
-            : "Configure a alimentação para ver sua revisão."}
+            ? t.loading
+            : t.setup}
         </Text>
       )}
     </Screen>

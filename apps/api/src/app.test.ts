@@ -1,13 +1,43 @@
 import { afterAll, describe, expect, test } from "bun:test";
-import { latestReviewWeek, offsetDate } from "@rigor/domain/nutrition-review";
+import {
+  latestReviewWeek,
+  localDate,
+  offsetDate,
+} from "@rigor/domain/nutrition-review";
 import type { OnboardingInput } from "@rigor/shared-types";
 import { migrate } from "drizzle-orm/postgres-js/migrator";
 import { unzipSync } from "fflate";
 import { SignJWT } from "jose";
+import { exportJobs } from "./account-export";
 import { makeApp } from "./app";
-import { expireInactiveSessions } from "./modules/training";
+import { eventHandlers } from "./events";
+import { billingJobs } from "./modules/billing";
+import { useProtection } from "./modules/gamification";
+import { notificationJobs } from "./modules/identity";
+import {
+  acceptReview,
+  barcodeLookup,
+  getReview,
+  mealPhotoJobs,
+  mealPlanJobs,
+  nutritionReviewJobs,
+  scheduleMealPlans,
+  seedFoods,
+} from "./modules/nutrition";
+import { readRecap } from "./modules/progress";
+import { expireInactiveSessions, summaryJobs } from "./modules/training";
+import {
+  configureAiPricing,
+  openAiJson,
+  reserveAiCall,
+  trackAiCall,
+} from "./platform/ai-usage";
 import { connect, type Db } from "./platform/db";
 import { verifier } from "./platform/http";
+import { sessions, users } from "./platform/schema";
+import { dispatchEvent, publish, runJob } from "./platform/work";
+import { recapJobs } from "./recap-jobs";
+import { scheduleReminders } from "./reminders";
 
 const secret = "integration-test-only-01234567890123456789";
 const issuer = "https://rigor.example/auth/v1";
@@ -61,6 +91,17 @@ const profile: OnboardingInput = {
   lifts: {},
 };
 
+const premiumBilling = {
+  subscriber: async () => ({
+    productId: "rigor_premium_annual",
+    store: "app_store",
+    expiresAt: null,
+    lifetime: true,
+    trial: false,
+    willRenew: false,
+    billingIssue: false,
+  }),
+};
 test("health is public and invalid access tokens are rejected", async () => {
   const call = browser(makeApp({ db: {} as Db, verify, production: true }));
   const health = await call("/health");
@@ -74,11 +115,155 @@ test("health is public and invalid access tokens are rejected", async () => {
   });
 });
 
+test("common API errors negotiate language without changing status or code", async () => {
+  const app = makeApp({ db: {} as Db, verify, production: true });
+  const cases = [
+    [
+      "/v1/me",
+      "en-US",
+      401,
+      "AUTH_INVALID",
+      "en",
+      "Your session is invalid or has expired.",
+    ],
+    [
+      "/v1/me",
+      "fr, es-MX;q=0.9, en;q=0.5",
+      401,
+      "AUTH_INVALID",
+      "es",
+      "Tu sesión no es válida o ha caducado.",
+    ],
+    [
+      "/v1/me",
+      "fr, en;q=0",
+      401,
+      "AUTH_INVALID",
+      "pt-BR",
+      "Sessão inválida ou expirada.",
+    ],
+    ["/route-does-not-exist", "en", 404, "NOT_FOUND", "en", "Route not found."],
+  ] as const;
+  for (const [path, accept, status, code, language, message] of cases) {
+    const response = await app.handle(
+      new Request(`http://localhost${path}`, {
+        headers: { "Accept-Language": accept, Authorization: "Bearer invalid" },
+      }),
+    );
+    expect(response.status).toBe(status);
+    expect(response.headers.get("content-language")).toBe(language);
+    expect(response.headers.get("cache-control")).toBe("no-store");
+    expect(await response.json()).toEqual({ error: { code, message } });
+  }
+});
+
+test("request validation returns localized messages", async () => {
+  const app = makeApp({ db: {} as Db, verify, production: true });
+  const response = await app.handle(
+    new Request("http://localhost/v1/billing/webhooks/revenuecat", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "Accept-Language": "es",
+      },
+      body: "{}",
+    }),
+  );
+  expect(response.status).toBe(400);
+  expect(await response.json()).toEqual({
+    error: { code: "REQUEST_INVALID", message: "Revisa los datos enviados." },
+  });
+});
+
 const url = process.env.TEST_DATABASE_URL;
 describe.skipIf(!url)("Postgres: onboarding and sync", () => {
   const db = url ? connect(url) : undefined;
   afterAll(async () => {
     await db?.$client.end();
+  });
+  test("catalog lists the six methodology studies and returns details by slug", async () => {
+    if (!db) return;
+    await migrate(db, {
+      migrationsFolder: new URL("../drizzle", import.meta.url).pathname,
+    });
+    const call = browser(makeApp({ db, verify, production: true }));
+    const signer = await token(crypto.randomUUID(), true);
+    const list = await call("/v1/catalog/methodology", signer);
+    expect(list.status).toBe(200);
+    expect(((await list.json()) as { items: unknown[] }).items).toHaveLength(6);
+    expect(
+      await (await call("/v1/catalog/methodology/volume", signer)).json(),
+    ).toMatchObject({ slug: "volume", doi: "10.1080/02640414.2016.1210197" });
+    expect((await call("/v1/catalog/methodology/missing", signer)).status).toBe(
+      404,
+    );
+  });
+  test("module errors are localized for authenticated requests", async () => {
+    if (!db) return;
+    await migrate(db, {
+      migrationsFolder: new URL("../drizzle", import.meta.url).pathname,
+    });
+    const app = makeApp({ db, verify, production: true });
+    const user = await token(crypto.randomUUID());
+    const missing = crypto.randomUUID();
+    const cases = [
+      [
+        "GET",
+        `/v1/training/sessions/${missing}`,
+        "en",
+        "TRAINING_SESSION_NOT_FOUND",
+        "Workout not found.",
+      ],
+      [
+        "DELETE",
+        `/v1/gyms/${missing}`,
+        "es",
+        "GYM_NOT_FOUND",
+        "No se encontró el gimnasio.",
+      ],
+      [
+        "GET",
+        "/v1/catalog/methodology/missing-principle",
+        "es",
+        "METHODOLOGY_NOT_FOUND",
+        "No se encontró el principio de entrenamiento.",
+      ],
+      [
+        "DELETE",
+        `/v1/nutrition/meal-logs/${missing}`,
+        "en",
+        "NUTRITION_MEAL_NOT_FOUND",
+        "Meal not found.",
+      ],
+      [
+        "DELETE",
+        `/v1/progress/photos/${missing}`,
+        "es",
+        "PHOTO_NOT_FOUND",
+        "No se encontró la foto.",
+      ],
+      [
+        "GET",
+        `/v1/social/groups/${missing}`,
+        "en",
+        "SOCIAL_GROUP_NOT_FOUND",
+        "Group or invitation not found.",
+      ],
+    ] as const;
+    for (const [method, path, locale, code, message] of cases) {
+      const response = await app.handle(
+        new Request(`http://localhost${path}`, {
+          method,
+          headers: {
+            Authorization: `Bearer ${user}`,
+            "Accept-Language": locale,
+          },
+        }),
+      );
+      expect(response.status).toBe(404);
+      expect(response.headers.get("content-language")).toBe(locale);
+      expect(await response.json()).toEqual({ error: { code, message } });
+    }
   });
   test("migrates RLS, validates consent, claims anon plan and processes commands once", async () => {
     if (!db) return;
@@ -92,25 +277,29 @@ describe.skipIf(!url)("Postgres: onboarding and sync", () => {
     `;
     expect([...withoutRls]).toEqual([]);
     let callsToAi = 0;
-    const call = browser(
-      makeApp({
-        db,
-        verify,
-        production: true,
-        summaryWriter: async (facts) => {
-          callsToAi++;
-          expect(facts).toEqual({
-            exerciseCount: 1,
-            setCount: 1,
-            volumeKg: 320,
-          });
-          return {
-            headline: "Treino registrado",
-            body: "Confira os dados da série que você registrou.",
-          };
-        },
-      }),
-    );
+    const languages: (string | undefined)[] = [];
+    const summaryWriter = async (
+      facts: {
+        exerciseCount: number;
+        setCount: number;
+        volumeKg: number;
+      },
+      language?: string,
+    ) => {
+      callsToAi++;
+      languages.push(language);
+      expect(facts).toEqual({
+        exerciseCount: 1,
+        setCount: 1,
+        volumeKg: 320,
+      });
+      return {
+        headline: "Treino registrado",
+        body: "Confira os dados da série que você registrou.",
+      };
+    };
+    const summaryApp = makeApp({ db, verify, production: true, summaryWriter });
+    const call = browser(summaryApp);
     const anon = await token(crypto.randomUUID(), true),
       owner = await token(crypto.randomUUID()),
       stranger = await token(crypto.randomUUID());
@@ -168,7 +357,26 @@ describe.skipIf(!url)("Postgres: onboarding and sync", () => {
           clientId: Bun.randomUUIDv7(),
           occurredAt: stamp,
           type: "log_set",
+          entry: { exerciseId, set: 1, loadKg: 39, reps: 7 },
+        },
+        {
+          clientId: Bun.randomUUIDv7(),
+          occurredAt: stamp,
+          type: "update_set",
           entry: { exerciseId, set: 1, loadKg: 40, reps: 8 },
+        },
+        {
+          clientId: Bun.randomUUIDv7(),
+          occurredAt: stamp,
+          type: "log_set",
+          entry: { exerciseId, set: 2, loadKg: 40, reps: 8 },
+        },
+        {
+          clientId: Bun.randomUUIDv7(),
+          occurredAt: stamp,
+          type: "delete_set",
+          exerciseId,
+          set: 2,
         },
         { clientId: Bun.randomUUIDv7(), occurredAt: stamp, type: "complete" },
       ],
@@ -191,13 +399,36 @@ describe.skipIf(!url)("Postgres: onboarding and sync", () => {
     expect(
       (await call(`${route}/summary`, owner, { consent: "invalid" })).status,
     ).toBe(400);
+    const spanish = await summaryApp.handle(
+      new Request(`http://localhost${route}/summary`, {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${owner}`,
+          "Content-Type": "application/json",
+          "Accept-Language": "es-MX,es;q=0.9,en;q=0.5",
+        },
+        body: JSON.stringify({ consent: "v1" }),
+      }),
+    );
+    expect(await spanish.json()).toMatchObject({ status: "processing" });
+    expect(callsToAi).toBe(0);
+    const summaryHandlers = summaryJobs(summaryWriter);
+    while (await runJob(db, summaryHandlers)) {}
+    const summaryOwner = (await verify(`Bearer ${owner}`)).userId;
     expect(
-      await (await call(`${route}/summary`, owner, { consent: "v1" })).json(),
-    ).toMatchObject({ status: "ready", headline: "Treino registrado" });
+      (
+        await db.$client`select status from ai_requests where user_id = ${summaryOwner} and feature = 'workout_summary'`
+      ).map((row) => row.status),
+    ).toEqual(["succeeded"]);
+    expect(await (await call(`${route}/summary`, owner)).json()).toMatchObject({
+      status: "ready",
+      headline: "Treino registrado",
+    });
     expect(
       await (await call(`${route}/summary`, owner, { consent: "v1" })).json(),
     ).toMatchObject({ status: "ready" });
     expect(callsToAi).toBe(1);
+    expect(languages).toEqual(["es"]);
   });
 
   test("enforces quota without blocking Premium and authenticates/deduplicates RC webhooks", async () => {
@@ -290,6 +521,23 @@ describe.skipIf(!url)("Postgres: onboarding and sync", () => {
     expect((await call(webhook, undefined, event, "POST", secret)).status).toBe(
       200,
     );
+    expect(storeCalls).toBe(0);
+    const handler = billingJobs({
+      subscriber: async (id) => {
+        expect(id).toBe(userId);
+        storeCalls++;
+        return {
+          productId: "rigor_premium_annual",
+          store: "app_store",
+          expiresAt: new Date(Date.now() + 60_000),
+          lifetime: false,
+          trial: true,
+          willRenew: true,
+          billingIssue: false,
+        };
+      },
+    });
+    while (await runJob(db, handler)) {}
     expect(storeCalls).toBe(1);
     expect(
       await (await call("/v1/billing/status", owner)).json(),
@@ -306,7 +554,9 @@ describe.skipIf(!url)("Postgres: onboarding and sync", () => {
     await migrate(db, {
       migrationsFolder: new URL("../drizzle", import.meta.url).pathname,
     });
-    const call = browser(makeApp({ db, verify, production: true }));
+    const call = browser(
+      makeApp({ db, verify, production: true, billing: premiumBilling }),
+    );
     const owner = await token(crypto.randomUUID());
     const other = await token(crypto.randomUUID());
     await call("/v1/onboarding", owner, profile);
@@ -334,7 +584,21 @@ describe.skipIf(!url)("Postgres: onboarding and sync", () => {
         })
       ).status,
     ).toBe(200);
+    expect(
+      (
+        await call(`/v1/nutrition/meal-plans/${day}`, owner, {
+          training: true,
+          variants: [],
+        })
+      ).status,
+    ).toBe(402);
+    expect((await call("/v1/billing/sync", owner, {}, "POST")).status).toBe(
+      200,
+    );
     const planRoute = `/v1/nutrition/meal-plans/${day}`;
+    expect((await call("/v1/billing/sync", other, {}, "POST")).status).toBe(
+      200,
+    );
     expect(
       (await call(planRoute, other, { training: true, variants: [] })).status,
     ).toBe(403);
@@ -362,8 +626,125 @@ describe.skipIf(!url)("Postgres: onboarding and sync", () => {
     ).toBe(200);
     expect(
       await (await call(`/v1/nutrition/days/${day}`, owner)).json(),
-    ).toEqual({ profile: null, weeklyOffset: 0, items: [] });
+    ).toEqual({
+      profile: null,
+      weeklyOffset: 0,
+      items: [],
+      workoutCompleted: false,
+    });
     expect(await (await call(planRoute, owner)).json()).toEqual({ plan: null });
+  });
+  test("AI calls record tokens and cost and stop at the monthly budget", async () => {
+    if (!db) return;
+    const database = db;
+    await migrate(database, {
+      migrationsFolder: new URL("../drizzle", import.meta.url).pathname,
+    });
+    const auth = await token(crypto.randomUUID());
+    const call = browser(makeApp({ db: database, verify, production: true }));
+    expect((await call("/v1/onboarding", auth, profile)).status).toBe(200);
+    const { userId } = await verify(`Bearer ${auth}`);
+    configureAiPricing({
+      inputPerMillion: 1_000,
+      outputPerMillion: 2_000,
+      monthlyBudgetUsd: 0.05,
+    });
+    try {
+      const reserve = () =>
+        database.transaction((tx) =>
+          reserveAiCall(tx, userId, "workout_summary", "test-model"),
+        );
+      const id = await reserve();
+      if (!id) throw new Error("expected reservation");
+      const result = await trackAiCall(database, id, async () => {
+        await openAiJson(
+          Response.json({ usage: { input_tokens: 20, output_tokens: 15 } }),
+        );
+        return "ok";
+      });
+      expect(result).toBe("ok");
+      const [row] =
+        await database.$client`select input_tokens, output_tokens, cost_usd, status from ai_requests where id = ${id}`;
+      expect(row).toMatchObject({
+        input_tokens: 20,
+        output_tokens: 15,
+        cost_usd: "0.05000",
+        status: "succeeded",
+      });
+      expect(await reserve()).toBeNull();
+    } finally {
+      configureAiPricing({});
+    }
+  });
+  test("meal plan suggestion only accepts listed options that stay on target", async () => {
+    if (!db) return;
+    await migrate(db, {
+      migrationsFolder: new URL("../drizzle", import.meta.url).pathname,
+    });
+    let reply: number[] = [];
+    const seen: unknown[] = [];
+    const call = browser(
+      makeApp({
+        db,
+        verify,
+        production: true,
+        billing: premiumBilling,
+        mealSelector: async (input) => {
+          seen.push(input);
+          return reply;
+        },
+      }),
+    );
+    const owner = await token(crypto.randomUUID());
+    expect((await call("/v1/onboarding", owner, profile)).status).toBe(200);
+    expect(
+      (
+        await call("/v1/nutrition/profile", owner, {
+          mode: "maintain",
+          meals: 4,
+          restrictions: [],
+          styles: ["Caseira"],
+          consent: "v1",
+        })
+      ).status,
+    ).toBe(200);
+    const route = "/v1/nutrition/meal-plans/suggest";
+    expect(
+      (await call(route, owner, { training: true, consent: "v1" })).status,
+    ).toBe(402);
+    expect((await call("/v1/billing/sync", owner, {}, "POST")).status).toBe(
+      200,
+    );
+    expect((await call(route, owner, { training: true })).status).toBe(400);
+    reply = [9, 9, 9, 9];
+    const fallback = (await (
+      await call(route, owner, { training: true, consent: "v1" })
+    ).json()) as { variants: number[]; source: string };
+    expect(fallback.source).toBe("deterministic");
+    expect(fallback.variants.every((value) => value >= 0 && value <= 3)).toBe(
+      true,
+    );
+    reply = fallback.variants;
+    expect(
+      await (
+        await call(route, owner, { training: true, consent: "v1" })
+      ).json(),
+    ).toMatchObject({ source: "selected", variants: fallback.variants });
+    expect(JSON.stringify(seen[0])).not.toContain("kcal");
+    const { userId } = await verify(`Bearer ${owner}`);
+    const usage = async () =>
+      (
+        await db.$client`select status from ai_requests where user_id = ${userId} and feature = 'meal_plan'`
+      ).map((row) => row.status);
+    expect(await usage()).toEqual(["succeeded", "succeeded"]);
+    await db.$client`insert into ai_requests (user_id, feature, model, prompt_version, latency_ms, status) select ${userId}, 'meal_plan', 'test', 'v1', 0, 'succeeded' from generate_series(1, 9)`;
+    const calls = seen.length;
+    expect(
+      await (
+        await call(route, owner, { training: true, consent: "v1" })
+      ).json(),
+    ).toMatchObject({ source: "deterministic" });
+    expect(seen).toHaveLength(calls);
   });
   test("shopping consolidates two saved days and keeps checkmarks private", async () => {
     if (!db) return;
@@ -372,8 +753,13 @@ describe.skipIf(!url)("Postgres: onboarding and sync", () => {
     });
     const owner = await token(crypto.randomUUID());
     const other = await token(crypto.randomUUID());
-    const call = browser(makeApp({ db, verify, production: true }));
+    const call = browser(
+      makeApp({ db, verify, production: true, billing: premiumBilling }),
+    );
     expect((await call("/v1/onboarding", owner, profile)).status).toBe(200);
+    expect((await call("/v1/billing/sync", owner, {}, "POST")).status).toBe(
+      200,
+    );
     expect(
       (
         await call("/v1/nutrition/profile", owner, {
@@ -581,6 +967,67 @@ describe.skipIf(!url)("Postgres: onboarding and sync", () => {
     expect((await call(path, owner, { answer: "resolved" })).status).toBe(409);
   });
 
+  test("streak protection is private and concurrent redemption is idempotent", async () => {
+    if (!db) return;
+    await migrate(db, {
+      migrationsFolder: new URL("../drizzle", import.meta.url).pathname,
+    });
+    const userId = crypto.randomUUID();
+    const other = crypto.randomUUID();
+    await db.insert(users).values([
+      { id: userId, isAnonymous: false },
+      { id: other, isAnonymous: false },
+    ]);
+    const rows = Array.from({ length: 8 }, (_, position) => {
+      const day = offsetDate(
+        "2026-10-26",
+        Math.floor(position / 2) * 7 + (position % 2),
+      );
+      const stamp = `${day}T18:00:00.000Z`;
+      const id = Bun.randomUUIDv7();
+      return {
+        id,
+        userId,
+        position,
+        completedAt: new Date(stamp),
+        data: {
+          id,
+          startedAt: stamp,
+          completedAt: stamp,
+          day: {
+            label: "A",
+            focus: "",
+            weekday: 1,
+            durationMin: 30,
+            exercises: [],
+          },
+          entries: [],
+          efforts: {},
+          pain: [],
+        },
+      };
+    });
+    await db.insert(sessions).values(rows);
+    const now = new Date("2026-11-30T14:30:00Z");
+    const zone = "America/Sao_Paulo";
+    const target = "2026-11-23";
+    await expect(useProtection(db, other, zone, target, now)).rejects.toThrow(
+      "Não há proteção",
+    );
+    const attempts = await Promise.all([
+      useProtection(db, userId, zone, target, now),
+      useProtection(db, userId, zone, target, now),
+    ]);
+    for (const result of attempts)
+      expect(result).toMatchObject({
+        streak: 5,
+        protection: { available: 0, eligibleWeek: null },
+      });
+    await expect(
+      useProtection(db, userId, zone, "2026-11-30", now),
+    ).rejects.toThrow("Não há proteção");
+  });
+
   test("weekly adjustments are consent-gated, owner-scoped and idempotent", async () => {
     if (!db) return;
     await migrate(db, {
@@ -676,11 +1123,32 @@ describe.skipIf(!url)("Postgres: onboarding and sync", () => {
     const owner = await token(userId);
     const revoked: string[] = [];
     const removed: string[] = [];
+    const removedPhotos: string[] = [];
+    const archives = new Map<string, Uint8Array>();
+    const exportStorage = {
+      put: async (path: string, bytes: Uint8Array) => {
+        archives.set(path, bytes);
+      },
+      sign: async (path: string) =>
+        `https://storage.example/exports/${path}?token=signed`,
+      remove: async (path: string) => {
+        archives.delete(path);
+      },
+    };
     const call = browser(
       makeApp({
         db,
         verify,
         production: true,
+        exportStorage,
+        photoStorage: {
+          put: async () => {},
+          sign: async (path: string) =>
+            `https://storage.example/photos/${path}`,
+          remove: async (path: string) => {
+            removedPhotos.push(path);
+          },
+        },
         authAdmin: {
           appleSubject: async () => "apple-subject",
           remove: async (id) => {
@@ -713,12 +1181,65 @@ describe.skipIf(!url)("Postgres: onboarding and sync", () => {
       ).status,
     ).toBe(200);
     expect((await call("/v1/onboarding", owner, profile)).status).toBe(200);
+    const photoId = crypto.randomUUID();
+    await db.$client`insert into progress_photos (id, user_id, pose, taken_on, consent_version, ready) values (${photoId}, ${userId}, 'front', '2026-11-01', 'v1', true)`;
+    const photoBytes = Uint8Array.from([255, 216, 255, 224, 1, 2, 255, 217]);
+    const photos = {
+      download: async (path: string) => {
+        expect(path).toBe(`${userId}/${photoId}.jpg`);
+        return photoBytes;
+      },
+    };
     const exported = await call("/v1/me/export", owner, {}, "POST");
-    expect(exported.status).toBe(200);
+    expect(exported.status).toBe(202);
     expect(exported.headers.get("cache-control")).toBe("no-store");
-    const { zip } = (await exported.json()) as { zip: string };
-    const contents = unzipSync(Buffer.from(zip, "base64"));
+    const { id: exportId } = (await exported.json()) as { id: string };
+    expect(
+      await (await call("/v1/me/export", owner, {}, "POST")).json(),
+    ).toMatchObject({ id: exportId, status: "processing" });
+    const statusRoute = `/v1/me/exports/${exportId}`;
+    expect(await (await call(statusRoute, owner)).json()).toMatchObject({
+      status: "processing",
+      url: null,
+    });
+    expect(
+      (await call(statusRoute, await token(crypto.randomUUID()))).status,
+    ).toBe(404);
+    const mail: { to: string; text: string; idempotencyKey: string }[] = [];
+    const handlers = new Map([
+      ...exportJobs(exportStorage, photos, {
+        mailer: {
+          send: async (message) => {
+            mail.push(message);
+          },
+        },
+        email: async (id) => (id === userId ? "pessoa@example.com" : null),
+      }),
+      ...notificationJobs(),
+      ...billingJobs({}),
+      ...summaryJobs(),
+    ]);
+    while (await runJob(db, handlers)) {}
+    const ready = (await (await call(statusRoute, owner)).json()) as {
+      status: string;
+      url: string;
+    };
+    expect(ready.status).toBe("ready");
+    const path = `${userId}/${exportId}.zip`;
+    expect(ready.url).toContain(path);
+    const contents = unzipSync(archives.get(path) ?? new Uint8Array());
     expect(Object.keys(contents)).toContain("plano.json");
+    expect(Object.keys(contents)).toEqual(
+      expect.arrayContaining([
+        "social.json",
+        "consentimentos.json",
+        "fotos.json",
+        `fotos/2026-11-01-front-${photoId}.jpg`,
+      ]),
+    );
+    expect(contents[`fotos/2026-11-01-front-${photoId}.jpg`]).toEqual(
+      photoBytes,
+    );
     expect(Buffer.from(contents["conta.json"] ?? []).toString()).toContain(
       userId,
     );
@@ -727,15 +1248,121 @@ describe.skipIf(!url)("Postgres: onboarding and sync", () => {
         Buffer.from(file).toString().includes("private-token"),
       ),
     ).toBe(false);
+    expect(
+      await db.$client`select 1 from notification_receipts where user_id = ${userId} and key = ${`export:${exportId}`}`,
+    ).toHaveLength(1);
+    expect(mail).toEqual([
+      expect.objectContaining({
+        to: "pessoa@example.com",
+        idempotencyKey: `export:${exportId}`,
+      }),
+    ]);
+    expect(mail[0]?.text).not.toContain("http");
+    expect(mail[0]?.text).toContain("7 dias");
     expect((await call("/v1/me", owner, undefined, "DELETE")).status).toBe(200);
     expect(revoked).toEqual(["private-token"]);
     expect(removed).toEqual([userId]);
+    while (await runJob(db, handlers)) {}
+    expect(archives.size).toBe(0);
+    expect(removedPhotos).toEqual([`${userId}/${photoId}.jpg`]);
     expect((await call("/v1/me", owner)).status).toBe(403);
     expect(
       await db.$client`select id from users where id=${userId}`,
     ).toHaveLength(0);
   });
 
+  test("stack scan is private and changes loads only after confirmation", async () => {
+    if (!db) return;
+    await migrate(db, {
+      migrationsFolder: new URL("../drizzle", import.meta.url).pathname,
+    });
+    const owner = await token(crypto.randomUUID());
+    const other = await token(crypto.randomUUID());
+    let scans = 0;
+    const call = browser(
+      makeApp({
+        db,
+        verify,
+        production: true,
+        stackVision: async () => {
+          scans++;
+          return { unit: "lb", values: [30, 10, 30, 20], confidence: 0.9 };
+        },
+      }),
+    );
+    const gymProfile = {
+      ...profile,
+      equipment: [...profile.equipment, "pulldown"],
+    };
+    expect((await call("/v1/onboarding", owner, gymProfile)).status).toBe(200);
+    const list = (await (await call("/v1/gyms", owner)).json()) as {
+      items: { id: string }[];
+    };
+    const path = `/v1/gyms/${list.items[0]?.id}`;
+    const jpeg = Buffer.from([
+      255, 216, 255, 224, 0, 7, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 255, 217,
+    ]).toString("base64");
+    expect(
+      (await call(`${path}/stack-scans`, other, { jpeg, consent: "v1" }))
+        .status,
+    ).toBe(404);
+    expect((await call(`${path}/stack-scans`, owner, { jpeg })).status).toBe(
+      400,
+    );
+    expect(
+      (
+        await call(`${path}/stack-scans`, owner, {
+          jpeg: "AAAAAAAAAAAAAAAAAAAAAAAA",
+          consent: "v1",
+        })
+      ).status,
+    ).toBe(400);
+    expect(scans).toBe(0);
+    expect(
+      await (
+        await call(`${path}/stack-scans`, owner, { jpeg, consent: "v1" })
+      ).json(),
+    ).toMatchObject({
+      unit: "lb",
+      values: [10, 20, 30],
+      increments: [10, 10],
+      kg: [4.54, 9.07, 13.61],
+    });
+    expect(await (await call("/v1/gyms", owner)).json()).toMatchObject({
+      items: [{ stacks: {} }],
+    });
+    const gym = {
+      name: profile.gymName,
+      preset: profile.preset,
+      plates: profile.plates,
+      equipment: gymProfile.equipment,
+    };
+    expect(
+      (
+        await call(
+          path,
+          owner,
+          { ...gym, stacks: { pulldown: [12, 5, 12, 7.5] } },
+          "PATCH",
+        )
+      ).status,
+    ).toBe(200);
+    expect((await call(path, owner, gym, "PATCH")).status).toBe(200);
+    expect(await (await call("/v1/program", owner)).json()).toMatchObject({
+      program: { profile: { stacks: { pulldown: [5, 7.5, 12] } } },
+    });
+    expect(scans).toBe(1);
+    const { userId } = await verify(`Bearer ${owner}`);
+    await db.$client`insert into ai_requests (user_id, feature, model, prompt_version, latency_ms, status) select ${userId}, 'stack_scan', 'test', 'v1', 0, 'succeeded' from generate_series(1, 8)`;
+    const responses = await Promise.all([
+      call(`${path}/stack-scans`, owner, { jpeg, consent: "v1" }),
+      call(`${path}/stack-scans`, owner, { jpeg, consent: "v1" }),
+    ]);
+    expect(responses.map((response) => response.status).sort()).toEqual([
+      200, 429,
+    ]);
+    expect(scans).toBe(2);
+  });
   test("gym activation changes only the owner program and an active gym cannot be removed", async () => {
     if (!db) return;
     await migrate(db, {
@@ -767,6 +1394,1232 @@ describe.skipIf(!url)("Postgres: onboarding and sync", () => {
     expect(
       (await call(`/v1/gyms/${id}`, owner, undefined, "DELETE")).status,
     ).toBe(409);
+  });
+  test("gym location is rounded, owner-scoped and suggests switching only to a nearby inactive gym", async () => {
+    if (!db) return;
+    await migrate(db, {
+      migrationsFolder: new URL("../drizzle", import.meta.url).pathname,
+    });
+    const call = browser(makeApp({ db, verify, production: true }));
+    const owner = await token(crypto.randomUUID());
+    const other = await token(crypto.randomUUID());
+    expect((await call("/v1/onboarding", owner, profile)).status).toBe(200);
+    const list = (await (await call("/v1/gyms", owner)).json()) as {
+      items: { id: string; location: unknown }[];
+    };
+    const first = list.items[0]?.id;
+    expect(list.items[0]?.location).toBeNull();
+    const created = await call("/v1/gyms", owner, {
+      name: "Academia do trabalho",
+      preset: "small",
+      equipment: ["dumbbells"],
+      plates: [],
+    });
+    const { id } = (await created.json()) as { id: string };
+    const here = { lat: -23.561684, lng: -46.655981 };
+    const save = await call(
+      `/v1/gyms/${id}/location`,
+      owner,
+      { location: here },
+      "PUT",
+    );
+    expect(await save.json()).toEqual({
+      location: { lat: -23.562, lng: -46.656 },
+    });
+    expect(
+      (await call(`/v1/gyms/${id}/location`, other, { location: here }, "PUT"))
+        .status,
+    ).toBe(404);
+    expect(
+      (
+        await call(
+          `/v1/gyms/${id}/location`,
+          owner,
+          { location: { lat: 95, lng: 0 } },
+          "PUT",
+        )
+      ).status,
+    ).toBe(400);
+    expect(await (await call("/v1/gyms", owner)).json()).toMatchObject({
+      items: expect.arrayContaining([
+        expect.objectContaining({
+          id,
+          location: { lat: -23.562, lng: -46.656 },
+        }),
+      ]),
+    });
+    const nearby = await call("/v1/gyms/nearby", owner, {
+      lat: -23.5625,
+      lng: -46.6561,
+    });
+    expect(nearby.headers.get("cache-control")).toContain("no-store");
+    expect(await nearby.json()).toEqual({
+      gym: { id, name: "Academia do trabalho" },
+    });
+    expect(
+      await (
+        await call("/v1/gyms/nearby", owner, { lat: -23.6, lng: -46.656 })
+      ).json(),
+    ).toEqual({ gym: null });
+    expect(await (await call("/v1/gyms/nearby", other, here)).json()).toEqual({
+      gym: null,
+    });
+    expect((await call(`/v1/gyms/${id}/activate`, owner, {})).status).toBe(200);
+    expect(await (await call("/v1/gyms/nearby", owner, here)).json()).toEqual({
+      gym: null,
+    });
+    expect((await call(`/v1/gyms/${first}/activate`, owner, {})).status).toBe(
+      200,
+    );
+    expect(
+      (await call(`/v1/gyms/${id}/location`, owner, { location: null }, "PUT"))
+        .status,
+    ).toBe(200);
+    expect(await (await call("/v1/gyms/nearby", owner, here)).json()).toEqual({
+      gym: null,
+    });
+  });
+  test("consents are recorded per purpose and withdrawal removes the related data", async () => {
+    if (!db) return;
+    await migrate(db, {
+      migrationsFolder: new URL("../drizzle", import.meta.url).pathname,
+    });
+    const objects = new Set<string>();
+    const call = browser(
+      makeApp({
+        db,
+        verify,
+        production: true,
+        photoStorage: {
+          put: async (path) => {
+            objects.add(path);
+          },
+          sign: async (path) => `https://storage.example/${path}`,
+          remove: async (path) => {
+            objects.delete(path);
+          },
+        },
+      }),
+    );
+    const anonId = crypto.randomUUID();
+    const anon = await token(anonId, true);
+    const owner = await token(crypto.randomUUID());
+    const injury = { region: "Ombro", side: "right", triggers: ["overhead"] };
+    expect(
+      (
+        await call("/v1/onboarding", anon, {
+          ...profile,
+          injuries: [injury],
+          healthConsent: "v1",
+        })
+      ).status,
+    ).toBe(200);
+    expect(
+      (await call("/v1/auth/claim", owner, { anonymousAccessToken: anon }))
+        .status,
+    ).toBe(200);
+    const after = (await (await call("/v1/me/consents", owner)).json()) as {
+      items: { purpose: string; granted: boolean }[];
+    };
+    expect(
+      after.items.find((item) => item.purpose === "health_data"),
+    ).toMatchObject({ granted: true });
+    const jpeg = Buffer.from([255, 216, 255, 224, 0, 0, 255, 217]).toString(
+      "base64",
+    );
+    expect(
+      (
+        await call("/v1/progress/photos", owner, {
+          pose: "front",
+          takenOn: "2026-11-16",
+          jpeg,
+          consent: "v1",
+        })
+      ).status,
+    ).toBe(200);
+    expect(objects.size).toBe(1);
+    expect(
+      (
+        await call("/v1/me/consents", owner, {
+          purpose: "health_data",
+          granted: false,
+        })
+      ).status,
+    ).toBe(400);
+    const revoked = await call("/v1/me/consents", owner, {
+      purpose: "health_data",
+      granted: false,
+      version: "v1",
+    });
+    expect(await revoked.json()).toMatchObject({
+      items: expect.arrayContaining([
+        expect.objectContaining({ purpose: "health_data", granted: false }),
+      ]),
+    });
+    expect(await (await call("/v1/program", owner)).json()).toMatchObject({
+      program: { profile: { injuries: [] } },
+    });
+    expect(
+      (await call("/v1/injuries/Ombro/checkins", owner, { answer: "same" }))
+        .status,
+    ).toBe(404);
+    expect(
+      (
+        await call("/v1/me/consents", owner, {
+          purpose: "progress_photos",
+          granted: false,
+          version: "v1",
+        })
+      ).status,
+    ).toBe(200);
+    expect(objects.size).toBe(0);
+    expect(await (await call("/v1/progress/photos", owner)).json()).toEqual({
+      items: [],
+    });
+    const history = (await (await call("/v1/me/consents", owner)).json()) as {
+      history: unknown[];
+    };
+    expect(history.history).toHaveLength(4);
+  });
+  test("followers see posts of public profiles and lose access on unfollow or block", async () => {
+    if (!db) return;
+    await migrate(db, {
+      migrationsFolder: new URL("../drizzle", import.meta.url).pathname,
+    });
+    const call = browser(makeApp({ db, verify, production: true }));
+    const author = await token(crypto.randomUUID());
+    const fan = await token(crypto.randomUUID());
+    const stranger = await token(crypto.randomUUID());
+    const handle = `atleta${Math.floor(Math.random() * 1e9)}`;
+    expect(
+      (await call("/v1/social/posts", author, { body: "Sem perfil" })).status,
+    ).toBe(422);
+    expect(
+      (
+        await call(
+          "/v1/social/profile",
+          author,
+          { handle: "No", displayName: "A", public: true },
+          "PUT",
+        )
+      ).status,
+    ).toBe(400);
+    expect(
+      await (
+        await call(
+          "/v1/social/profile",
+          author,
+          { handle, displayName: "Atleta Teste", public: false },
+          "PUT",
+        )
+      ).json(),
+    ).toMatchObject({ profile: { handle, public: false, followers: 0 } });
+    expect(
+      (await call(`/v1/social/follows/${handle}`, fan, { active: true }, "PUT"))
+        .status,
+    ).toBe(404);
+    expect((await call(`/v1/social/profiles/${handle}`, fan)).status).toBe(404);
+    expect(
+      (
+        await call(
+          "/v1/social/profile",
+          author,
+          { handle, displayName: "Atleta Teste", public: true },
+          "PUT",
+        )
+      ).status,
+    ).toBe(200);
+    expect(
+      (
+        await call(
+          "/v1/social/profile",
+          fan,
+          { handle, displayName: "Outra", public: true },
+          "PUT",
+        )
+      ).status,
+    ).toBe(409);
+    expect(
+      await (
+        await call(`/v1/social/follows/${handle}`, fan, { active: true }, "PUT")
+      ).json(),
+    ).toEqual({ following: true });
+    const created = await call("/v1/social/posts", author, {
+      body: "Treino para seguidores.",
+    });
+    expect(created.status).toBe(200);
+    const { id } = (await created.json()) as { id: string };
+    expect(await (await call("/v1/social/feed", fan)).json()).toMatchObject({
+      items: [{ id, author: "Atleta Teste", group: null }],
+    });
+    expect(await (await call("/v1/social/feed", stranger)).json()).toEqual({
+      items: [],
+      nextCursor: null,
+    });
+    expect(
+      (await call(`/v1/social/posts/${id}/comments`, stranger, { body: "Oi" }))
+        .status,
+    ).toBe(404);
+    expect(
+      (await call(`/v1/social/posts/${id}/comments`, fan, { body: "Boa!" }))
+        .status,
+    ).toBe(200);
+    expect(
+      (
+        await call(
+          `/v1/social/follows/${handle}`,
+          fan,
+          { active: false },
+          "PUT",
+        )
+      ).status,
+    ).toBe(200);
+    expect(await (await call("/v1/social/feed", fan)).json()).toEqual({
+      items: [],
+      nextCursor: null,
+    });
+    expect(
+      (await call(`/v1/social/follows/${handle}`, fan, { active: true }, "PUT"))
+        .status,
+    ).toBe(200);
+    expect(
+      (await call(`/v1/social/posts/${id}/block-author`, fan, {})).status,
+    ).toBe(200);
+    expect(await (await call("/v1/social/feed", fan)).json()).toEqual({
+      items: [],
+      nextCursor: null,
+    });
+    expect((await call(`/v1/social/profiles/${handle}`, fan)).status).toBe(404);
+    expect(
+      await (await call("/v1/social/profile", author)).json(),
+    ).toMatchObject({ profile: { followers: 0 } });
+  });
+  test("reminders queue once, push to owned devices and forget invalid tokens", async () => {
+    if (!db) return;
+    await migrate(db, {
+      migrationsFolder: new URL("../drizzle", import.meta.url).pathname,
+    });
+    const userId = crypto.randomUUID();
+    const owner = await token(userId);
+    const other = await token(crypto.randomUUID());
+    const call = browser(makeApp({ db, verify, production: true }));
+    expect(
+      (
+        await call("/v1/onboarding", owner, {
+          ...profile,
+          healthConsent: "v1",
+          injuries: [
+            { region: "Joelho", side: "left", triggers: ["deep_flexion"] },
+          ],
+        })
+      ).status,
+    ).toBe(200);
+    const tokenA = `ExponentPushToken[${"a".repeat(22)}]`;
+    const tokenB = `ExponentPushToken[${"b".repeat(22)}]`;
+    expect(
+      (
+        await call("/v1/me/devices", owner, {
+          token: "bad",
+          platform: "ios",
+          appVersion: "1",
+          timeZone: "UTC",
+        })
+      ).status,
+    ).toBe(400);
+    for (const [value, locale] of [
+      [tokenA, undefined],
+      [tokenB, "es"],
+    ] as const)
+      expect(
+        (
+          await call("/v1/me/devices", owner, {
+            token: value,
+            platform: "ios",
+            appVersion: "0.1.0",
+            timeZone: "UTC",
+            ...(locale ? { locale } : {}),
+          })
+        ).status,
+      ).toBe(200);
+    expect(
+      (
+        await call("/v1/me/devices", owner, {
+          token: tokenA,
+          platform: "ios",
+          appVersion: "0.1.0",
+          timeZone: "UTC",
+          locale: "fr",
+        })
+      ).status,
+    ).toBe(400);
+    await db.$client`update programs set health_consent_at = now() - interval '20 days' where user_id = ${userId}`;
+    const nine = new Date("2026-11-25T09:15:00Z");
+    await scheduleReminders(db, nine);
+    await scheduleReminders(db, nine);
+    const sent: string[][] = [];
+    const titles = new Map<string, string>();
+    const handlers = notificationJobs(async (messages) => {
+      sent.push(messages.map((message) => message.to));
+      for (const message of messages) titles.set(message.to, message.title);
+      expect(
+        messages.every((message) => !message.body.includes("Joelho")),
+      ).toBe(true);
+      return { invalid: [tokenB] };
+    });
+    while (await runJob(db, handlers)) {}
+    expect(sent.filter((batch) => batch.includes(tokenA))).toHaveLength(1);
+    expect(titles.get(tokenA)).toBe("Check-in quinzenal");
+    expect(titles.get(tokenB)).toBe("Control quincenal");
+    const [row] =
+      await db.$client`select count(*)::int as total from devices where user_id = ${userId}`;
+    expect(row?.total).toBe(1);
+    const [device] =
+      await db.$client`select id from devices where user_id = ${userId}`;
+    expect(
+      (await call(`/v1/me/devices/${device?.id}`, other, undefined, "DELETE"))
+        .status,
+    ).toBe(200);
+    const [still] =
+      await db.$client`select count(*)::int as total from devices where user_id = ${userId}`;
+    expect(still?.total).toBe(1);
+  });
+  test("barcode facts are cached in foods and refreshed after expiry", async () => {
+    if (!db) return;
+    await migrate(db, {
+      migrationsFolder: new URL("../drizzle", import.meta.url).pathname,
+    });
+    const code = String(crypto.getRandomValues(new Uint32Array(1))[0]).padStart(
+      10,
+      "0",
+    );
+    const id = `off:${code}`;
+    const fetchProduct = async (url: string, kcal = 390) => {
+      expect(new URL(url).pathname).toContain(code);
+      return Response.json({
+        status: 1,
+        product: {
+          product_name: "Aveia em flocos",
+          nutriments: {
+            "energy-kcal_100g": kcal,
+            proteins_100g: 15,
+            carbohydrates_100g: 64,
+            fat_100g: 7,
+          },
+        },
+      });
+    };
+    const initial = await barcodeLookup(db, code, (url) => fetchProduct(url));
+    expect(initial).toEqual({
+      name: "Aveia em flocos",
+      kcal: 390,
+      protein: 15,
+      carbs: 64,
+      fat: 7,
+    });
+    const [stored] =
+      await db.$client`select source, fiber from foods where id = ${id}`;
+    expect(stored).toMatchObject({ source: "off", fiber: null });
+    const unavailable = async () => {
+      throw new Error("network");
+    };
+    expect(await barcodeLookup(db, code, unavailable)).toEqual(initial);
+    await db.$client`update foods set barcode_cached_at = now() - interval '2 hours' where id = ${id}`;
+    await expect(barcodeLookup(db, code, unavailable)).rejects.toMatchObject({
+      status: 503,
+    });
+    await expect(
+      barcodeLookup(db, code, async () => Response.json({ status: 0 })),
+    ).rejects.toMatchObject({ status: 404 });
+    const updated = await barcodeLookup(db, code, (url) =>
+      fetchProduct(url, 380),
+    );
+    expect(updated.kcal).toBe(380);
+    expect(await barcodeLookup(db, code, unavailable)).toEqual(updated);
+  });
+  test("TACO foods seed idempotently and search ignores accents", async () => {
+    if (!db) return;
+    await migrate(db, {
+      migrationsFolder: new URL("../drizzle", import.meta.url).pathname,
+    });
+    expect(await seedFoods(db)).toBe(597);
+    expect(await seedFoods(db)).toBe(597);
+    const [count] =
+      await db.$client`select count(*)::int as total from foods where source = 'taco'`;
+    expect(count?.total).toBe(597);
+    const call = browser(makeApp({ db, verify, production: true }));
+    const owner = await token(crypto.randomUUID());
+    const result = (await (
+      await call("/v1/nutrition/foods?q=feijao%20carioca", owner)
+    ).json()) as { items: { name: string; kcal: number }[] };
+    expect(result.items.length).toBeGreaterThan(0);
+    expect(
+      result.items.every(
+        (item) =>
+          item.name.toLowerCase().includes("feijão") &&
+          item.name.toLowerCase().includes("carioca"),
+      ),
+    ).toBe(true);
+    expect(
+      await (
+        await call("/v1/nutrition/foods?q=arroz%20integral%20cozido", owner)
+      ).json(),
+    ).toMatchObject({
+      items: [{ name: "Arroz, integral, cozido", kcal: 123.5 }],
+    });
+    expect((await call("/v1/nutrition/foods?q=a", owner)).status).toBe(400);
+  });
+  test("image posts are screened, signed for viewers and removed with the post or account", async () => {
+    if (!db) return;
+    await migrate(db, {
+      migrationsFolder: new URL("../drizzle", import.meta.url).pathname,
+    });
+    const objects = new Set<string>();
+    const signed: string[] = [];
+    const socialStorage = {
+      put: async (path: string) => {
+        objects.add(path);
+      },
+      sign: async (path: string) => {
+        signed.push(path);
+        return `https://storage.example/${path}?token=t`;
+      },
+      remove: async (path: string) => {
+        objects.delete(path);
+      },
+    };
+    const screened: string[] = [];
+    const textScreening = Object.assign(async () => false, {
+      image: async (jpeg: string) => {
+        screened.push(jpeg);
+        return jpeg === bad;
+      },
+    });
+    const good = Buffer.from([255, 216, 255, 224, 0, 1, 255, 217]).toString(
+      "base64",
+    );
+    const bad = Buffer.from([255, 216, 255, 224, 0, 2, 255, 217]).toString(
+      "base64",
+    );
+    const call = browser(
+      makeApp({
+        db,
+        verify,
+        production: true,
+        socialStorage,
+        textScreening,
+        authAdmin: { remove: async () => {}, appleSubject: async () => "" },
+      }),
+    );
+    const owner = await token(crypto.randomUUID());
+    const group = await call("/v1/social/groups", owner, {
+      name: "Fotos",
+      alias: "Dona",
+      target: 12,
+    });
+    const { id: groupId } = (await group.json()) as { id: string };
+    expect(
+      (
+        await call("/v1/social/posts", owner, {
+          groupId,
+          body: "",
+          jpeg: "AAAAAAAA",
+        })
+      ).status,
+    ).toBe(422);
+    expect(
+      (await call("/v1/social/posts", owner, { groupId, body: "", jpeg: bad }))
+        .status,
+    ).toBe(422);
+    expect(objects.size).toBe(0);
+    const created = await call("/v1/social/posts", owner, {
+      groupId,
+      body: "",
+      jpeg: good,
+    });
+    expect(created.status).toBe(200);
+    const { id } = (await created.json()) as { id: string };
+    expect(objects.has(`posts/${id}.jpg`)).toBe(true);
+    expect(await (await call("/v1/social/feed", owner)).json()).toMatchObject({
+      items: [{ id, imageUrl: expect.stringContaining(`posts/${id}.jpg`) }],
+    });
+    expect(signed).toEqual([`posts/${id}.jpg`]);
+    const outsider = await token(crypto.randomUUID());
+    expect(
+      await (await call("/v1/social/feed", outsider)).json(),
+    ).toMatchObject({ items: [] });
+    expect(signed).toEqual([`posts/${id}.jpg`]);
+    expect(
+      (await call(`/v1/social/posts/${id}`, owner, undefined, "DELETE")).status,
+    ).toBe(200);
+    expect(objects.size).toBe(0);
+    const second = await call("/v1/social/posts", owner, {
+      groupId,
+      body: "Outra",
+      jpeg: good,
+    });
+    expect(second.status).toBe(200);
+    expect(objects.size).toBe(1);
+    expect((await call("/v1/me", owner, undefined, "DELETE")).status).toBe(200);
+    expect(objects.size).toBe(0);
+    expect(screened).toEqual([bad, good, good]);
+  });
+  test("opted-in records are posted once per session for followers", async () => {
+    if (!db) return;
+    await migrate(db, {
+      migrationsFolder: new URL("../drizzle", import.meta.url).pathname,
+    });
+    const call = browser(makeApp({ db, verify, production: true }));
+    const owner = await token(crypto.randomUUID());
+    const fan = await token(crypto.randomUUID());
+    const handle = `pr${Math.floor(Math.random() * 1e9)}`;
+    expect(
+      (await call("/v1/onboarding", owner, { ...profile, days: [1, 4] }))
+        .status,
+    ).toBe(200);
+    expect(
+      (
+        await call(
+          "/v1/social/profile",
+          owner,
+          {
+            handle,
+            displayName: "Recordista",
+            public: true,
+            autoPostRecords: true,
+          },
+          "PUT",
+        )
+      ).status,
+    ).toBe(200);
+    expect(
+      (await call(`/v1/social/follows/${handle}`, fan, { active: true }, "PUT"))
+        .status,
+    ).toBe(200);
+    for (const loadKg of [40, 40, 45]) {
+      const id = Bun.randomUUIDv7();
+      const started = await call("/v1/training/sessions", owner, {
+        clientId: id,
+        date: new Date().toISOString().slice(0, 10),
+      });
+      const session = (await started.json()) as {
+        day: { exercises: { exercise: { id: string } }[] };
+      };
+      const exerciseId = session.day.exercises[0]?.exercise.id;
+      const occurredAt = new Date().toISOString();
+      expect(
+        (
+          await call(`/v1/training/sessions/${id}/commands`, owner, {
+            commands: [
+              {
+                type: "log_set",
+                clientId: Bun.randomUUIDv7(),
+                occurredAt,
+                entry: { exerciseId, set: 1, loadKg, reps: 5 },
+              },
+              { type: "complete", clientId: Bun.randomUUIDv7(), occurredAt },
+            ],
+          })
+        ).status,
+      ).toBe(200);
+    }
+    const handlers = eventHandlers();
+    while (await dispatchEvent(db, handlers)) {}
+    const feed = (await (await call("/v1/social/feed", fan)).json()) as {
+      items: {
+        body: string;
+        group: string | null;
+        records: { exerciseId: string; loadKg: number }[] | null;
+      }[];
+    };
+    expect(
+      feed.items.filter((item) => item.body.startsWith("Novo recorde:")),
+    ).toHaveLength(1);
+    expect(feed.items[0]?.body).toContain("45 kg");
+    expect(feed.items[0]?.group).toBeNull();
+    expect(feed.items[0]?.records).toEqual([
+      expect.objectContaining({ loadKg: 45 }),
+    ]);
+    expect(typeof feed.items[0]?.records?.[0]?.exerciseId).toBe("string");
+  });
+  test("claim asks which plan to keep when the account already has one", async () => {
+    if (!db) return;
+    await migrate(db, {
+      migrationsFolder: new URL("../drizzle", import.meta.url).pathname,
+    });
+    const call = browser(makeApp({ db, verify, production: true }));
+    const owner = await token(crypto.randomUUID());
+    expect((await call("/v1/onboarding", owner, profile)).status).toBe(200);
+    expect((await call("/v1/gyms", owner)).status).toBe(200);
+    const anon = await token(crypto.randomUUID(), true);
+    expect(
+      (
+        await call("/v1/onboarding", anon, {
+          ...profile,
+          gymName: "Casa nova",
+          preset: "home",
+          equipment: ["dumbbells", "bands"],
+          plates: [],
+        })
+      ).status,
+    ).toBe(200);
+    const conflict = await call("/v1/auth/claim", owner, {
+      anonymousAccessToken: anon,
+    });
+    expect(conflict.status).toBe(409);
+    expect(await conflict.json()).toMatchObject({
+      error: { code: "AUTH_CLAIM_CONFLICT" },
+    });
+    expect(
+      await (
+        await call("/v1/auth/claim", owner, {
+          anonymousAccessToken: anon,
+          strategy: "use_new",
+        })
+      ).json(),
+    ).toMatchObject({ profile: { gymName: "Casa nova" } });
+    expect(await (await call("/v1/gyms", owner)).json()).toMatchObject({
+      items: expect.arrayContaining([
+        expect.objectContaining({ name: "Casa nova", active: true }),
+        expect.objectContaining({ name: profile.gymName, active: false }),
+      ]),
+    });
+    const keeper = await token(crypto.randomUUID());
+    expect((await call("/v1/onboarding", keeper, profile)).status).toBe(200);
+    const second = await token(crypto.randomUUID(), true);
+    expect(
+      (
+        await call("/v1/onboarding", second, {
+          ...profile,
+          gymName: "Descartada",
+        })
+      ).status,
+    ).toBe(200);
+    expect(
+      await (
+        await call("/v1/auth/claim", keeper, {
+          anonymousAccessToken: second,
+          strategy: "keep_existing",
+        })
+      ).json(),
+    ).toMatchObject({ profile: { gymName: profile.gymName } });
+  });
+  test("completed workouts mark the consenting owner's nutrition day in the requested time zone", async () => {
+    if (!db) return;
+    await migrate(db, {
+      migrationsFolder: new URL("../drizzle", import.meta.url).pathname,
+    });
+    const call = browser(makeApp({ db, verify, production: true }));
+    const userId = crypto.randomUUID();
+    const owner = await token(userId);
+    const other = await token(crypto.randomUUID());
+    const preferences = {
+      mode: "maintain",
+      meals: 4,
+      restrictions: [],
+      styles: [],
+      consent: "v1",
+    };
+    for (const auth of [owner, other]) {
+      expect((await call("/v1/onboarding", auth, profile)).status).toBe(200);
+      expect(
+        (await call("/v1/nutrition/profile", auth, preferences)).status,
+      ).toBe(200);
+    }
+    const id = Bun.randomUUIDv7();
+    const start = await call("/v1/training/sessions", owner, {
+      clientId: id,
+      date: new Date().toISOString().slice(0, 10),
+    });
+    expect(start.status).toBe(200);
+    const session = (await start.json()) as {
+      day: { exercises: { exercise: { id: string } }[] };
+    };
+    const exerciseId = session.day.exercises[0]?.exercise.id;
+    const occurredAt = new Date().toISOString();
+    const commands = {
+      commands: [
+        {
+          type: "log_set",
+          clientId: Bun.randomUUIDv7(),
+          occurredAt,
+          entry: { exerciseId, set: 1, loadKg: 40, reps: 5 },
+        },
+        { type: "complete", clientId: Bun.randomUUIDv7(), occurredAt },
+      ],
+    };
+    const path = `/v1/training/sessions/${id}/commands`;
+    expect((await call(path, owner, commands)).status).toBe(200);
+    expect((await call(path, owner, commands)).status).toBe(200);
+    while (
+      await dispatchEvent(db, eventHandlers(), new Date(Date.now() + 1000))
+    ) {}
+    const instant = new Date(occurredAt);
+    for (const zone of ["UTC", "Pacific/Kiritimati"]) {
+      const day = localDate(instant, zone);
+      const route = `/v1/nutrition/days/${day}?zone=${encodeURIComponent(zone)}`;
+      expect(await (await call(route, owner)).json()).toMatchObject({
+        workoutCompleted: true,
+        items: [],
+      });
+      expect(await (await call(route, other)).json()).toMatchObject({
+        workoutCompleted: false,
+      });
+      expect(
+        await (
+          await call(
+            `/v1/nutrition/days/${offsetDate(day, -1)}?zone=${encodeURIComponent(zone)}`,
+            owner,
+          )
+        ).json(),
+      ).toMatchObject({ workoutCompleted: false });
+    }
+    expect(
+      (
+        await call(
+          `/v1/nutrition/days/${occurredAt.slice(0, 10)}?zone=Invalid%2FZone`,
+          owner,
+        )
+      ).status,
+    ).toBe(422);
+    expect(
+      await db.$client`select 1 from nutrition_completed_workouts where user_id = ${userId}`,
+    ).toHaveLength(1);
+    expect(
+      (await call("/v1/nutrition/profile", owner, undefined, "DELETE")).status,
+    ).toBe(200);
+    expect(
+      await db.$client`select 1 from nutrition_completed_workouts where user_id = ${userId}`,
+    ).toHaveLength(0);
+  });
+  test("automatic meal plans require opt-in and Premium and preserve a manual plan", async () => {
+    if (!db) return;
+    const database = db;
+    await migrate(database, {
+      migrationsFolder: new URL("../drizzle", import.meta.url).pathname,
+    });
+    const call = browser(
+      makeApp({ db, verify, production: true, billing: premiumBilling }),
+    );
+    const preferences = {
+      mode: "maintain",
+      meals: 4,
+      restrictions: [],
+      styles: [],
+      consent: "v1",
+      autoMealPlan: true,
+    };
+    const account = async (premium: boolean) => {
+      const id = crypto.randomUUID();
+      const auth = await token(id);
+      expect((await call("/v1/onboarding", auth, profile)).status).toBe(200);
+      expect(
+        (await call("/v1/nutrition/profile", auth, preferences)).status,
+      ).toBe(200);
+      if (premium)
+        expect((await call("/v1/billing/sync", auth, {}, "POST")).status).toBe(
+          200,
+        );
+      return { id, auth };
+    };
+    const automatic = await account(true);
+    const manual = await account(true);
+    const disabled = await account(true);
+    const free = await account(false);
+    const date = "2026-12-01";
+    const route = `/v1/nutrition/meal-plans/${date}`;
+    const jobs = async (id: string) =>
+      database.$client`select status from jobs where type = 'nutrition.generate_meal_plan' and payload->>'userId' = ${id}`;
+    const zones = new Map<string, string>();
+    await scheduleMealPlans(db, new Date("2026-11-30T22:59:00Z"), zones);
+    expect(await jobs(automatic.id)).toHaveLength(0);
+    await scheduleMealPlans(db, new Date("2026-11-30T23:00:00Z"), zones);
+    await scheduleMealPlans(db, new Date("2026-11-30T23:30:00Z"), zones);
+    expect(await jobs(automatic.id)).toHaveLength(1);
+    expect(await jobs(free.id)).toHaveLength(0);
+    expect(
+      (await call(route, manual.auth, { training: false, variants: [1] }))
+        .status,
+    ).toBe(200);
+    expect(
+      (
+        await call("/v1/nutrition/profile", disabled.auth, {
+          ...preferences,
+          autoMealPlan: false,
+        })
+      ).status,
+    ).toBe(200);
+    const handlers = new Map([
+      ...mealPlanJobs(),
+      ...recapJobs(),
+      ...nutritionReviewJobs(),
+      ...notificationJobs(),
+      ...billingJobs(premiumBilling),
+      ...summaryJobs(),
+    ]);
+    const pollAt = new Date(
+      Math.max(Date.now(), Date.parse("2026-12-01T03:00:00Z")),
+    );
+    while (await runJob(db, handlers, pollAt)) {}
+    expect(await (await call(route, automatic.auth)).json()).toMatchObject({
+      plan: { training: true },
+    });
+    expect(await (await call(route, manual.auth)).json()).toMatchObject({
+      plan: { training: false },
+    });
+    expect(await (await call(route, disabled.auth)).json()).toEqual({
+      plan: null,
+    });
+    expect(await (await call(route, free.auth)).json()).toEqual({ plan: null });
+    await scheduleMealPlans(db, new Date("2026-12-01T00:30:00Z"), zones);
+    expect(await jobs(automatic.id)).toHaveLength(1);
+  });
+  test("monthly recap and weekly review reminders respect Premium and setup", async () => {
+    if (!db) return;
+    await migrate(db, {
+      migrationsFolder: new URL("../drizzle", import.meta.url).pathname,
+    });
+    const userId = crypto.randomUUID();
+    const owner = await token(userId);
+    const call = browser(
+      makeApp({
+        db,
+        verify,
+        production: true,
+        billing: premiumBilling,
+        authAdmin: { remove: async () => {}, appleSubject: async () => "" },
+      }),
+    );
+    expect((await call("/v1/onboarding", owner, profile)).status).toBe(200);
+    expect(
+      (
+        await call("/v1/nutrition/profile", owner, {
+          mode: "maintain",
+          meals: 4,
+          restrictions: [],
+          styles: [],
+          consent: "v1",
+        })
+      ).status,
+    ).toBe(200);
+    expect(
+      (
+        await call("/v1/me/devices", owner, {
+          token: `ExponentPushToken[${userId.replaceAll("-", "")}]`,
+          platform: "android",
+          appVersion: "0.1.0",
+          timeZone: "America/Sao_Paulo",
+        })
+      ).status,
+    ).toBe(200);
+    const insertWorkout = async (database: Db, completed: string) => {
+      const id = crypto.randomUUID();
+      await database.$client`insert into workout_sessions (id, user_id, data, position, completed_at) values (${id}, ${userId}, ${JSON.stringify({ id, startedAt: completed, completedAt: completed, day: { label: "A", focus: "", weekday: 1, durationMin: 30, exercises: [] }, entries: [{ exerciseId: "squat", set: 1, loadKg: 40, reps: 5 }], efforts: {}, pain: [] })}::jsonb, 0, ${completed})`;
+    };
+    await insertWorkout(db, "2026-11-10T10:00:00.000Z");
+    const receipts = async () =>
+      (
+        await db.$client`select key from notification_receipts where user_id = ${userId} order by key`
+      ).map((row) => row.key as string);
+    const noDeviceId = crypto.randomUUID();
+    const noDevice = await token(noDeviceId);
+    expect((await call("/v1/onboarding", noDevice, profile)).status).toBe(200);
+    expect(
+      (
+        await call("/v1/nutrition/profile", noDevice, {
+          mode: "maintain",
+          meals: 4,
+          restrictions: [],
+          styles: [],
+          consent: "v1",
+        })
+      ).status,
+    ).toBe(200);
+    const weeklyJobsForOwner = async (database: Db) =>
+      database.$client`select status from jobs where type = 'nutrition.generate_weekly_review' and payload->>'userId' = ${userId}`;
+    await scheduleReminders(db, new Date("2026-11-30T08:59:00Z"));
+    expect(await weeklyJobsForOwner(db)).toHaveLength(0);
+    await scheduleReminders(db, new Date("2026-11-30T09:00:00Z"));
+    await scheduleReminders(db, new Date("2026-11-30T09:35:00Z"));
+    expect(await weeklyJobsForOwner(db)).toHaveLength(1);
+    const jobsForOwner = async (database: Db) =>
+      database.$client`select status from jobs where type = 'progress.generate_recap' and payload->>'userId' = ${userId}`;
+    await scheduleReminders(db, new Date("2026-12-01T13:05:00Z"));
+    expect(await jobsForOwner(db)).toHaveLength(0);
+    expect((await call("/v1/billing/sync", owner, {}, "POST")).status).toBe(
+      200,
+    );
+    expect((await call("/v1/billing/sync", noDevice, {}, "POST")).status).toBe(
+      200,
+    );
+    await scheduleReminders(db, new Date("2026-12-01T12:35:00Z"));
+    expect(await jobsForOwner(db)).toHaveLength(0);
+    await scheduleReminders(db, new Date("2026-12-01T13:05:00Z"));
+    await scheduleReminders(db, new Date("2026-12-01T14:35:00Z"));
+    expect(await jobsForOwner(db)).toHaveLength(1);
+    expect(await receipts()).toEqual([]);
+    const handlers = new Map([
+      ...recapJobs(),
+      ...nutritionReviewJobs(),
+      ...notificationJobs(),
+      ...billingJobs(premiumBilling),
+      ...summaryJobs(),
+    ]);
+    const pollAt = new Date(
+      Math.max(Date.now(), Date.parse("2026-12-01T15:00:00Z")),
+    );
+    while (await runJob(db, handlers, pollAt)) {}
+    const [job] = await jobsForOwner(db);
+    expect(job?.status).toBe("done");
+    const week = "2026-11-23";
+    const [draft] =
+      await db.$client`select review from nutrition_weekly_reviews where user_id = ${userId} and week = ${week}`;
+    expect(draft?.review).toMatchObject({
+      id: week,
+      loggedDays: 0,
+      accepted: null,
+    });
+    const weighIn = `/v1/progress/weights/${week}`;
+    for (let i = 0; i < 2; i++) {
+      expect(
+        (await call(weighIn, owner, { kg: 80, consent: "v1" }, "PUT")).status,
+      ).toBe(200);
+    }
+    const changes =
+      await db.$client`select payload from outbox_events where user_id = ${userId} and type = 'progress.body_weight_recorded'`;
+    expect(changes).toHaveLength(1);
+    expect(changes[0]?.payload).toEqual({ day: week });
+    // Postgres timestamps have microsecond precision, unlike Date.
+    const readyThrough = () => new Date(Date.now() + 1000);
+    while (await dispatchEvent(db, eventHandlers(), readyThrough())) {}
+    const [updatedDraft] =
+      await db.$client`select review from nutrition_weekly_reviews where user_id = ${userId} and week = ${week}`;
+    expect(updatedDraft?.review).toMatchObject({
+      chart: expect.arrayContaining([{ start: week, kg: 80 }]),
+    });
+    expect((await call(weighIn, owner, undefined, "DELETE")).status).toBe(200);
+    while (await dispatchEvent(db, eventHandlers(), readyThrough())) {}
+    const [removedWeight] =
+      await db.$client`select review from nutrition_weekly_reviews where user_id = ${userId} and week = ${week}`;
+    expect(removedWeight?.review).toMatchObject({
+      chart: expect.arrayContaining([{ start: week, kg: null }]),
+    });
+    const [silentDraft] =
+      await db.$client`select review from nutrition_weekly_reviews where user_id = ${noDeviceId} and week = ${week}`;
+    expect(silentDraft?.review).toMatchObject({ id: week, accepted: null });
+    expect(
+      await db.$client`select 1 from notification_receipts where user_id = ${noDeviceId} and key = ${`nutrition-review:${week}`}`,
+    ).toHaveLength(0);
+    expect(await receipts()).toContain(`nutrition-review:${week}`);
+    await scheduleReminders(db, new Date("2026-11-30T12:00:00Z"));
+    expect(await weeklyJobsForOwner(db)).toHaveLength(1);
+    expect(
+      (
+        await call("/v1/nutrition/meal-logs", owner, {
+          date: week,
+          title: "Registro tardio",
+          slot: "Almoço",
+          kcal: 400,
+          protein: 30,
+          carbs: 50,
+          fat: 8,
+        })
+      ).status,
+    ).toBe(200);
+    expect(await getReview(db, userId, week)).toMatchObject({
+      loggedDays: 1,
+      accepted: null,
+    });
+    expect(await acceptReview(db, userId, week, "keep", 0)).toMatchObject({
+      loggedDays: 1,
+      accepted: "keep",
+    });
+    expect(await getReview(db, userId, week)).toMatchObject({
+      loggedDays: 1,
+      accepted: "keep",
+    });
+    await scheduleReminders(db, new Date("2026-12-01T16:05:00Z"));
+    expect(await jobsForOwner(db)).toHaveLength(1);
+    const [stored] =
+      await db.$client`select time_zone, data from monthly_recaps where user_id = ${userId} and month = '2026-11-01'`;
+    expect(stored).toMatchObject({
+      time_zone: "America/Sao_Paulo",
+      data: { workouts: 1, volumeKg: 200 },
+    });
+    expect(
+      await readRecap(db, userId, "2026-11", "America/Sao_Paulo"),
+    ).toMatchObject({ workouts: 1, volumeKg: 200 });
+    expect(await readRecap(db, userId, "2026-11", "UTC")).toBeUndefined();
+    const route = "/v1/progress/recaps/202611?zone=America%2FSao_Paulo";
+    expect(await (await call(route, owner)).json()).toMatchObject({
+      recap: { workouts: 1, volumeKg: 200 },
+    });
+    while (await dispatchEvent(db, eventHandlers(), readyThrough())) {}
+    expect(
+      (await receipts()).filter((key) => key === "recap:2026-11"),
+    ).toHaveLength(1);
+    expect(
+      await readRecap(db, noDeviceId, "2026-11", "America/Sao_Paulo"),
+    ).toMatchObject({ workouts: 0 });
+    expect(
+      await db.$client`select 1 from notification_receipts where user_id = ${noDeviceId} and key = 'recap:2026-11'`,
+    ).toHaveLength(0);
+    await insertWorkout(db, "2026-11-11T10:00:00.000Z");
+    expect(
+      await readRecap(db, userId, "2026-11", "America/Sao_Paulo"),
+    ).toBeUndefined();
+    expect(await (await call(route, owner)).json()).toMatchObject({
+      recap: { workouts: 2, volumeKg: 400 },
+    });
+    expect((await call("/v1/me", owner, undefined, "DELETE")).status).toBe(200);
+    expect(
+      await db.$client`select 1 from monthly_recaps where user_id = ${userId}`,
+    ).toHaveLength(0);
+  });
+  test("creator plans are public to read and Premium to start", async () => {
+    if (!db) return;
+    await migrate(db, {
+      migrationsFolder: new URL("../drizzle", import.meta.url).pathname,
+    });
+    let premium = false;
+    const call = browser(
+      makeApp({
+        db,
+        verify,
+        production: true,
+        billing: {
+          subscriber: async () =>
+            premium
+              ? {
+                  productId: "rigor_premium_annual",
+                  store: "app_store",
+                  expiresAt: null,
+                  lifetime: true,
+                  trial: false,
+                  willRenew: false,
+                  billingIssue: false,
+                }
+              : null,
+        },
+      }),
+    );
+    const owner = await token(crypto.randomUUID());
+    const list = (await (
+      await call("/v1/catalog/creator-plans", owner)
+    ).json()) as { items: { id: string }[] };
+    expect(list.items.map((item) => item.id)).toEqual([
+      "gluteo-de-aco",
+      "forca-5x5",
+    ]);
+    const detail = (await (
+      await call("/v1/catalog/creator-plans/forca-5x5", owner)
+    ).json()) as {
+      weeks: number;
+      days: { exercises: { exerciseId: string; name: string }[] }[];
+    };
+    expect(detail.weeks).toBe(12);
+    expect(detail.days[0]?.exercises[0]).toEqual(
+      expect.objectContaining({
+        exerciseId: "squat",
+        name: "Agachamento livre",
+      }),
+    );
+    expect(
+      (await call("/v1/catalog/creator-plans/missing", owner)).status,
+    ).toBe(404);
+    const start = "/v1/program/from-creator-plan/forca-5x5";
+    expect((await call(start, owner, {})).status).toBe(402);
+    expect((await call("/v1/onboarding", owner, profile)).status).toBe(200);
+    expect((await call(start, owner, {})).status).toBe(402);
+    premium = true;
+    expect((await call("/v1/billing/sync", owner, {}, "POST")).status).toBe(
+      200,
+    );
+    expect(
+      (await call("/v1/program/from-creator-plan/missing", owner, {})).status,
+    ).toBe(404);
+    expect(await (await call(start, owner, {})).json()).toMatchObject({
+      creatorPlanId: "forca-5x5",
+      weeks: 12,
+      profile: { gymName: profile.gymName },
+    });
+    expect(await (await call("/v1/program", owner)).json()).toMatchObject({
+      program: { creatorPlanId: "forca-5x5" },
+    });
+    const gyms = (await (await call("/v1/gyms", owner)).json()) as {
+      items: { id: string }[];
+    };
+    const gym = {
+      name: "Casa",
+      preset: "home",
+      equipment: ["dumbbells", "bands"],
+      plates: [],
+    };
+    expect(
+      (await call(`/v1/gyms/${gyms.items[0]?.id}`, owner, gym, "PATCH")).status,
+    ).toBe(200);
+    expect(await (await call("/v1/program", owner)).json()).toMatchObject({
+      program: { creatorPlanId: "forca-5x5", profile: { preset: "home" } },
+    });
+  });
+  test("records are scoped by the owner and the gym assigned on session start", async () => {
+    if (!db) return;
+    await migrate(db, {
+      migrationsFolder: new URL("../drizzle", import.meta.url).pathname,
+    });
+    const owner = await token(crypto.randomUUID());
+    const other = await token(crypto.randomUUID());
+    const call = browser(makeApp({ db, verify, production: true }));
+    expect((await call("/v1/onboarding", owner, profile)).status).toBe(200);
+    const id = Bun.randomUUIDv7();
+    const stamp = new Date().toISOString();
+    const start = await call("/v1/training/sessions", owner, {
+      clientId: id,
+      date: stamp.slice(0, 10),
+    });
+    expect(start.status).toBe(200);
+    const session = (await start.json()) as {
+      gymId: string;
+      day: { exercises: { exercise: { id: string } }[] };
+    };
+    expect(session.gymId).toBeTruthy();
+    const exerciseId = session.day.exercises[0]?.exercise.id;
+    expect(exerciseId).toBeTruthy();
+    const synced = await call(`/v1/training/sessions/${id}/commands`, owner, {
+      commands: [
+        {
+          type: "log_set",
+          clientId: Bun.randomUUIDv7(),
+          occurredAt: stamp,
+          entry: { exerciseId, set: 1, loadKg: 40, reps: 8 },
+        },
+        { type: "complete", clientId: Bun.randomUUIDv7(), occurredAt: stamp },
+      ],
+    });
+    expect(synced.status).toBe(200);
+    const overview = await call("/v1/progress/overview?zone=UTC", owner);
+    expect(overview.status).toBe(200);
+    expect(overview.headers.get("cache-control")).toBe("private, no-store");
+    expect(await overview.json()).toMatchObject({ workouts: 1, volumeKg: 320 });
+    expect(
+      await (await call("/v1/progress/overview?zone=UTC", other)).json(),
+    ).toMatchObject({ workouts: 0, volumeKg: 0 });
+    const route = `/v1/training/records?gymId=${session.gymId}`;
+    expect(await (await call(route, owner)).json()).toMatchObject({
+      items: expect.arrayContaining([
+        expect.objectContaining({
+          exerciseId,
+          metric: "heaviest",
+          value: 40,
+          sessionId: id,
+        }),
+      ]),
+    });
+    expect(await (await call(route, other)).json()).toEqual({ items: [] });
+    expect(
+      await (
+        await call(`/v1/training/records?gymId=${crypto.randomUUID()}`, owner)
+      ).json(),
+    ).toEqual({ items: [] });
   });
   test("meal vision requires Premium and explicit consent, and resolves nutrients from the food catalog", async () => {
     if (!db) return;
@@ -815,9 +2668,55 @@ describe.skipIf(!url)("Postgres: onboarding and sync", () => {
     expect((await call(route, owner, { jpeg, consent: "v1" })).status).toBe(
       402,
     );
+    const recapRoute = "/v1/progress/recaps/202611";
+    expect((await call(recapRoute, owner)).status).toBe(402);
     expect((await call("/v1/billing/sync", owner, {}, "POST")).status).toBe(
       200,
     );
+    const recap = await call(recapRoute, owner);
+    expect(recap.status).toBe(200);
+    expect(recap.headers.get("cache-control")).toBe("private, no-store");
+    expect(await recap.json()).toMatchObject({
+      recap: { workouts: 0, volumeKg: 0 },
+    });
+    expect(
+      (await call(`${recapRoute}?zone=Invalid%2FZone`, owner)).status,
+    ).toBe(400);
+    const stamp = new Date().toISOString();
+    const id = Bun.randomUUIDv7();
+    const started = await call("/v1/training/sessions", owner, {
+      clientId: id,
+      date: stamp.slice(0, 10),
+    });
+    expect(started.status).toBe(200);
+    const session = (await started.json()) as {
+      day: { exercises: { exercise: { id: string } }[] };
+    };
+    const exerciseId = session.day.exercises[0]?.exercise.id;
+    if (!exerciseId) throw new Error("Expected a planned exercise");
+    const synced = await call(`/v1/training/sessions/${id}/commands`, owner, {
+      commands: [
+        {
+          type: "log_set",
+          clientId: Bun.randomUUIDv7(),
+          occurredAt: stamp,
+          entry: { exerciseId, set: 1, loadKg: 40, reps: 8 },
+        },
+        { type: "complete", clientId: Bun.randomUUIDv7(), occurredAt: stamp },
+      ],
+    });
+    expect(synced.status).toBe(200);
+    const currentRecap = `/v1/progress/recaps/${stamp.slice(0, 7).replace("-", "")}?zone=UTC`;
+    expect(await (await call(currentRecap, owner)).json()).toMatchObject({
+      recap: { workouts: 1, volumeKg: 320, sets: 1, exercises: 1 },
+    });
+    const other = await token(crypto.randomUUID());
+    expect((await call("/v1/billing/sync", other, {}, "POST")).status).toBe(
+      200,
+    );
+    expect(await (await call(currentRecap, other)).json()).toMatchObject({
+      recap: { workouts: 0, volumeKg: 0 },
+    });
     expect((await call(route, owner, { jpeg })).status).toBe(400);
     expect(
       await (await call(route, owner, { jpeg, consent: "v1" })).json(),
@@ -825,6 +2724,392 @@ describe.skipIf(!url)("Postgres: onboarding and sync", () => {
       items: [{ foodId: "rice", grams: 100, macros: { kcal: 128 } }],
     });
     expect(calls).toBe(1);
+    const userId = (await verify(`Bearer ${owner}`)).userId;
+    const [logged] =
+      await db.$client`select status, latency_ms from ai_requests where user_id = ${userId} and feature = 'meal_photo'`;
+    expect(logged).toMatchObject({
+      status: "succeeded",
+      latency_ms: expect.any(Number),
+    });
+    await db.$client`insert into ai_requests (user_id, feature, model, prompt_version, latency_ms, status) select ${userId}, 'meal_photo', 'test', 'v1', 0, 'succeeded' from generate_series(1,18)`;
+    await db.$client`insert into ai_requests (user_id, feature, model, prompt_version, latency_ms, status, created_at) values (${userId}, 'meal_photo', 'test', 'v1', 0, 'succeeded', now() - interval '1 day')`;
+    const responses = await Promise.all([
+      call(route, owner, { jpeg, consent: "v1" }),
+      call(route, owner, { jpeg, consent: "v1" }),
+    ]);
+    expect(responses.map((response) => response.status).sort()).toEqual([
+      200, 429,
+    ]);
+    expect(calls).toBe(2);
+  });
+  test("signed meal photos queue once, return only to the owner and are purged when nutrition is disabled", async () => {
+    if (!db) return;
+    await migrate(db, {
+      migrationsFolder: new URL("../drizzle", import.meta.url).pathname,
+    });
+    const owner = await token(crypto.randomUUID());
+    const other = await token(crypto.randomUUID());
+    const removed: string[] = [];
+    const storage = {
+      put: async () => {},
+      sign: async () => "",
+      signUpload: async (path: string) =>
+        `https://storage.example/${path}?token=signed`,
+      download: async () =>
+        Uint8Array.from([
+          255, 216, 255, 224, 0, 7, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 255, 217,
+        ]),
+      remove: async (path: string) => {
+        removed.push(path);
+      },
+    };
+    let calls = 0;
+    const vision = async () => {
+      calls++;
+      return [{ foodId: "rice", grams: 100, confidence: 0.8 }];
+    };
+    const call = browser(
+      makeApp({
+        db,
+        verify,
+        production: true,
+        billing: premiumBilling,
+        mealPhotoStorage: storage,
+        mealVision: vision,
+      }),
+    );
+    const base = "/v1/nutrition/meal-photos";
+    expect((await call(`${base}/upload-url`, owner, {})).status).toBe(402);
+    for (const auth of [owner, other]) {
+      expect((await call("/v1/onboarding", auth, profile)).status).toBe(200);
+      expect((await call("/v1/billing/sync", auth, {}, "POST")).status).toBe(
+        200,
+      );
+      expect(
+        (
+          await call("/v1/nutrition/profile", auth, {
+            mode: "maintain",
+            meals: 4,
+            restrictions: [],
+            styles: [],
+            consent: "v1",
+          })
+        ).status,
+      ).toBe(200);
+    }
+    const upload = await call(`${base}/upload-url`, owner, {});
+    expect(upload.status).toBe(200);
+    const { id, storagePath, uploadUrl } = (await upload.json()) as {
+      id: string;
+      storagePath: string;
+      uploadUrl: string;
+    };
+    expect(uploadUrl).toContain(storagePath);
+    const body = { storagePath, mealSlot: "Almoço", consent: "v1" };
+    expect((await call(`${base}/analyze`, other, body)).status).toBe(404);
+    for (let i = 0; i < 2; i++)
+      expect((await call(`${base}/analyze`, owner, body)).status).toBe(202);
+    expect(calls).toBe(0);
+    expect((await call(`${base}/${id}`, other)).status).toBe(404);
+    expect(await (await call(`${base}/${id}`, owner)).json()).toMatchObject({
+      status: "processing",
+    });
+    const handlers = new Map([
+      ...mealPhotoJobs(storage, vision),
+      ...billingJobs(premiumBilling),
+      ...notificationJobs(),
+      ...mealPlanJobs(),
+      ...nutritionReviewJobs(),
+      ...recapJobs(),
+      ...summaryJobs(),
+    ]);
+    while (await runJob(db, handlers, new Date(Date.now() + 1000))) {}
+    expect(await (await call(`${base}/${id}`, owner)).json()).toMatchObject({
+      status: "ready",
+      result: { items: [{ foodId: "rice", grams: 100 }] },
+    });
+    expect(calls).toBe(1);
+    expect(
+      (await call("/v1/nutrition/profile", owner, undefined, "DELETE")).status,
+    ).toBe(200);
+    expect((await call(`${base}/${id}`, owner)).status).toBe(404);
+    while (await runJob(db, handlers, new Date(Date.now() + 1000))) {}
+    expect(removed).toContain(storagePath);
+  });
+  test("rejects flagged social text and does not send text from non-members for screening", async () => {
+    if (!db) return;
+    await migrate(db, {
+      migrationsFolder: new URL("../drizzle", import.meta.url).pathname,
+    });
+    const owner = await token(crypto.randomUUID());
+    const guest = await token(crypto.randomUUID());
+    const screened: string[] = [];
+    const call = browser(
+      makeApp({
+        db,
+        verify,
+        production: true,
+        textScreening: async (text) => {
+          screened.push(text);
+          if (text === "indisponível") throw new Error("provider unavailable");
+          return text === "reprovado";
+        },
+      }),
+    );
+    const group = await call("/v1/social/groups", owner, {
+      name: "Grupo teste",
+      alias: "Atleta",
+      target: 12,
+    });
+    expect(group.status).toBe(200);
+    const { id: groupId } = (await group.json()) as { id: string };
+    const route = "/v1/social/posts";
+    expect(
+      (await call(route, guest, { groupId, body: "sem acesso" })).status,
+    ).toBe(404);
+    expect(
+      (await call(route, owner, { groupId, body: "reprovado" })).status,
+    ).toBe(422);
+    expect(
+      (await call(route, owner, { groupId, body: "indisponível" })).status,
+    ).toBe(503);
+    const post = await call(route, owner, {
+      groupId,
+      body: "Treino concluído.",
+    });
+    expect(post.status).toBe(200);
+    const { id } = (await post.json()) as { id: string };
+    expect(
+      (await call(`${route}/${id}/comments`, owner, { body: "reprovado" }))
+        .status,
+    ).toBe(422);
+    expect(await (await call(`${route}/${id}/comments`, owner)).json()).toEqual(
+      { items: [] },
+    );
+    expect(screened).toEqual([
+      "reprovado",
+      "indisponível",
+      "Treino concluído.",
+      "reprovado",
+    ]);
+  });
+  test("volume and record challenges rank from completed workout events", async () => {
+    if (!db) return;
+    await migrate(db, {
+      migrationsFolder: new URL("../drizzle", import.meta.url).pathname,
+    });
+    const call = browser(makeApp({ db, verify, production: true }));
+    const owner = await token(crypto.randomUUID());
+    const create = async (metric: string, target: number) =>
+      call("/v1/social/groups", owner, {
+        name: `Desafio ${metric}`,
+        alias: "Capitão",
+        target,
+        metric,
+      });
+    expect((await create("sessions", 31)).status).toBe(422);
+    expect((await create("prs", 301)).status).toBe(422);
+    const volume = (await (await create("volume_kg", 50_000)).json()) as {
+      id: string;
+    };
+    const records = (await (await create("prs", 5)).json()) as { id: string };
+    expect(
+      (await call("/v1/onboarding", owner, { ...profile, days: [1, 4] }))
+        .status,
+    ).toBe(200);
+    for (const loadKg of [40, 40, 50]) {
+      const id = Bun.randomUUIDv7();
+      const started = await call("/v1/training/sessions", owner, {
+        clientId: id,
+        date: new Date().toISOString().slice(0, 10),
+      });
+      const session = (await started.json()) as {
+        day: { exercises: { exercise: { id: string } }[] };
+      };
+      const exerciseId = session.day.exercises[0]?.exercise.id;
+      const occurredAt = new Date().toISOString();
+      expect(
+        (
+          await call(`/v1/training/sessions/${id}/commands`, owner, {
+            commands: [
+              {
+                type: "log_set",
+                clientId: Bun.randomUUIDv7(),
+                occurredAt,
+                entry: { exerciseId, set: 1, loadKg, reps: 5 },
+              },
+              { type: "complete", clientId: Bun.randomUUIDv7(), occurredAt },
+            ],
+          })
+        ).status,
+      ).toBe(200);
+    }
+    while (
+      await dispatchEvent(db, eventHandlers(), new Date(Date.now() + 1000))
+    ) {}
+    expect(
+      await (await call(`/v1/social/groups/${volume.id}`, owner)).json(),
+    ).toMatchObject({
+      metric: "volume_kg",
+      ranking: [{ mine: true, total: 650 }],
+    });
+    const recordDetail = (await (
+      await call(`/v1/social/groups/${records.id}`, owner)
+    ).json()) as { metric: string; ranking: { total: number }[] };
+    expect(recordDetail.metric).toBe("prs");
+    expect(recordDetail.ranking[0]?.total).toBeGreaterThanOrEqual(1);
+    expect(await (await call("/v1/social/groups", owner)).json()).toMatchObject(
+      {
+        items: expect.arrayContaining([
+          expect.objectContaining({
+            id: volume.id,
+            metric: "volume_kg",
+            target: 50_000,
+          }),
+        ]),
+      },
+    );
+  });
+  test("opt-in gym groups are suggested only to people with the same named gym", async () => {
+    if (!db) return;
+    await migrate(db, {
+      migrationsFolder: new URL("../drizzle", import.meta.url).pathname,
+    });
+    const call = browser(makeApp({ db, verify, production: true }));
+    const gym = `Smart Fit Paulista ${crypto.randomUUID().slice(0, 8)}`;
+    const account = async (gymName: string) => {
+      const auth = await token(crypto.randomUUID());
+      expect(
+        (await call("/v1/onboarding", auth, { ...profile, gymName })).status,
+      ).toBe(200);
+      return auth;
+    };
+    const owner = await account(gym);
+    const sameGym = await account(` ${gym.toUpperCase()} `);
+    const otherGym = await account(`${gym} Norte`);
+    const generic = await account("Minha academia");
+    const create = (auth: string, name: string, suggestToGym?: boolean) =>
+      call("/v1/social/groups", auth, {
+        name,
+        alias: "Dono",
+        target: 12,
+        suggestToGym,
+      });
+    expect((await create(generic, "Sem academia", true)).status).toBe(422);
+    const shared = (await (
+      await create(owner, "Turma das 6h", true)
+    ).json()) as { id: string };
+    expect((await create(owner, "Privado")).status).toBe(200);
+    const list = async (auth: string) =>
+      (
+        (await (await call("/v1/social/groups/suggested", auth)).json()) as {
+          items: { id: string; name: string; members: number }[];
+        }
+      ).items;
+    expect(await list(sameGym)).toEqual([
+      expect.objectContaining({
+        id: shared.id,
+        name: "Turma das 6h",
+        members: 1,
+      }),
+    ]);
+    expect(await list(otherGym)).toEqual([]);
+    expect(await list(generic)).toEqual([]);
+    expect(await list(owner)).toEqual([]);
+    const join = `/v1/social/groups/${shared.id}/join-suggested`;
+    expect((await call(join, otherGym, { alias: "Intruso" })).status).toBe(404);
+    expect((await call(join, sameGym, { alias: "Vizinha" })).status).toBe(200);
+    expect(await list(sameGym)).toEqual([]);
+    const detail = (await (
+      await call(`/v1/social/groups/${shared.id}`, sameGym)
+    ).json()) as { invite: string | null; ranking: unknown[] };
+    expect(detail.invite).toBeNull();
+    expect(detail.ranking).toHaveLength(2);
+  });
+  test("hourly maintenance closes expired challenges and notifies members only once", async () => {
+    if (!db) return;
+    await migrate(db, {
+      migrationsFolder: new URL("../drizzle", import.meta.url).pathname,
+    });
+    const userId = crypto.randomUUID();
+    const owner = await token(userId);
+    const outsider = await token(crypto.randomUUID());
+    const call = browser(makeApp({ db, verify, production: true }));
+    const create = async (name: string) => {
+      const response = await call("/v1/social/groups", owner, {
+        name,
+        alias: "Capitão",
+        target: 12,
+      });
+      expect(response.status).toBe(200);
+      return ((await response.json()) as { id: string }).id;
+    };
+    const expired = await create("Fim do mês");
+    const active = await create("Novo desafio");
+    const now = new Date(Date.now() + 1000);
+    await db.$client`update groups set ends_at = ${now.toISOString()} where id = ${expired}`;
+    const route = `/v1/social/groups/${expired}`;
+    expect(await (await call(route, owner)).json()).toMatchObject({
+      closedAt: null,
+    });
+    await scheduleReminders(db, new Date(now.getTime() - 1));
+    expect(await (await call(route, owner)).json()).toMatchObject({
+      closedAt: null,
+    });
+    await Promise.all([scheduleReminders(db, now), scheduleReminders(db, now)]);
+    await scheduleReminders(db, new Date(now.getTime() + 1));
+    expect(await (await call(route, owner)).json()).toMatchObject({
+      closedAt: now.toISOString(),
+    });
+    expect(
+      await (await call(`/v1/social/groups/${active}`, owner)).json(),
+    ).toMatchObject({ closedAt: null });
+    expect((await call(route, outsider)).status).toBe(404);
+    const [receipt] =
+      await db.$client`select user_id from notification_receipts where key = ${`challenge-closed:${expired}`}`;
+    expect(receipt?.user_id).toBe(userId);
+    const jobs =
+      await db.$client`select payload from jobs where type = 'push.send' and payload->>'route' = ${`/social/grupo/${expired}`}`;
+    expect(jobs).toHaveLength(1);
+    expect(jobs[0]?.payload).toMatchObject({
+      userId,
+      kind: "challenge_closed",
+    });
+    const xp = async () =>
+      (
+        (await (
+          await call("/v1/gamification/summary?timeZone=UTC", owner)
+        ).json()) as { xp: number }
+      ).xp;
+    const before = await xp();
+    const winning = await call("/v1/social/groups", owner, {
+      name: "Meta fácil",
+      alias: "Capitão",
+      target: 1,
+    });
+    const won = ((await winning.json()) as { id: string }).id;
+    const losing = await call("/v1/social/groups", owner, {
+      name: "Meta alta",
+      alias: "Capitão",
+      target: 5,
+    });
+    const lost = ((await losing.json()) as { id: string }).id;
+    for (const groupId of [won, lost])
+      await db.$client`insert into challenge_sessions (group_id, user_id, session_id) values (${groupId}, ${userId}, ${crypto.randomUUID()})`;
+    const later = new Date(Date.now() + 2000);
+    await db.$client`update groups set ends_at = ${later.toISOString()} where id in (${won}, ${lost})`;
+    await scheduleReminders(db, later);
+    while (
+      await dispatchEvent(db, eventHandlers(), new Date(Date.now() + 5000))
+    ) {}
+    await scheduleReminders(db, new Date(later.getTime() + 1));
+    while (
+      await dispatchEvent(db, eventHandlers(), new Date(Date.now() + 5000))
+    ) {}
+    const wins =
+      await db.$client`select group_id from challenge_wins where user_id = ${userId}`;
+    expect(wins.map((row) => row.group_id)).toEqual([won]);
+    expect(await xp()).toBe(before + 300);
   });
   test("private challenge rankings require membership and hide invitation from guests", async () => {
     if (!db) return;
@@ -860,6 +3145,67 @@ describe.skipIf(!url)("Postgres: onboarding and sync", () => {
       ranking: [
         { alias: "Capitão", mine: false, total: 0 },
         { alias: "Corredor", mine: true, total: 0 },
+      ],
+    });
+    expect((await call("/v1/onboarding", other, profile)).status).toBe(200);
+    const sessionId = Bun.randomUUIDv7();
+    const stamp = new Date().toISOString();
+    const started = await call("/v1/training/sessions", other, {
+      clientId: sessionId,
+      date: stamp.slice(0, 10),
+    });
+    expect(started.status).toBe(200);
+    const session = (await started.json()) as {
+      day: { exercises: { exercise: { id: string } }[] };
+    };
+    const exerciseId = session.day.exercises[0]?.exercise.id;
+    const occurredAt = new Date().toISOString();
+    const commands = {
+      commands: [
+        {
+          type: "log_set",
+          clientId: Bun.randomUUIDv7(),
+          occurredAt,
+          entry: { exerciseId, set: 1, loadKg: 40, reps: 5 },
+        },
+        { type: "complete", clientId: Bun.randomUUIDv7(), occurredAt },
+      ],
+    };
+    const trainingRoute = `/v1/training/sessions/${sessionId}/commands`;
+    expect((await call(trainingRoute, other, commands)).status).toBe(200);
+    expect((await call(trainingRoute, other, commands)).status).toBe(200);
+    const { userId } = await verify(`Bearer ${other}`);
+    await db.transaction(async (tx) => {
+      const type = "training.session_completed";
+      await publish(tx, {
+        id: crypto.randomUUID(),
+        type,
+        userId,
+        payload: { sessionId },
+        occurredAt: new Date(occurredAt),
+      });
+      await publish(tx, {
+        id: crypto.randomUUID(),
+        type,
+        userId,
+        payload: { sessionId: crypto.randomUUID() },
+        occurredAt: new Date(Date.now() - 86_400_000),
+      });
+      await publish(tx, {
+        id: crypto.randomUUID(),
+        type,
+        userId,
+        payload: { sessionId: crypto.randomUUID() },
+        occurredAt: new Date(Date.now() + 31 * 86_400_000),
+      });
+    });
+    while (
+      await dispatchEvent(db, eventHandlers(), new Date(Date.now() + 1000))
+    ) {}
+    expect(await (await call(route, owner)).json()).toMatchObject({
+      ranking: [
+        { alias: "Corredor", mine: false, total: 1 },
+        { alias: "Capitão", mine: true, total: 0 },
       ],
     });
     const post = await call("/v1/social/posts", owner, {
@@ -916,6 +3262,88 @@ describe.skipIf(!url)("Postgres: onboarding and sync", () => {
       items: [],
       nextCursor: null,
     });
+    const moderation = `${route}/moderation`;
+    expect((await call(moderation, other)).status).toBe(404);
+    const queue = await call(moderation, owner);
+    expect(queue.headers.get("cache-control")).toBe("private, no-store");
+    expect(await queue.json()).toEqual({
+      items: [
+        {
+          postId,
+          targetId: postId,
+          kind: "post",
+          body: "Treino feito.",
+          hidden: true,
+          mine: true,
+          total: 3,
+        },
+      ],
+    });
+    expect(
+      (
+        await call(moderation, owner, {
+          postId,
+          targetId: postId,
+          decision: "keep",
+        })
+      ).status,
+    ).toBe(403);
+    expect(
+      (
+        await call(moderation, owner, {
+          postId,
+          targetId: postId,
+          decision: "hide",
+        })
+      ).status,
+    ).toBe(200);
+    expect(await (await call(moderation, owner)).json()).toEqual({ items: [] });
+    const postByMember = await call("/v1/social/posts", other, {
+      groupId: id,
+      body: "Conteúdo para revisão.",
+    });
+    expect(postByMember.status).toBe(200);
+    const targetId = ((await postByMember.json()) as { id: string }).id;
+    const blockRoute = `/v1/social/posts/${targetId}/block-author`;
+    expect((await call(blockRoute, visitor, {})).status).toBe(404);
+    expect((await call(blockRoute, owner, {})).status).toBe(200);
+    expect(await (await call("/v1/social/feed", owner)).json()).toEqual({
+      items: [],
+      nextCursor: null,
+    });
+    expect(
+      (await call(`/v1/social/posts/${targetId}/comments`, owner)).status,
+    ).toBe(404);
+    const blocked = (await (await call("/v1/social/blocks", owner)).json()) as {
+      items: { id: string }[];
+    };
+    expect(blocked.items).toHaveLength(1);
+    const removeBlock = `/v1/social/blocks/${blocked.items[0]?.id}`;
+    expect((await call(removeBlock, other, undefined, "DELETE")).status).toBe(
+      200,
+    );
+    expect(
+      (await call(`/v1/social/posts/${targetId}/comments`, owner)).status,
+    ).toBe(404);
+    expect((await call(removeBlock, owner, undefined, "DELETE")).status).toBe(
+      200,
+    );
+    expect(
+      (await call(`/v1/social/posts/${targetId}/comments`, owner)).status,
+    ).toBe(200);
+    expect(
+      (await call(`/v1/social/posts/${targetId}/report`, owner, {})).status,
+    ).toBe(200);
+    expect(
+      (
+        await call(moderation, owner, {
+          postId: targetId,
+          targetId,
+          decision: "keep",
+        })
+      ).status,
+    ).toBe(200);
+    expect(await (await call(moderation, owner)).json()).toEqual({ items: [] });
     expect((await call(postRoute, other, undefined, "DELETE")).status).toBe(
       404,
     );

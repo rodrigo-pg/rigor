@@ -1,9 +1,13 @@
 import { kg } from "@rigor/domain";
+import { methodology } from "@rigor/domain/methodology";
+import { contentText, exerciseName, format, planName } from "@rigor/i18n";
 import type { OnboardingInput } from "@rigor/shared-types";
 import { router, useLocalSearchParams } from "expo-router";
 import { CheckCircle2, Circle, Mail } from "lucide-react-native";
 import { useEffect, useRef, useState } from "react";
 import { Linking, View } from "react-native";
+import { track } from "../../../lib/analytics";
+import { copy, locale } from "../../../lib/i18n";
 import { backendEnabled, supabase } from "../../../lib/supabase";
 import {
   Button,
@@ -25,6 +29,9 @@ import { useGenerateProgram } from "../api";
 import { appleAvailable, googleAvailable, signInNative } from "../providers";
 import { decimal, onboarding } from "../store";
 import { dayNames } from "./wizard";
+
+const t = copy.plan;
+const a = copy.account;
 
 export function Generating() {
   const [error, setError] = useState(false);
@@ -54,7 +61,7 @@ export function Generating() {
       weightKg: decimal(draft.weightKg),
       gymName:
         draft.gymName.trim() ||
-        (draft.preset === "home" ? "Em casa" : "Minha academia"),
+        (draft.preset === "home" ? t.homeGym : t.defaultGym),
     };
     setError(false);
     mutate(
@@ -82,12 +89,11 @@ export function Generating() {
         error ? (
           <>
             <Text tone="warning" accessibilityRole="alert">
-              Não deu para montar seu plano. Confira a conexão. Suas respostas
-              foram guardadas.
+              {t.generateFailed}
             </Text>
-            <Button label="Tentar de novo" onPress={run} />
+            <Button label={copy.retry} onPress={run} />
             <Button
-              label="Revisar respostas"
+              label={t.reviewAnswers}
               variant="ghost"
               onPress={() => router.replace("/saude")}
             />
@@ -96,16 +102,17 @@ export function Generating() {
       }
     >
       <Symbol width={56} />
-      <Display size={52}>Montando seu plano</Display>
+      <Display size={52}>{t.building}</Display>
       <ProgressSegments step={4} total={6} />
       {[
-        `${draft.days.length} dias por semana, ${draft.durationMin} min`,
-        `${draft.equipment.length} equipamentos selecionados`,
-        draft.injuries.length
-          ? "Restrições de movimento consideradas"
-          : "Sem restrições informadas",
-        "Calculando as cargas iniciais",
-        "Montando as 8 semanas",
+        format(t.stepDays, {
+          days: draft.days.length,
+          minutes: draft.durationMin,
+        }),
+        format(t.stepEquipment, { count: draft.equipment.length }),
+        draft.injuries.length ? t.stepInjuries : t.stepNoInjuries,
+        t.stepLoads,
+        t.stepWeeks,
       ].map((text, i) => (
         <View style={row} key={text}>
           <Icon
@@ -125,10 +132,10 @@ export function ReadyPlan() {
   if (!program || !day)
     return (
       <Screen>
-        <Display>Seu plano</Display>
-        <Text tone="muted">Nenhum plano montado ainda.</Text>
+        <Display>{t.yourPlan}</Display>
+        <Text tone="muted">{t.noPlan}</Text>
         <Button
-          label="Montar meu plano"
+          label={t.buildPlan}
           onPress={() => router.replace("/objetivo")}
         />
       </Screen>
@@ -138,30 +145,27 @@ export function ReadyPlan() {
       footer={
         <>
           <Text tone="muted" size={12} style={{ textAlign: "center" }}>
-            {backendEnabled
-              ? "Salve seu histórico em uma conta."
-              : "Prévia local · sem conta e sem cobrança"}
+            {backendEnabled ? t.saveHistory : t.localPreview}
           </Text>
-          <Button
-            label="Salvar plano e começar"
-            onPress={() => router.push("/conta")}
-          />
+          <Button label={t.savePlan} onPress={() => router.push("/conta")} />
         </>
       }
     >
-      <Label>Seu plano está pronto</Label>
+      <Label>{t.ready}</Label>
       <View>
-        <Display size={48}>{program.name}</Display>
+        <Display size={48}>{planName(locale, program.name)}</Display>
         <Display size={48} tone="accent">
-          {program.weeks} semanas
+          {format(t.weeks, { count: program.weeks })}
         </Display>
       </View>
       <Text tone="muted">
-        {program.days.length} dias por semana. Redução da intensidade na semana{" "}
-        {program.deloadWeek}.
+        {format(t.summary, {
+          days: program.days.length,
+          week: program.deloadWeek,
+        })}
       </Text>
       <Button
-        label="Por que esse plano? Veja os 6 estudos"
+        label={t.whyPlan}
         variant="ghost"
         onPress={() => router.push("/ciencia")}
       />
@@ -184,107 +188,47 @@ export function ReadyPlan() {
       <Card>
         <View style={row}>
           <Display size={25} style={fill}>
-            Hoje · Treino {day.label}
+            {format(t.today, { label: day.label })}
           </Display>
           <Text size={12} tone="muted">
-            {day.focus} · {day.durationMin} min
+            {contentText(locale, day.focus)} · {day.durationMin} min
           </Text>
         </View>
         {day.exercises.length ? (
           day.exercises.map((item) => (
             <View style={{ ...row, minHeight: 38 }} key={item.exercise.id}>
               <Text size={13} style={fill}>
-                {item.exercise.name}
+                {exerciseName(locale, item.exercise)}
               </Text>
               <Text size={12} tone="muted">
                 {item.sets} × {item.reps} ·{" "}
-                {item.loadKg ? `${kg(item.loadKg)} kg` : "peso do corpo"}
+                {item.loadKg ? `${kg(item.loadKg)} kg` : t.bodyweight}
               </Text>
             </View>
           ))
         ) : (
-          <Text tone="muted">
-            Sem exercícios compatíveis com as restrições para este dia.
-          </Text>
+          <Text tone="muted">{t.noExercises}</Text>
         )}
       </Card>
       {Boolean(profile?.injuries.length) && (
         <Card tone="iceSurface">
-          <Text>
-            Movimentos que você identificou como dolorosos foram excluídos. Se a
-            dor persistir, procure um profissional.
-          </Text>
+          <Text>{t.injuriesExcluded}</Text>
         </Card>
       )}
     </Screen>
   );
 }
-const methodology = [
-  [
-    "volume",
-    "Volume semanal",
-    "Mais séries por músculo, até certo ponto, tendem a dar mais hipertrofia.",
-    "Schoenfeld, Ogborn & Krieger · J Sports Sci, 2017",
-    "10.1080/02640414.2016.1210197",
-    "O plano organiza o volume da semana em séries de trabalho.",
-  ],
-  [
-    "frequencia",
-    "Frequência",
-    "Distribuir o volume em mais dias evita treinos muito longos.",
-    "Schoenfeld et al. · J Sports Sci, 2019",
-    "10.1080/02640414.2018.1555906",
-    "A divisão segue os dias que você tem disponíveis.",
-  ],
-  [
-    "carga",
-    "Carga e repetições",
-    "Força pede carga alta; hipertrofia acontece numa faixa ampla.",
-    "Schoenfeld et al. · J Strength Cond Res, 2017",
-    "10.1519/JSC.0000000000002200",
-    "As repetições são escolhidas em função do seu objetivo.",
-  ],
-  [
-    "esforco",
-    "Esforço (Fácil, Ideal, Difícil)",
-    "Repetições na reserva ajudam a avaliar a série.",
-    "Helms et al. · Strength Cond J, 2016",
-    "10.1519/SSC.0000000000000218",
-    "Após cada exercício, diga quantas repetições ainda conseguiria fazer.",
-  ],
-  [
-    "falha",
-    "Sem ir à falha toda série",
-    "Ir até a falha não é requisito para ganho de massa.",
-    "Refalo et al. · Sports Med, 2023",
-    "10.1007/s40279-022-01784-y",
-    "Começamos com margem para você ajustar a carga com controle.",
-  ],
-  [
-    "proteina",
-    "Proteína",
-    "A ingestão de proteína influencia o ganho de massa magra.",
-    "Morton et al. · Br J Sports Med, 2018",
-    "10.1136/bjsports-2017-097608",
-    "O estudo é uma referência geral, não uma prescrição individual.",
-  ],
-] as const;
 export function Science() {
   return (
     <Screen
       header={<Header back={() => router.back()} />}
       footer={
-        <Button
-          label="Entendi, salvar plano"
-          onPress={() => router.push("/conta")}
-        />
+        <Button label={t.understood} onPress={() => router.push("/conta")} />
       }
     >
-      <Label tone="accent">Por que esse plano</Label>
-      <Display>Ciência, não achismo</Display>
-      <Text tone="muted">
-        Veja as revisões e meta-análises por trás da metodologia.
-      </Text>
+      <Label tone="accent">{t.whyLabel}</Label>
+      <Display>{t.science}</Display>
+      <Text tone="muted">{t.scienceIntro}</Text>
       {methodology.map(([id, title, desc, citation], i) => (
         <View key={id} style={row}>
           <Display size={24} tone="accent">
@@ -292,8 +236,8 @@ export function Science() {
           </Display>
           <View style={fill}>
             <ListLink
-              title={title}
-              subtitle={`${desc}\n${citation}`}
+              title={contentText(locale, title)}
+              subtitle={`${contentText(locale, desc)}\n${citation}`}
               onPress={() =>
                 router.push({
                   pathname: "/ciencia/[principio]",
@@ -311,20 +255,26 @@ export function Principle() {
   const { principio } = useLocalSearchParams<{ principio: string }>();
   const item = methodology.find(([id]) => id === principio);
   return (
-    <Screen header={<Header back={() => router.back()}>{item?.[1]}</Header>}>
+    <Screen
+      header={
+        <Header back={() => router.back()}>
+          {item ? contentText(locale, item[1]) : null}
+        </Header>
+      }
+    >
       {item ? (
         <>
           <Label tone="accent">
-            Princípio {methodology.indexOf(item) + 1} de 6
+            {format(t.principle, { index: methodology.indexOf(item) + 1 })}
           </Label>
-          <Display>{item[1]}</Display>
+          <Display>{contentText(locale, item[1])}</Display>
           <Card>
-            <Label>O que o estudo encontrou</Label>
-            <Text>{item[2]}</Text>
+            <Label>{t.found}</Label>
+            <Text>{contentText(locale, item[2])}</Text>
           </Card>
           <Card tone="iceSurface">
-            <Label>Como a Rigor usa</Label>
-            <Text>{item[5]}</Text>
+            <Label>{t.howUsed}</Label>
+            <Text>{contentText(locale, item[5])}</Text>
           </Card>
           <Card>
             <Text size={13}>{item[3]}</Text>
@@ -333,7 +283,7 @@ export function Principle() {
             </Text>
           </Card>
           <Button
-            label="Ler o estudo"
+            label={t.readStudy}
             variant="outline"
             onPress={() => {
               Linking.openURL(`https://doi.org/${item[4]}`).catch(
@@ -343,7 +293,7 @@ export function Principle() {
           />
         </>
       ) : (
-        <Text>Estudo não encontrado.</Text>
+        <Text>{t.studyMissing}</Text>
       )}
     </Screen>
   );
@@ -356,6 +306,7 @@ export function Account({ login = false }: { login?: boolean }) {
   const [error, setError] = useState("");
   const [pending, setPending] = useState(false);
   const anonymousToken = useRef<string | undefined>(undefined);
+  const [conflict, setConflict] = useState(false);
   const [showEmail, setShowEmail] = useState(false);
   const [apple, setApple] = useState(false);
   useEffect(() => {
@@ -368,11 +319,24 @@ export function Account({ login = false }: { login?: boolean }) {
       active = false;
     };
   }, []);
-  const continueAccount = async () => {
-    const { recoverProgram } = await import("../api/remote");
-    const program = await recoverProgram(
-      login ? undefined : anonymousToken.current,
-    );
+  const continueAccount = async (strategy?: "keep_existing" | "use_new") => {
+    const { ClaimConflict, recoverProgram } = await import("../api/remote");
+    let program: Awaited<ReturnType<typeof recoverProgram>>;
+    try {
+      program = await recoverProgram(
+        login ? undefined : anonymousToken.current,
+        strategy,
+      );
+    } catch (error) {
+      if (error instanceof ClaimConflict) {
+        setConflict(true);
+        return;
+      }
+      throw error;
+    }
+    setConflict(false);
+    if (!login)
+      track("account_created", { claimed: Boolean(anonymousToken.current) });
     anonymousToken.current = undefined;
     if (program) {
       onboarding.setState({ program, profile: program.profile, preview: true });
@@ -388,6 +352,17 @@ export function Account({ login = false }: { login?: boolean }) {
       router.replace("/objetivo");
     }
   };
+  const resolve = async (strategy: "keep_existing" | "use_new") => {
+    setPending(true);
+    setError("");
+    try {
+      await continueAccount(strategy);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : a.continueFailed);
+    } finally {
+      setPending(false);
+    }
+  };
   const native = async (provider: "apple" | "google") => {
     if (!supabase || pending) return;
     setPending(true);
@@ -398,7 +373,7 @@ export function Account({ login = false }: { login?: boolean }) {
         anonymousToken.current = existing.data.session.access_token;
       if (await signInNative(provider)) await continueAccount();
     } catch {
-      setError("Não deu para entrar. Confira a conexão e tente novamente.");
+      setError(a.signInFailed);
     } finally {
       setPending(false);
     }
@@ -409,7 +384,7 @@ export function Account({ login = false }: { login?: boolean }) {
     setPending(true);
     try {
       if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
-        setError("Confira o endereço de e-mail.");
+        setError(a.checkEmail);
         return;
       }
       if (sent) {
@@ -438,7 +413,7 @@ export function Account({ login = false }: { login?: boolean }) {
         setSent(true);
       }
     } catch {
-      setError("Não deu para continuar. Confira seus dados ou tente de novo.");
+      setError(a.checkData);
     } finally {
       setPending(false);
     }
@@ -449,13 +424,26 @@ export function Account({ login = false }: { login?: boolean }) {
       bodyStyle={{ paddingTop: 28 }}
     >
       <Symbol width={50} />
-      <Display size={48}>
-        {login ? "Entre na Rigor" : "Salve seu plano"}
-      </Display>
-      <Text tone="muted">
-        Seu histórico fica guardado e acompanha você em qualquer celular.
-      </Text>
+      <Display size={48}>{login ? a.loginTitle : a.saveTitle}</Display>
+      <Text tone="muted">{a.intro}</Text>
       <View style={fill} />
+      {conflict && (
+        <Card>
+          <Text weight="semibold">{a.conflictTitle}</Text>
+          <Text tone="muted">{a.conflictBody}</Text>
+          <Button
+            label={a.keepOld}
+            disabled={pending}
+            onPress={() => void resolve("keep_existing")}
+          />
+          <Button
+            label={a.useNew}
+            variant="outline"
+            disabled={pending}
+            onPress={() => void resolve("use_new")}
+          />
+        </Card>
+      )}
       {error ? (
         <Text tone="warning" accessibilityRole="alert">
           {error}
@@ -465,7 +453,7 @@ export function Account({ login = false }: { login?: boolean }) {
         <>
           {apple && (
             <Button
-              label="Continuar com Apple"
+              label={a.apple}
               variant="outline"
               disabled={pending}
               onPress={() => void native("apple")}
@@ -473,7 +461,7 @@ export function Account({ login = false }: { login?: boolean }) {
           )}
           {googleAvailable && (
             <Button
-              label="Continuar com Google"
+              label={a.google}
               variant="outline"
               disabled={pending}
               onPress={() => void native("google")}
@@ -481,7 +469,7 @@ export function Account({ login = false }: { login?: boolean }) {
           )}
           {!showEmail ? (
             <Button
-              label="Continuar com e-mail"
+              label={a.email}
               icon={Mail}
               variant="outline"
               disabled={pending}
@@ -490,7 +478,7 @@ export function Account({ login = false }: { login?: boolean }) {
           ) : (
             <>
               <Field
-                label="E-mail"
+                label={a.emailLabel}
                 autoCapitalize="none"
                 autoComplete="email"
                 keyboardType="email-address"
@@ -502,7 +490,7 @@ export function Account({ login = false }: { login?: boolean }) {
               />
               {sent && (
                 <Field
-                  label="Código recebido"
+                  label={a.code}
                   keyboardType="number-pad"
                   autoComplete="one-time-code"
                   value={token}
@@ -510,7 +498,7 @@ export function Account({ login = false }: { login?: boolean }) {
                 />
               )}
               <Button
-                label={sent ? "Confirmar código" : "Continuar com e-mail"}
+                label={sent ? a.confirmCode : a.email}
                 icon={Mail}
                 disabled={pending}
                 onPress={() => {
@@ -522,7 +510,7 @@ export function Account({ login = false }: { login?: boolean }) {
           {process.env.EXPO_PUBLIC_TERMS_URL &&
             process.env.EXPO_PUBLIC_PRIVACY_URL && (
               <Text style={{ textAlign: "center" }} size={12} tone="muted">
-                Ao continuar, você aceita os{" "}
+                {a.acceptPrefix}
                 <Text
                   tone="accent"
                   size={12}
@@ -533,9 +521,9 @@ export function Account({ login = false }: { login?: boolean }) {
                     ).catch(() => undefined)
                   }
                 >
-                  Termos de uso
-                </Text>{" "}
-                e a{" "}
+                  {a.terms}
+                </Text>
+                {a.and}
                 <Text
                   tone="accent"
                   size={12}
@@ -546,7 +534,7 @@ export function Account({ login = false }: { login?: boolean }) {
                     ).catch(() => undefined)
                   }
                 >
-                  Política de privacidade
+                  {a.privacy}
                 </Text>
                 .
               </Text>
@@ -554,14 +542,12 @@ export function Account({ login = false }: { login?: boolean }) {
         </>
       ) : (
         <Card tone="iceSurface">
-          <Text>
-            Login indisponível sem conectar o app ao Supabase e à API.
-          </Text>
+          <Text>{a.unavailable}</Text>
         </Card>
       )}
       {!backendEnabled && !login && (
         <Button
-          label="Continuar na prévia local"
+          label={a.localPreview}
           onPress={() => {
             onboarding.setState({ preview: true });
             router.replace("/hoje");

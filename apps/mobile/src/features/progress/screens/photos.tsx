@@ -1,4 +1,5 @@
 import { localDate } from "@rigor/domain/nutrition-review";
+import { format } from "@rigor/i18n";
 import { File } from "expo-file-system";
 import { ImageManipulator, SaveFormat } from "expo-image-manipulator";
 import * as ImagePicker from "expo-image-picker";
@@ -8,6 +9,7 @@ import { Camera, Lock, Plus } from "lucide-react-native";
 import { type ComponentRef, useRef, useState } from "react";
 import { Image, Platform, View } from "react-native";
 import { captureRef, releaseCapture } from "react-native-view-shot";
+import { copy, locale } from "../../../lib/i18n";
 import { backendEnabled } from "../../../lib/supabase";
 import {
   Button,
@@ -26,13 +28,12 @@ import {
 import { type Photo, type Pose, useProgressPhotos } from "../photos";
 import { deviceZone } from "../weights";
 
-const poses = [
-  ["front", "Frente"],
-  ["side", "Lado"],
-  ["back", "Costas"],
-] as const;
+const t = copy.photos;
+const poses = (["front", "side", "back"] as const).map(
+  (id, i) => [id, t.poses[i] ?? id] as const,
+);
 const dateLabel = (date: string) =>
-  new Date(`${date}T12:00:00Z`).toLocaleDateString("pt-BR", {
+  new Date(`${date}T12:00:00Z`).toLocaleDateString(locale, {
     day: "numeric",
     month: "short",
     year: "numeric",
@@ -66,14 +67,16 @@ function PhotoCell({
             onLoad={() => onReady(true)}
             onError={() => onReady(false)}
             resizeMode="cover"
-            accessibilityLabel={`Foto de ${dateLabel(photo.takenOn)}`}
+            accessibilityLabel={format(t.photoOf, {
+              date: dateLabel(photo.takenOn),
+            })}
             style={{ width: "100%", height: "100%" }}
           />
         ) : (
           <>
             <Icon glyph={Camera} tone="muted" />
             <Text size={12} tone="muted">
-              Sem foto
+              {t.noPhoto}
             </Text>
           </>
         )}
@@ -129,9 +132,7 @@ export function Photos() {
         Platform.OS !== "web" &&
         !(await ImagePicker.requestCameraPermissionsAsync()).granted
       )
-        throw new Error(
-          "Permita o uso da câmera ou escolha uma foto da galeria.",
-        );
+        throw new Error(t.cameraDenied);
       const result = camera
         ? await ImagePicker.launchCameraAsync({
             mediaTypes: ["images"],
@@ -155,11 +156,8 @@ export function Photos() {
         base64: true,
       });
       temporary = converted.uri;
-      if (!converted.base64) throw new Error("Não deu para preparar a imagem.");
-      if (converted.base64.length > 980000)
-        throw new Error(
-          "A foto ficou acima do limite de tamanho. Escolha uma imagem menor.",
-        );
+      if (!converted.base64) throw new Error(t.prepareFailed);
+      if (converted.base64.length > 980000) throw new Error(t.tooLarge);
       await save.mutateAsync({
         pose,
         takenOn: localDate(new Date(), deviceZone()),
@@ -167,9 +165,7 @@ export function Photos() {
       });
       setAdding(false);
     } catch (err) {
-      setError(
-        err instanceof Error ? err.message : "Não deu para salvar a foto.",
-      );
+      setError(err instanceof Error ? err.message : t.saveFailed);
     } finally {
       if (temporary && Platform.OS !== "web") {
         try {
@@ -202,10 +198,10 @@ export function Photos() {
         await Sharing.shareAsync(uri, {
           mimeType: "image/png",
           UTI: "public.png",
-          dialogTitle: "Compartilhar antes e depois",
+          dialogTitle: t.shareTitle,
         });
     } catch {
-      setError("Não deu para exportar a comparação.");
+      setError(t.exportFailed);
     } finally {
       if (uri && Platform.OS !== "web") releaseCapture(uri);
       setSharing(false);
@@ -222,7 +218,7 @@ export function Photos() {
           right={
             <IconButton
               icon={Plus}
-              label="Adicionar foto"
+              label={t.add}
               onPress={() => {
                 if (busy) return;
                 setError("");
@@ -231,12 +227,12 @@ export function Photos() {
             />
           }
         >
-          Fotos de progresso
+          {t.title}
         </Header>
       }
       footer={
         <Button
-          label="Compartilhar antes e depois"
+          label={t.shareTitle}
           variant="outline"
           disabled={
             busy ||
@@ -268,22 +264,21 @@ export function Photos() {
       {adding && (
         <Card>
           <Label>
-            Adicionar foto · {poses.find(([id]) => id === pose)?.[1]}
+            {format(t.addPose, {
+              pose: poses.find(([id]) => id === pose)?.[1] ?? pose,
+            })}
           </Label>
           <Text tone="muted">
-            Ao escolher e salvar, você autoriza o armazenamento{" "}
-            {backendEnabled ? "privado na sua conta" : "neste aparelho"} para
-            acompanhar seu progresso. Você pode excluir a foto a qualquer
-            momento.
+            {backendEnabled ? t.consentAccount : t.consentDevice}
           </Text>
           <Button
-            label="Concordar e escolher da galeria"
+            label={t.gallery}
             disabled={busy}
             onPress={() => void open(false)}
           />
           {Platform.OS !== "web" && (
             <Button
-              label="Concordar e usar câmera"
+              label={t.camera}
               variant="outline"
               disabled={busy}
               onPress={() => void open(true)}
@@ -293,7 +288,7 @@ export function Photos() {
       )}
       {query.isError && (
         <Button
-          label="Tentar carregar novamente"
+          label={t.retry}
           variant="outline"
           onPress={() => void query.refetch()}
         />
@@ -331,12 +326,16 @@ export function Photos() {
           />
         ))}
       </View>
-      <Label>Comparar com</Label>
+      <Label>{t.compare}</Label>
       <View style={wrap}>
         {([12, 4, "choose"] as const).map((option) => (
           <Chip
             key={option}
-            label={option === "choose" ? "Escolher" : `${option} semanas`}
+            label={
+              option === "choose"
+                ? t.choose
+                : format(t.weeks, { count: option })
+            }
             selected={option === period}
             onPress={() => {
               if (!busy) setPeriod(option);
@@ -356,18 +355,13 @@ export function Photos() {
               />
             ))
           ) : (
-            <Text tone="muted">
-              Adicione mais uma foto nesta pose para comparar.
-            </Text>
+            <Text tone="muted">{t.addMore}</Text>
           )}
         </Card>
       )}
       <Card style={row}>
         <Icon glyph={Lock} tone="muted" size={18} />
-        <Text style={fill}>
-          Suas fotos ficam privadas. Só aparecem num card de compartilhar se
-          você escolher.
-        </Text>
+        <Text style={fill}>{t.private}</Text>
       </Card>
       {comparison.map(
         (photo, index) =>
@@ -377,8 +371,10 @@ export function Photos() {
               variant="ghost"
               label={
                 deleting === photo.id
-                  ? "Confirmar exclusão"
-                  : `Excluir foto ${index === 0 ? "anterior" : "mais recente"}`
+                  ? t.confirmDelete
+                  : index === 0
+                    ? t.deleteBefore
+                    : t.deleteLatest
               }
               disabled={busy}
               onPress={() => {
@@ -389,7 +385,7 @@ export function Photos() {
                 setError("");
                 remove.mutate(photo.id, {
                   onSuccess: () => setDeleting(undefined),
-                  onError: () => setError("Não deu para excluir a foto."),
+                  onError: () => setError(t.deleteFailed),
                 });
               }}
             />

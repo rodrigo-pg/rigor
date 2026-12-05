@@ -120,7 +120,7 @@ Legenda: **PK** chave primária, **U** único, **IX** índice, **FK** chave estr
 | `strength_inputs` | user_id, exercise_id, e1rm_kg, updated_at. PK (user_id, exercise_id) — cópia alimentada por eventos |
 | `strength_scores` | id PK, user_id, computed_on date, total int, by_muscle_group jsonb (`{ chest: { score, level } … }`), bodyweight_kg |
 | `weekly_muscle_volume` | user_id, week_start date, muscle_id, sets numeric(5,1), target_sets int. PK (user_id, week_start, muscle_id) |
-| `monthly_recaps` | user_id, month date (dia 1), status, slides jsonb, created_at. PK (user_id, month) |
+| `monthly_recaps` | user_id, month date (dia 1), time_zone, training_version, data jsonb (métricas usadas nos slides), created_at. PK (user_id, month, time_zone). A leitura confere a versão do histórico concluído antes de reutilizar o relatório. |
 
 ---
 
@@ -129,6 +129,7 @@ Legenda: **PK** chave primária, **U** único, **IX** índice, **FK** chave estr
 | Tabela | Colunas |
 | --- | --- |
 | `nutrition_profiles` | user_id PK, mode (`surplus`/`maintain`/`deficit`), meals_per_day 3–6, restrictions text[] (`lactose_free`, `vegetarian`, `vegan`, `gluten_free`, `no_fish`, `no_pork`…), eating_styles text[] (`home`, `lunchbox`, `per_kilo`, `delivery`), uses_meal_plan bool, activity_level, updated_at |
+| `nutrition_completed_workouts` | user_id FK (perfil nutricional, exclusão em cascata), session_id, completed_at. PK (user_id, session_id); índice (user_id, completed_at). |
 | `nutrition_targets` | id PK, user_id, valid_from date, kind (`training`/`rest`), kcal int, protein_g, carbs_g, fat_g, reason (`initial`/`weekly_review`/`manual`). IX (user_id, valid_from) |
 | `foods` | id PK, source (`taco`/`off`/`user`/`ai`), external_id, name jsonb, brand, ean text (IX), kcal_100g, protein_100g, carbs_100g, fat_100g, fiber_100g, default_portion_g, portions jsonb (`[{ label: '1 concha', grams: 140 }]`), owner_user_id null (alimento criado pelo usuário), search tsvector (IX GIN, com `unaccent`) |
 | `meal_plans` | id PK, user_id, date, day_kind (`training`/`rest`), status (`processing`/`ready`/`failed`), kcal, protein_g, carbs_g, fat_g, ai_request_id. U (user_id, date) |
@@ -136,7 +137,7 @@ Legenda: **PK** chave primária, **U** único, **IX** índice, **FK** chave estr
 | `planned_meal_items` | id PK, planned_meal_id FK, food_id FK, grams numeric(6,1), label |
 | `meal_logs` | id PK, user_id, date, slot, logged_at, source (`photo`/`search`/`barcode`/`plan`/`manual`), planned_meal_id null, photo_analysis_id null, kcal, protein_g, carbs_g, fat_g (somatório denormalizado) |
 | `meal_log_items` | id PK, meal_log_id FK, food_id null, name, grams, kcal, protein_g, carbs_g, fat_g, confidence numeric(3,2) null |
-| `meal_photo_analyses` | id PK, user_id, storage_path, slot, status, items jsonb (itens reconhecidos com gramas estimadas e faixa), scale_reference (`cutlery`/`none`), ai_request_id, created_at |
+| `meal_photo_analyses` | id PK, user_id (FK do perfil nutricional), path único, slot, status, result jsonb, error e created_at. |
 | `nutrition_weekly_reviews` | id PK, user_id, week_start, weight_trend_kg_per_week numeric(4,2), adherence_days int, avg_protein_g, decision (`keep`/`increase`/`decrease`), delta_kcal int, message text, accepted_at |
 | `shopping_lists` | id PK, user_id, week_start, items jsonb (`[{ name, quantity, unit, category, checked }]`) |
 
@@ -204,7 +205,7 @@ Legenda: **PK** chave primária, **U** único, **IX** índice, **FK** chave estr
 | `creator-media` | público | `creators/{planId}/{file}` | permanente |
 | `avatars` | privado, URL assinada longa (7 dias) | `{userId}/{uuid}.jpg` | até excluir conta |
 | `progress-photos` | privado | `{userId}/{uuid}.jpg` | até o usuário apagar |
-| `meal-photos` | privado | `{userId}/{yyyy-mm}/{uuid}.jpg` | 90 dias (job de limpeza); análise fica |
+| `meal-photos` | privado | `uploads/{yyyy-mm}/{uuid}.jpg` | Job limpa uploads não usados após a expiração do link e fotos analisadas após 90 dias; exclusão do perfil ou da conta enfileira limpeza antecipada. |
 | `stack-scans` | privado | `{userId}/{uuid}.jpg` | 30 dias |
 | `form-analysis` | privado | `{userId}/{analysisId}/frame-{n}.jpg` (e vídeo opcional) | 180 dias ou até apagar |
 | `post-media` | privado (servido por URL assinada a quem pode ver o post) | `{userId}/{postId}/{uuid}.jpg` | até apagar o post |

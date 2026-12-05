@@ -34,6 +34,7 @@ export function useMealPlan(date = todayDate()) {
       const response = await api.v1.nutrition["meal-plans"]({ date }).post(
         input,
       );
+      if (response.status === 402) throw new Error("PREMIUM");
       if (response.error) throw new Error();
     },
     onSuccess: async () => {
@@ -57,5 +58,17 @@ export function useMealPlan(date = todayDate()) {
           local.variants,
         )
       : null;
-  return { nutrition, target, save, saved, query };
+  const suggest = useMutation({
+    mutationFn: async (training: boolean) => {
+      const response = await api.v1.nutrition["meal-plans"].suggest.post({
+        training,
+        consent: "v1",
+      });
+      if (response.status === 402) throw new Error("PREMIUM");
+      if (response.error || !response.data || !("variants" in response.data))
+        throw new Error("Não deu para sugerir um cardápio.");
+      return response.data;
+    },
+  });
+  return { nutrition, target, save, saved, query, suggest };
 }

@@ -86,6 +86,7 @@ export type App = typeof app
 - IDs: UUID v7 gerados no servidor; para comandos offline, o app envia `clientId` (UUID v7) e o servidor usa como chave de idempotência.
 - Paginação por cursor: `?cursor=…&limit=…` → `{ items, nextCursor }`.
 - Erros: `{ error: { code: 'TRAINING_SESSION_NOT_FOUND', message, details? } }`. Códigos prefixados pelo módulo. Status: 400 validação, 401 sem auth, 402 `BILLING_PREMIUM_REQUIRED` / `BILLING_FREE_QUOTA_EXCEEDED`, 403, 404, 409 conflito, 422 regra de negócio, 429 rate limit.
+- O app envia `Accept-Language` com seu idioma. O handler central localiza `message` para os códigos de `platform/error-copy.ts`, respeitando prioridades `q` entre pt, en e es. Novos códigos de `AppError` precisam ter mensagens em en/es nesse catálogo para passar na checagem de tipos. Sem preferência suportada, mantém a mensagem original em pt-BR. O status e o código não mudam; clientes devem decidir pelo código, não pelo texto. Respostas desse handler incluem `Content-Language` e `Cache-Control: no-store`.
 - Idempotência: header `Idempotency-Key` aceito em POSTs que criam recursos; comandos de treino usam `clientId` no corpo.
 - Validação: schemas `t.*` do Elysia em todas as rotas (corpo, params, query, resposta). OpenAPI gerado com `@elysiajs/swagger` em `/docs` (só fora de produção).
 - Rate limit por usuário: geral 120 req/min; endpoints de IA com limites próprios (ver [08-ia.md](08-ia.md)).

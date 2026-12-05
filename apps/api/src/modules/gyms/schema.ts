@@ -1,8 +1,9 @@
-import type { Equipment, GymPreset } from "@rigor/shared-types";
+import type { Equipment, GymPreset, StackValues } from "@rigor/shared-types";
 import {
   boolean,
   index,
   jsonb,
+  numeric,
   pgTable,
   text,
   uuid,
@@ -19,7 +20,19 @@ export const gyms = pgTable(
     preset: text().$type<GymPreset>().notNull(),
     equipment: jsonb().$type<Equipment[]>().notNull(),
     plates: jsonb().$type<number[]>().notNull(),
+    stacks: jsonb().$type<StackValues>().notNull().default({}),
     active: boolean().notNull().default(false),
+    // Optional, rounded to ~100 m (LGPD minimization); never the user's live position.
+    approxLat: numeric("approx_lat", {
+      precision: 6,
+      scale: 3,
+      mode: "number",
+    }),
+    approxLng: numeric("approx_lng", {
+      precision: 6,
+      scale: 3,
+      mode: "number",
+    }),
   },
   (t) => [index("gyms_user_idx").on(t.userId)],
 ).enableRLS();

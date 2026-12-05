@@ -12,7 +12,15 @@
     "./gamification": "./src/gamification.ts",
     "./nutrition-review": "./src/nutrition-review.ts",
     "./session-lifetime": "./src/session-lifetime.ts",
-    "./injury": "./src/injury.ts"
+    "./injury": "./src/injury.ts",
+    "./recap": "./src/recap.ts",
+    "./catalog": "./src/catalog.ts",
+    "./stack": "./src/stack.ts",
+    "./methodology": "./src/methodology.ts",
+    "./muscle-volume": "./src/muscle-volume.ts",
+    "./creator-plans": "./src/creator-plans.ts",
+    "./challenge": "./src/challenge.ts",
+    "./location": "./src/location.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit"

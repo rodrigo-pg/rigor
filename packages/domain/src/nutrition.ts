@@ -12,6 +12,7 @@ export type NutritionProfile = {
   meals: number;
   restrictions: string[];
   styles: string[];
+  autoMealPlan?: boolean;
 };
 export type MealLog = Macros & { id: string; title: string; slot: string };
 export const slots = [

@@ -72,6 +72,68 @@ export function recordMetrics(session: Session, history: readonly Session[]) {
   return output;
 }
 
+export function trainingRecords(history: readonly Session[], gymId?: string) {
+  type Best = {
+    exerciseId: string;
+    metric: RecordMetric;
+    value: number;
+    loadKg?: number;
+    sessionId: string;
+    completedAt: string;
+    gymId?: string;
+  };
+  const bestByMetric = new Map<string, Best>();
+  for (const session of history) {
+    const { completedAt } = session;
+    if (
+      !completedAt ||
+      session.abandonedAt ||
+      (gymId && session.gymId !== gymId)
+    )
+      continue;
+    const update = (
+      exerciseId: string,
+      metric: RecordMetric,
+      value: number,
+      loadKg?: number,
+    ) => {
+      if (value <= 0) return;
+      const key = `${exerciseId}:${metric}:${loadKg ?? ""}`;
+      const best = bestByMetric.get(key);
+      if (
+        !best ||
+        value > best.value ||
+        (value === best.value && completedAt > best.completedAt)
+      ) {
+        bestByMetric.set(key, {
+          exerciseId,
+          metric,
+          value,
+          loadKg,
+          sessionId: session.id,
+          completedAt,
+          gymId: session.gymId,
+        });
+      }
+    };
+    const volumes = new Map<string, number>();
+    for (const { exerciseId, loadKg, reps } of session.entries) {
+      update(exerciseId, "heaviest", loadKg);
+      update(exerciseId, "e1rm", e1rm(loadKg, reps));
+      update(exerciseId, "reps_at_load", reps, loadKg);
+      volumes.set(exerciseId, (volumes.get(exerciseId) ?? 0) + loadKg * reps);
+    }
+    for (const [id, volume] of volumes) update(id, "volume_session", volume);
+  }
+  return [...bestByMetric.values()].sort(
+    (a, b) =>
+      b.completedAt.localeCompare(a.completedAt) ||
+      a.exerciseId.localeCompare(b.exerciseId) ||
+      a.metric.localeCompare(b.metric) ||
+      (a.loadKg ?? 0) - (b.loadKg ?? 0),
+  );
+}
+
 function best(entries: readonly SetEntry[]) {
   return entries.reduce<SetEntry | undefined>(
     (max, entry) =>

@@ -1,4 +1,7 @@
-import { kg } from "@rigor/domain";
+import {
+  mealPlan,
+  shouldSuggestPostWorkoutDinner,
+} from "@rigor/domain/meal-plan";
 import {
   type Macros,
   type Mode,
@@ -9,9 +12,12 @@ import {
   slots,
   sumMeals,
 } from "@rigor/domain/nutrition";
+import { format } from "@rigor/i18n";
 import { router, useLocalSearchParams } from "expo-router";
 import { useState } from "react";
 import { View } from "react-native";
+import { copy } from "../../../lib/i18n";
+import { backendEnabled } from "../../../lib/supabase";
 import {
   Button,
   Card,
@@ -33,16 +39,15 @@ import {
 import { decimal, onboarding } from "../../onboarding";
 import { useNutrition } from "..";
 import { useMealPlan } from "../plan";
+import { mealSlotLabel, nutritionNumber } from "../presentation";
+import { FoodSearch } from "./food-search";
 
-const names: Record<Mode, string> = {
-  surplus: "Superávit leve",
-  maintain: "Manter",
-  deficit: "Déficit leve",
-};
+const setup = copy.foodSetup;
+const t = copy.foodDiary;
 const labels = [
-  ["protein", "Proteína"],
-  ["carbs", "Carboidrato"],
-  ["fat", "Gordura"],
+  ["protein", t.macros.protein],
+  ["carbs", t.macros.carbs],
+  ["fat", t.macros.fat],
 ] as const;
 const wrap = { ...row, flexWrap: "wrap" } as const;
 const back = () =>
@@ -58,7 +63,7 @@ function Metrics({ items }: { items: Macros }) {
             {label}
           </Text>
           <Display size={26} tone={key === "protein" ? "accent" : "text"}>
-            {kg(items[key])} g
+            {nutritionNumber(items[key])} g
           </Display>
         </View>
       ))}
@@ -73,11 +78,15 @@ export function Targets() {
   const targets = profile && nutritionTargets(profile, mode);
   return (
     <Screen
-      header={<Header back={back}>Alimentação</Header>}
+      header={
+        <Header back={back} backLabel={copy.groups.back}>
+          {copy.today.nutrition}
+        </Header>
+      }
       footer={
         targets ? (
           <Button
-            label="Continuar"
+            label={copy.continue}
             onPress={() =>
               router.push({
                 pathname: "/nutricao/preferencias",
@@ -89,24 +98,15 @@ export function Targets() {
       }
     >
       <ProgressSegments step={1} total={3} />
-      <Display>{"Comer para\no seu objetivo"}</Display>
-      <Text tone="muted">
-        Estimativas baseadas no seu peso, treino e objetivo. Não substituem
-        orientação nutricional.
-      </Text>
+      <Display>{setup.title}</Display>
+      <Text tone="muted">{setup.estimate}</Text>
       {targets ? (
         <>
           {modes.map((item) => (
             <Option
               key={item}
-              title={names[item]}
-              description={
-                item === "surplus"
-                  ? "+250 kcal sobre a manutenção"
-                  : item === "deficit"
-                    ? "Até −300 kcal da manutenção"
-                    : "Estimativa do gasto diário"
-              }
+              title={setup.modes[item]}
+              description={setup.hints[item]}
               selected={mode === item}
               onPress={() => pick(item)}
             />
@@ -114,26 +114,25 @@ export function Targets() {
           <Card>
             <View style={row}>
               <View style={fill}>
-                <Label>Dia de treino</Label>
+                <Label>{t.training}</Label>
               </View>
               <NumberWithUnit
-                value={kg(targets.training.kcal)}
+                value={nutritionNumber(targets.training.kcal)}
                 unit="kcal"
                 size={36}
               />
             </View>
             <Metrics items={targets.training} />
             <Text size={12} tone="muted">
-              Dia de descanso: {kg(targets.rest.kcal)} kcal.
+              {format(setup.restEnergy, {
+                kcal: nutritionNumber(targets.rest.kcal),
+              })}
             </Text>
           </Card>
         </>
       ) : (
         <Card>
-          <Text>
-            As metas desta versão são estimativas disponíveis apenas para
-            adultos com plano de treino.
-          </Text>
+          <Text>{setup.unavailable}</Text>
         </Card>
       )}
     </Screen>
@@ -156,16 +155,20 @@ export function Preferences() {
   const [confirmDelete, setConfirmDelete] = useState(false);
   return (
     <Screen
-      header={<Header back={back}>Alimentação</Header>}
+      header={
+        <Header back={back} backLabel={copy.groups.back}>
+          {copy.today.nutrition}
+        </Header>
+      }
       footer={
         <>
           {data.update.isError && (
             <Text tone="warning" accessibilityRole="alert">
-              Não deu para salvar. Tente de novo.
+              {setup.saveFailed}
             </Text>
           )}
           <Button
-            label={data.update.isPending ? "Salvando…" : "Salvar e ver meu dia"}
+            label={data.update.isPending ? setup.saving : setup.save}
             disabled={!consent || data.update.isPending}
             onPress={() =>
               data.update.mutate(current, {
@@ -177,8 +180,8 @@ export function Preferences() {
       }
     >
       <ProgressSegments step={2} total={3} />
-      <Display>Do seu jeito</Display>
-      <Label>Refeições por dia</Label>
+      <Display>{setup.preferences}</Display>
+      <Label>{setup.meals}</Label>
       <View style={wrap}>
         {[3, 4, 5, 6].map((n) => (
           <Chip
@@ -189,40 +192,33 @@ export function Preferences() {
           />
         ))}
       </View>
-      <Label>Restrições</Label>
+      <Label>{setup.restrictions}</Label>
       <View style={wrap}>
         <Chip
-          label="Nenhuma"
+          label={setup.none}
           selected={!current.restrictions.length}
           onPress={() => set({ ...draft, restrictions: [] })}
         />
-        {["Sem lactose", "Vegetariano", "Sem glúten", "Não como peixe"].map(
-          (item) => (
-            <Chip
-              key={item}
-              label={item}
-              selected={current.restrictions.includes(item)}
-              onPress={() =>
-                set({
-                  ...draft,
-                  restrictions: toggle(current.restrictions, item),
-                })
-              }
-            />
-          ),
-        )}
-      </View>
-      <Label>Como você come</Label>
-      <View style={wrap}>
-        {[
-          "Cozinho em casa",
-          "Marmita",
-          "Restaurante por quilo",
-          "Delivery",
-        ].map((item) => (
+        {Object.entries(setup.restriction).map(([item, label]) => (
           <Chip
             key={item}
-            label={item}
+            label={label}
+            selected={current.restrictions.includes(item)}
+            onPress={() =>
+              set({
+                ...draft,
+                restrictions: toggle(current.restrictions, item),
+              })
+            }
+          />
+        ))}
+      </View>
+      <Label>{setup.styles}</Label>
+      <View style={wrap}>
+        {Object.entries(setup.style).map(([item, label]) => (
+          <Chip
+            key={item}
+            label={label}
             selected={current.styles.includes(item)}
             onPress={() =>
               set({ ...draft, styles: toggle(current.styles, item) })
@@ -230,31 +226,36 @@ export function Preferences() {
           />
         ))}
       </View>
+      {backendEnabled && (
+        <Card>
+          <Toggle
+            label={setup.automatic}
+            value={current.autoMealPlan ?? false}
+            onChange={(autoMealPlan) => set({ ...draft, autoMealPlan })}
+          />
+          <Text tone="muted" size={12}>
+            {setup.automaticHint}
+          </Text>
+        </Card>
+      )}
       <Card tone="iceSurface">
-        <Toggle
-          label="Autorizo usar meus dados para estimar metas e registrar minha alimentação."
-          value={consent}
-          onChange={setConsent}
-        />
+        <Toggle label={setup.consent} value={consent} onChange={setConsent} />
         <Text tone="muted" size={12}>
-          Opcional. Nenhuma refeição é compartilhada.
+          {setup.privacy}
         </Text>
       </Card>
       {data.profile && (
         <Card>
           {confirmDelete ? (
             <>
-              <Text>
-                Isso desativa a alimentação e apaga suas preferências e
-                refeições registradas.
-              </Text>
+              <Text>{setup.deleteHint}</Text>
               {data.disable.isError && (
                 <Text accessibilityRole="alert" tone="warning">
-                  Não deu para apagar. Tente novamente.
+                  {setup.deleteFailed}
                 </Text>
               )}
               <Button
-                label="Confirmar exclusão do diário"
+                label={setup.confirmDelete}
                 variant="outline"
                 disabled={data.disable.isPending}
                 onPress={() =>
@@ -264,7 +265,7 @@ export function Preferences() {
                 }
               />
               <Button
-                label="Cancelar exclusão"
+                label={setup.cancelDelete}
                 variant="ghost"
                 disabled={data.disable.isPending}
                 onPress={() => setConfirmDelete(false)}
@@ -272,7 +273,7 @@ export function Preferences() {
             </>
           ) : (
             <Button
-              label="Desativar e apagar diário"
+              label={setup.disable}
               variant="ghost"
               onPress={() => setConfirmDelete(true)}
             />
@@ -285,9 +286,11 @@ export function Preferences() {
 export function FoodToday() {
   const { nutrition: data, saved } = useMealPlan();
   const profile = onboarding((s) => s.profile);
-  const [training, setTraining] = useState(() =>
-    (profile?.days ?? []).includes(new Date().getDay() || 7),
-  );
+  const [trainingOverride, setTraining] = useState<boolean>();
+  const training =
+    trainingOverride ??
+    (data.workoutCompleted ||
+      (profile?.days ?? []).includes(new Date().getDay() || 7));
   const [slot, setSlot] = useState<string>();
   const [form, setForm] = useState({
     title: "",
@@ -302,6 +305,17 @@ export function FoodToday() {
       ? nutritionTargets(profile, data.profile.mode, data.weeklyOffset)
       : null;
   const target = goals?.[training ? "training" : "rest"];
+  const suggestDinner = shouldSuggestPostWorkoutDinner(
+    training,
+    data.workoutCompleted,
+    data.meals.map((meal) => meal.slot),
+  );
+  const postWorkoutDinner =
+    suggestDinner && data.profile && goals
+      ? mealPlan(data.profile, goals.training, true).meals.find(
+          (meal) => meal.slot === "Jantar",
+        )
+      : undefined;
   const used = sumMeals(data.meals);
   const save = () => {
     const meal = {
@@ -333,50 +347,48 @@ export function FoodToday() {
   return (
     <Screen tab>
       <View style={row}>
-        <Display style={fill}>Alimentação</Display>
+        <Display style={fill}>{copy.today.nutrition}</Display>
         <Button
-          label="Meta"
+          label={t.goal}
           variant="ghost"
           onPress={() => router.push("/nutricao/meta")}
         />
       </View>
       {data.profile && (
         <Button
-          label="Revisão semanal"
+          label={t.weekly}
           variant="outline"
           onPress={() => router.push("/nutricao/semana")}
         />
       )}
       {data.profile && (
         <Button
-          label="Ver cardápio"
+          label={t.menu}
           variant="outline"
           onPress={() => router.push("/nutricao/cardapio")}
         />
       )}
       {data.profile && (
         <Button
-          label="Fotografar refeição"
+          label={t.photo}
           variant="outline"
           onPress={() => router.push("/nutricao/camera")}
         />
       )}
       {data.profile && (
         <Button
-          label="Buscar por código de barras"
+          label={t.barcode}
           variant="outline"
           onPress={() => router.push("/nutricao/codigo")}
         />
       )}
       {data.query.isFetching && !data.profile ? (
-        <Text tone="muted">Carregando seu dia…</Text>
+        <Text tone="muted">{t.loading}</Text>
       ) : data.query.isError ? (
         <>
-          <Text accessibilityRole="alert">
-            Não deu para carregar seu diário.
-          </Text>
+          <Text accessibilityRole="alert">{t.loadFailed}</Text>
           <Button
-            label="Tentar de novo"
+            label={copy.retry}
             onPress={() => {
               void data.query.refetch();
             }}
@@ -384,9 +396,9 @@ export function FoodToday() {
         </>
       ) : !target ? (
         <Card>
-          <Text>Configure a meta para abrir seu diário.</Text>
+          <Text>{t.setupHint}</Text>
           <Button
-            label="Configurar alimentação"
+            label={t.setup}
             onPress={() => router.push("/nutricao/meta")}
           />
         </Card>
@@ -394,12 +406,12 @@ export function FoodToday() {
         <>
           <View style={row}>
             <Chip
-              label="Dia de treino"
+              label={t.training}
               selected={training}
               onPress={() => setTraining(true)}
             />
             <Chip
-              label="Descanso"
+              label={t.rest}
               selected={!training}
               onPress={() => setTraining(false)}
             />
@@ -407,34 +419,38 @@ export function FoodToday() {
           <Card style={row}>
             <Ring size={104} progress={used.kcal / target.kcal} tone="primary">
               <Display size={30}>
-                {kg(Math.abs(target.kcal - used.kcal))}
+                {nutritionNumber(Math.abs(target.kcal - used.kcal))}
               </Display>
               <Text size={10} tone="muted">
-                {used.kcal > target.kcal ? "kcal acima" : "kcal restantes"}
+                {used.kcal > target.kcal ? t.over : t.remaining}
               </Text>
             </Ring>
             <View style={{ ...fill, gap: 8 }}>
               {labels.map(([key, label]) => (
                 <Text key={key} tone="muted" size={12}>
-                  {label} · {kg(used[key])} / {kg(target[key])} g
+                  {label} · {nutritionNumber(used[key])} /{" "}
+                  {nutritionNumber(target[key])} g
                 </Text>
               ))}
             </View>
           </Card>
-          <Label>Refeições de hoje</Label>
+          <Label>{t.meals}</Label>
           {(
             saved?.meals.map((meal) => meal.slot) ??
             mealsForDay(data.profile?.meals ?? 4)
           ).map((item) => {
-            const meal = saved?.meals.find((entry) => entry.slot === item);
+            const postWorkout = item === "Jantar" && suggestDinner;
+            const meal =
+              saved?.meals.find((entry) => entry.slot === item) ??
+              (postWorkout ? postWorkoutDinner : undefined);
             return (
               <Card key={item}>
                 <View style={row}>
                   <Text weight="semibold" style={fill}>
-                    {item}
+                    {postWorkout ? t.dinner : mealSlotLabel(item)}
                   </Text>
                   <Button
-                    label="Registrar"
+                    label={t.log}
                     variant="ghost"
                     onPress={() => {
                       setForm(
@@ -466,7 +482,7 @@ export function FoodToday() {
                     {meal.items
                       .map(
                         (ingredient) =>
-                          `${ingredient.name} · ${ingredient.grams} g`,
+                          `${ingredient.name} · ${nutritionNumber(ingredient.grams)} g`,
                       )
                       .join(" · ")}
                   </Text>
@@ -478,10 +494,10 @@ export function FoodToday() {
             <Card key={meal.id}>
               <Text weight="semibold">{meal.title}</Text>
               <Text tone="muted">
-                {meal.slot} · {kg(meal.kcal)} kcal
+                {mealSlotLabel(meal.slot)} · {nutritionNumber(meal.kcal)} kcal
               </Text>
               <Button
-                label="Remover refeição"
+                label={t.remove}
                 variant="ghost"
                 disabled={data.remove.isPending}
                 onPress={() => data.remove.mutate(meal.id)}
@@ -490,30 +506,50 @@ export function FoodToday() {
           ))}
           {data.remove.isError && (
             <Text tone="warning" accessibilityRole="alert">
-              Não deu para remover a refeição.
+              {t.removeFailed}
             </Text>
           )}
           {slot ? (
             <Card>
-              <Label>Registrar · {slot}</Label>
+              <Label>{format(t.logSlot, { slot: mealSlotLabel(slot) })}</Label>
               <View style={wrap}>
                 {slots.map((item) => (
                   <Chip
                     key={item}
-                    label={item}
+                    label={mealSlotLabel(item)}
                     selected={slot === item}
                     onPress={() => setSlot(item)}
                   />
                 ))}
               </View>
+              <FoodSearch
+                onAdd={(item) => {
+                  const add = (current: string, value: number) =>
+                    String(
+                      Math.round(
+                        ((decimal(current || "0") || 0) + value) * 10,
+                      ) / 10,
+                    );
+                  setForm({
+                    title: [form.title.trim(), item.name]
+                      .filter(Boolean)
+                      .join(", ")
+                      .slice(0, 100),
+                    kcal: add(form.kcal, item.kcal),
+                    protein: add(form.protein, item.protein),
+                    carbs: add(form.carbs, item.carbs),
+                    fat: add(form.fat, item.fat),
+                  });
+                }}
+              />
               <Field
-                label="Nome da refeição"
+                label={t.name}
                 maxLength={100}
                 value={form.title}
                 onChangeText={(title) => setForm({ ...form, title })}
               />
               <Field
-                label="Energia"
+                label={t.energy}
                 unit="kcal"
                 keyboardType="decimal-pad"
                 value={form.kcal}
@@ -531,18 +567,16 @@ export function FoodToday() {
               ))}
               {(invalid || data.add.isError) && (
                 <Text tone="warning" accessibilityRole="alert">
-                  {invalid
-                    ? "Confira o nome e os valores da refeição."
-                    : "Não deu para salvar a refeição."}
+                  {invalid ? t.invalid : t.saveFailed}
                 </Text>
               )}
               <Button
-                label="Salvar refeição"
+                label={t.save}
                 disabled={data.add.isPending}
                 onPress={save}
               />
               <Button
-                label="Cancelar"
+                label={t.cancel}
                 variant="ghost"
                 onPress={() => setSlot(undefined)}
               />

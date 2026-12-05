@@ -12,24 +12,35 @@ import {
 import { users } from "../../platform/schema";
 import { groups } from "./schema";
 export type WorkoutCard = { focus: string; volume: number; sets: number };
+/** Structured load records so clients render them in their own language. */
+export type RecordCard = { exerciseId: string; loadKg: number }[];
 export const posts = pgTable(
   "posts",
   {
     id: uuid().primaryKey(),
-    groupId: uuid("group_id")
-      .notNull()
-      .references(() => groups.id, { onDelete: "cascade" }),
+    groupId: uuid("group_id").references(() => groups.id, {
+      onDelete: "cascade",
+    }),
     author: uuid()
       .notNull()
       .references(() => users.id, { onDelete: "cascade" }),
     body: text().notNull(),
     workout: jsonb().$type<WorkoutCard>(),
+    records: jsonb().$type<RecordCard>(),
+    image: boolean().default(false).notNull(),
+    sourceSessionId: uuid("source_session_id"),
     hidden: boolean().default(false).notNull(),
     createdAt: timestamp("created_at", { withTimezone: true })
       .defaultNow()
       .notNull(),
   },
-  (t) => [index("posts_group_recent_idx").on(t.groupId, t.id)],
+  (t) => [
+    index("posts_group_recent_idx").on(t.groupId, t.id),
+    uniqueIndex("posts_author_source_session_idx").on(
+      t.author,
+      t.sourceSessionId,
+    ),
+  ],
 ).enableRLS();
 export const comments = pgTable(
   "comments",
@@ -66,6 +77,8 @@ export const reports = pgTable(
       .notNull()
       .references(() => posts.id, { onDelete: "cascade" }),
     targetId: uuid("target_id").notNull(),
+    reviewedAt: timestamp("reviewed_at", { withTimezone: true }),
+    decision: text().$type<"hide" | "keep">(),
     reporter: uuid()
       .notNull()
       .references(() => users.id, { onDelete: "cascade" }),

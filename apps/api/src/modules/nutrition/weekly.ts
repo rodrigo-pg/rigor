@@ -2,26 +2,52 @@ import { nutritionTargets, sumMeals } from "@rigor/domain/nutrition";
 import {
   latestReviewWeek,
   offsetDate,
+  scheduledReviewWeek,
   type WeeklyReview,
   weeklyReview,
 } from "@rigor/domain/nutrition-review";
-import { and, eq, gte, lte } from "drizzle-orm";
+import { and, eq, gte, lte, sql } from "drizzle-orm";
+import { z } from "zod";
 import type { Db, Tx } from "../../platform/db";
 import { AppError } from "../../platform/http";
+import { enqueue } from "../../platform/work";
+import { deviceTokens, lockUser, queueNotification } from "../identity";
 import { getProgram } from "../programming";
 import { listWeights } from "../progress";
 import { logs, profiles, reviews } from "./schema";
 
+function reviewKey(userId: string, week: string) {
+  return and(eq(reviews.userId, userId), eq(reviews.week, week));
+}
+async function storedReview(db: Db | Tx, userId: string, week: string) {
+  const [saved] = await db
+    .select({ review: reviews.review })
+    .from(reviews)
+    .where(reviewKey(userId, week));
+  return saved?.review;
+}
+async function lockProfile(tx: Tx, userId: string) {
+  const [profile] = await tx
+    .select({ userId: profiles.userId, weeklyOffset: profiles.weeklyOffset })
+    .from(profiles)
+    .where(eq(profiles.userId, userId))
+    .for("update");
+  return profile;
+}
 export async function getReview(
   db: Db | Tx,
   userId: string,
   week: string,
 ): Promise<WeeklyReview | null> {
-  const [saved] = await db
-    .select()
-    .from(reviews)
-    .where(and(eq(reviews.userId, userId), eq(reviews.week, week)));
-  if (saved) return saved.review;
+  const saved = await storedReview(db, userId, week);
+  // Drafts are a scheduled snapshot. Open reviews use current inputs, including late sync.
+  return saved?.accepted ? saved : calculateReview(db, userId, week);
+}
+async function calculateReview(
+  db: Db | Tx,
+  userId: string,
+  week: string,
+): Promise<WeeklyReview | null> {
   const [profile] = await db
     .select()
     .from(profiles)
@@ -76,6 +102,86 @@ export async function getReview(
     accepted: null,
   };
 }
+export async function refreshWeightReviewDrafts(
+  tx: Tx,
+  userId: string,
+  day: string,
+) {
+  if (!(await lockProfile(tx, userId))) return;
+  const drafts = await tx
+    .select({ week: reviews.week })
+    .from(reviews)
+    .where(
+      and(
+        eq(reviews.userId, userId),
+        gte(reviews.week, offsetDate(day, -6)),
+        lte(reviews.week, offsetDate(day, 35)),
+        sql`${reviews.review}->>'accepted' is null`,
+      ),
+    );
+  for (const { week } of drafts) {
+    const review = await calculateReview(tx, userId, week);
+    if (review)
+      await tx.update(reviews).set({ review }).where(reviewKey(userId, week));
+  }
+}
+
+const jobType = "nutrition.generate_weekly_review";
+const jobPayload = z.object({ userId: z.uuid(), week: z.iso.date() });
+export async function scheduleNutritionReviews(
+  db: Db,
+  now: Date,
+  zones: ReadonlyMap<string, string>,
+) {
+  for (const { userId } of await db
+    .select({ userId: profiles.userId })
+    .from(profiles)) {
+    const week = scheduledReviewWeek(
+      now,
+      zones.get(userId) ?? "America/Sao_Paulo",
+    );
+    if (!week) continue;
+    await db.transaction(async (tx) => {
+      if (
+        !(await lockProfile(tx, userId)) ||
+        (await storedReview(tx, userId, week))
+      )
+        return;
+      await enqueue(tx, {
+        type: jobType,
+        dedupeKey: `${jobType}:${userId}:${week}`,
+        payload: { userId, week },
+        runAt: now,
+      });
+    });
+  }
+}
+export function nutritionReviewJobs() {
+  return new Map([
+    [
+      jobType,
+      async (tx: Tx, job: { payload: unknown }) => {
+        const { userId, week } = jobPayload.parse(job.payload);
+        if (
+          !(await lockUser(tx, userId)) ||
+          !(await lockProfile(tx, userId)) ||
+          (await storedReview(tx, userId, week))
+        )
+          return;
+        const review = await calculateReview(tx, userId, week);
+        if (!review) return;
+        await tx.insert(reviews).values({ userId, week, review });
+        if ((await deviceTokens(tx, userId)).length) {
+          await queueNotification(tx, userId, `nutrition-review:${week}`, {
+            kind: "weekly_review",
+            route: "/nutricao/semana",
+          });
+        }
+      },
+    ],
+  ]);
+}
+
 export function reviewWeek(zone: string) {
   try {
     return latestReviewWeek(new Date(), zone);
@@ -91,11 +197,7 @@ export async function acceptReview(
   expectedChange: number,
 ) {
   return db.transaction(async (tx) => {
-    const [profile] = await tx
-      .select()
-      .from(profiles)
-      .where(eq(profiles.userId, userId))
-      .for("update");
+    const profile = await lockProfile(tx, userId);
     const review = profile && (await getReview(tx, userId, week));
     if (!review)
       throw new AppError(404, "REVIEW_NOT_FOUND", "Revisão não encontrada.");
@@ -115,7 +217,13 @@ export async function acceptReview(
         .update(profiles)
         .set({ weeklyOffset: profile.weeklyOffset + review.change })
         .where(eq(profiles.userId, userId));
-    await tx.insert(reviews).values({ userId, week, review: saved });
+    await tx
+      .insert(reviews)
+      .values({ userId, week, review: saved })
+      .onConflictDoUpdate({
+        target: [reviews.userId, reviews.week],
+        set: { review: saved },
+      });
     return saved;
   });
 }

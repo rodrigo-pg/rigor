@@ -1,7 +1,9 @@
 import { achievements } from "@rigor/domain/gamification";
+import { format } from "@rigor/i18n";
 import { router } from "expo-router";
 import { Dumbbell, Flame, Lock, Star } from "lucide-react-native";
 import { View } from "react-native";
+import { copy } from "../../../lib/i18n";
 import {
   Card,
   Chip,
@@ -19,11 +21,20 @@ import { useGamification } from "../gamification";
 import { Feed } from "./feed";
 import { GroupList } from "./groups";
 
+const t = copy.social;
 const sections = [
-  ["Feed", "/social", "feed"],
-  ["Grupos", "/social/grupos", "groups"],
-  ["Nível", "/social/nivel", "level"],
+  [t.sections[0] ?? "Feed", "/social", "feed"],
+  [t.sections[1] ?? "", "/social/grupos", "groups"],
+  [t.sections[2] ?? "", "/social/nivel", "level"],
 ] as const;
+const badgeName = (badge: { kind: string; value: number }) =>
+  badge.kind === "training"
+    ? badge.value === 1
+      ? t.badgeFirst
+      : format(t.badgeWorkouts, { count: badge.value })
+    : badge.kind === "streak"
+      ? format(t.badgeWeeks, { count: badge.value })
+      : format(t.badgeTonnes, { count: badge.value });
 export function Social({
   kind = "feed",
 }: {
@@ -39,7 +50,7 @@ export function Social({
     achievements(kind === "level" ? history : [], days, new Date(), zone);
   return (
     <Screen tab>
-      <Display>Social</Display>
+      <Display>{t.title}</Display>
       <View style={row}>
         {sections.map(([label, href, id]) => (
           <Chip
@@ -58,34 +69,33 @@ export function Social({
             </Ring>
             <View style={{ flex: 1 }}>
               <Display size={25}>
-                Nível {level} ·{" "}
-                {level < 5
-                  ? "Ferro"
-                  : level < 10
-                    ? "Bronze"
-                    : level < 15
-                      ? "Aço"
-                      : level < 20
-                        ? "Titânio"
-                        : "Rigor"}
+                {format(t.level, {
+                  level,
+                  tier: t.tiers[Math.min(4, Math.floor(level / 5))] ?? "",
+                })}
               </Display>
               <Text size={12} tone="muted">
-                {xpInLevel} / {xpToAdvance} XP para o próximo nível
+                {format(t.xpToNext, { xp: xpInLevel, total: xpToAdvance })}
               </Text>
             </View>
           </Card>
           <Card>
-            <Label>Como ganhar XP</Label>
-            <Text>Treino concluído · +100 XP</Text>
-            <Text>Recorde de carga · +50 XP</Text>
-            <Text>Semana completa · +200 XP</Text>
+            <Label>{t.howXp}</Label>
+            {t.xpRules.map((rule) => (
+              <Text key={rule}>{rule}</Text>
+            ))}
           </Card>
           <Text tone="muted">
-            Sequência atual: {streak} {streak === 1 ? "semana" : "semanas"}
+            {format(t.currentStreak, {
+              count: streak,
+              unit: streak === 1 ? t.week : t.weeks,
+            })}
           </Text>
           <Label>
-            Medalhas · {badges.filter((badge) => badge.earned).length} de{" "}
-            {badges.length}
+            {format(t.badges, {
+              earned: badges.filter((badge) => badge.earned).length,
+              total: badges.length,
+            })}
           </Label>
           <View style={{ ...row, flexWrap: "wrap", alignItems: "stretch" }}>
             {badges.map((badge) => (
@@ -109,9 +119,9 @@ export function Social({
                 <Text
                   size={11}
                   style={{ textAlign: "center" }}
-                  accessibilityLabel={`${badge.label}, ${badge.earned ? "conquistada" : "bloqueada"}`}
+                  accessibilityLabel={`${badgeName(badge)}, ${badge.earned ? t.earned : t.locked}`}
                 >
-                  {badge.label}
+                  {badgeName(badge)}
                 </Text>
               </Card>
             ))}

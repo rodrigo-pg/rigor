@@ -22,6 +22,15 @@ const schema = z.object({
   OPENAI_API_KEY: z.string().min(1).optional(),
   OPENAI_MODEL_TEXT: z.string().min(1).optional(),
   OPENAI_MODEL_VISION: z.string().min(1).optional(),
+  OPENAI_MODEL_MODERATION: z.string().min(1).optional(),
+  AI_PRICE_INPUT_USD_PER_MTOK: z.coerce.number().nonnegative().optional(),
+  AI_PRICE_OUTPUT_USD_PER_MTOK: z.coerce.number().nonnegative().optional(),
+  AI_MONTHLY_BUDGET_USD_PER_USER: z.coerce.number().positive().optional(),
+  SENTRY_DSN: z.url().optional(),
+  PUSH_ENABLED: z.enum(["true", "false"]).default("false"),
+  EXPO_ACCESS_TOKEN: z.string().min(1).optional(),
+  RESEND_API_KEY: z.string().min(1).optional(),
+  EMAIL_FROM: z.string().min(3).optional(),
 });
 export function loadConfig() {
   const result = schema.safeParse(process.env);
@@ -35,4 +44,12 @@ export function migrationUrl() {
   return z
     .url()
     .parse(process.env.DATABASE_URL_DIRECT ?? process.env.DATABASE_URL);
+}
+/** Applies AI prices and budget from env (USD per million tokens). */
+export function aiPricing(env: ReturnType<typeof loadConfig>) {
+  return {
+    inputPerMillion: env.AI_PRICE_INPUT_USD_PER_MTOK,
+    outputPerMillion: env.AI_PRICE_OUTPUT_USD_PER_MTOK,
+    monthlyBudgetUsd: env.AI_MONTHLY_BUDGET_USD_PER_USER,
+  };
 }

@@ -1,9 +1,10 @@
 import { createRemoteJWKSet, jwtVerify } from "jose";
+import type { ErrorCode } from "./error-copy";
 
 export class AppError extends Error {
   constructor(
     public status: number,
-    public code: string,
+    public code: ErrorCode,
     message: string,
   ) {
     super(message);

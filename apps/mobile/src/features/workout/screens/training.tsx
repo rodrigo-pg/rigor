@@ -1,14 +1,18 @@
 import {
   availableSwaps,
+  canAddSessionSet,
   kg,
   plates,
+  sessionSetLimit,
   sessionVolume,
   warmupSets,
 } from "@rigor/domain";
 import { injuryInterval } from "@rigor/domain/injury";
-import { prescribeDay } from "@rigor/domain/progression";
+import { adjustForRecovery, prescribeDay } from "@rigor/domain/progression";
 import { recordMetrics, sessionRecords } from "@rigor/domain/records";
+import { contentText, exerciseName, format, muscleName } from "@rigor/i18n";
 import type { Effort, Prescription } from "@rigor/shared-types";
+import { regions } from "@rigor/shared-types";
 import * as Haptics from "expo-haptics";
 import { useKeepAwake } from "expo-keep-awake";
 import { router, useLocalSearchParams } from "expo-router";
@@ -17,9 +21,11 @@ import {
   Flame,
   SlidersHorizontal,
   Sparkles,
+  Target,
 } from "lucide-react-native";
 import { useEffect, useState } from "react";
 import { Platform, View } from "react-native";
+import { copy, locale } from "../../../lib/i18n";
 import {
   Button,
   Card,
@@ -29,6 +35,7 @@ import {
   fill,
   Header,
   Icon,
+  IconButton,
   Label,
   ListLink,
   NumberWithUnit,
@@ -43,9 +50,27 @@ import {
 import { useBillingStatus } from "../../billing";
 import { QuotaWarning } from "../../billing/screens/paywall";
 import { decimal, onboarding } from "../../onboarding";
+import { StreakLink } from "../../social/screens/streak";
 import { useStartWorkout } from "../api";
 import { useWorkoutSummary } from "../api/summary";
+import { useRestNotification } from "../rest-notification";
 import { adjusted, command, nextExercise, workouts } from "../store";
+
+const prescribeWithRecovery: typeof prescribeDay = (
+  day,
+  history,
+  inventory,
+  deload,
+) =>
+  adjustForRecovery(
+    prescribeDay(day, history, inventory, deload),
+    history,
+    Date.now(),
+  );
+
+const d = copy.today;
+const e = copy.series;
+const f = copy.session;
 
 export function Today() {
   const program = onboarding((s) => s.program);
@@ -66,7 +91,7 @@ export function Today() {
     : 1;
   const raw =
     base &&
-    prescribeDay(
+    prescribeWithRecovery(
       base,
       history,
       profile?.plates ?? [],
@@ -99,13 +124,7 @@ export function Today() {
       footer={
         day ? (
           <Button
-            label={
-              resume
-                ? "Voltar ao treino"
-                : start.isPending
-                  ? "Preparando treino…"
-                  : "Começar treino"
-            }
+            label={resume ? d.resume : start.isPending ? d.preparing : d.start}
             disabled={
               start.isPending ||
               (!resume &&
@@ -120,14 +139,14 @@ export function Today() {
         <Symbol />
         <Card tone="raised" style={row}>
           <Icon glyph={Flame} tone="accent" size={16} />
-          <Text size={12}>{history.length} treinos concluídos</Text>
+          <Text size={12}>
+            {format(d.completed, { count: history.length })}
+          </Text>
         </Card>
       </View>
       {resume && (
         <Button
-          label={
-            confirmAbandon ? "Confirmar abandono do treino" : "Abandonar treino"
-          }
+          label={confirmAbandon ? d.confirmAbandon : d.abandon}
           variant="ghost"
           onPress={() => {
             if (confirmAbandon) {
@@ -141,26 +160,35 @@ export function Today() {
         <QuotaWarning quota={quota} />
       )}
       <Label>
-        {new Date().toLocaleDateString("pt-BR", {
+        {new Date().toLocaleDateString(locale, {
           weekday: "short",
           day: "numeric",
           month: "short",
         })}
         {program &&
-          ` · Semana ${Math.min(program.weeks, Math.floor(history.length / program.days.length) + 1)} de ${program.weeks}`}
+          format(d.week, {
+            week: Math.min(
+              program.weeks,
+              Math.floor(history.length / program.days.length) + 1,
+            ),
+            weeks: program.weeks,
+          })}
       </Label>
       <Display>
-        {day ? `Treino ${day.label} · ${day.focus}` : "Seu treino de hoje"}
+        {day
+          ? format(d.workout, {
+              label: day.label,
+              focus: contentText(locale, day.focus),
+            })
+          : d.yourWorkout}
       </Display>
       {!day ? (
         <>
           <Card>
-            <Text tone="muted">
-              Seu plano aparece aqui depois de montar o treino.
-            </Text>
+            <Text tone="muted">{d.planLater}</Text>
           </Card>
           <Button
-            label="Montar meu plano"
+            label={d.buildPlan}
             onPress={() => router.replace("/bem-vindo")}
           />
         </>
@@ -169,21 +197,23 @@ export function Today() {
           <Card style={row}>
             <Ring size={42} progress={0} />
             <View style={fill}>
-              <Text weight="semibold">Prontidão · sem dados</Text>
+              <Text weight="semibold">{d.readiness}</Text>
               <Text tone="muted" size={12}>
-                Nenhum dado de saúde conectado.
+                {d.noHealth}
               </Text>
             </View>
           </Card>
           <Card>
             <View style={{ ...row, justifyContent: "space-between" }}>
               <Text size={12} tone="muted">
-                {day.exercises.length} exercícios ·{" "}
-                {day.exercises.reduce((sum, item) => sum + item.sets, 0)} séries
+                {format(d.summary, {
+                  exercises: day.exercises.length,
+                  sets: day.exercises.reduce((sum, item) => sum + item.sets, 0),
+                })}
               </Text>
               <Button
                 variant="ghost"
-                label={`${day.durationMin} min · Ajustar`}
+                label={format(d.adjust, { minutes: day.durationMin })}
                 icon={SlidersHorizontal}
                 onPress={() => router.push("/ajustar-treino")}
               />
@@ -191,8 +221,8 @@ export function Today() {
             {day.exercises.map((item) => (
               <ListLink
                 key={item.exercise.id}
-                title={item.exercise.name}
-                subtitle={`${item.sets} × ${item.reps} · ${item.loadKg ? `${kg(item.loadKg)} kg` : "peso do corpo"}`}
+                title={exerciseName(locale, item.exercise)}
+                subtitle={`${item.sets} × ${item.reps} · ${item.loadKg ? `${kg(item.loadKg)} kg` : d.bodyweight}`}
                 onPress={() =>
                   router.push({
                     pathname: "/porque-carga",
@@ -205,8 +235,7 @@ export function Today() {
           <Card tone="iceSurface" style={row}>
             <Icon glyph={Sparkles} tone="ice" />
             <Text size={13} style={fill}>
-              Registre todas as séries e diga como foi o esforço. A Rigor usa
-              seu histórico para acompanhar a carga.
+              {d.logHint}
             </Text>
           </Card>
         </>
@@ -221,8 +250,12 @@ export function Today() {
           .map((item) => (
             <ListLink
               key={item.region}
-              title={`Check-in · ${item.region}`}
-              subtitle="Atualize a adaptação do seu treino"
+              title={format(d.checkIn, {
+                region:
+                  copy.onboarding.regions[regions.indexOf(item.region)] ??
+                  item.region,
+              })}
+              subtitle={d.checkInHint}
               onPress={() =>
                 router.push({
                   pathname: "/check-in-lesao",
@@ -231,18 +264,18 @@ export function Today() {
               }
             />
           ))}
+      {!resume && <StreakLink />}
       {syncError && <Text tone="warning">{syncError}</Text>}
       <Card>
         <ListLink
-          title="Alimentação"
-          subtitle="Metas e refeições de hoje"
+          title={d.nutrition}
+          subtitle={d.nutritionHint}
           onPress={() => router.push("/hoje/alimentacao")}
         />
       </Card>
       {start.error && start.error.message !== "BILLING_FREE_QUOTA_EXCEEDED" && (
         <Text tone="warning" accessibilityRole="alert">
-          Não deu para iniciar. Confira a conexão e se há um treino para
-          sincronizar.
+          {d.startFailed}
         </Text>
       )}
     </Screen>
@@ -260,7 +293,7 @@ export function Adjust() {
     : 1;
   const day =
     base &&
-    prescribeDay(
+    prescribeWithRecovery(
       base,
       history,
       profile?.plates ?? [],
@@ -269,10 +302,10 @@ export function Adjust() {
   const preview = day && adjusted(day, minutes, profile?.plates);
   return (
     <Screen
-      header={<Header back={() => router.back()}>Ajustar treino</Header>}
+      header={<Header back={() => router.back()}>{d.adjustTitle}</Header>}
       footer={
         <Button
-          label="Aplicar ajustes"
+          label={d.apply}
           onPress={() => {
             workouts.setState({ duration: minutes });
             router.back();
@@ -280,10 +313,8 @@ export function Adjust() {
         />
       }
     >
-      <Display>Quanto tempo você tem?</Display>
-      <Text tone="muted">
-        Cortamos séries dos acessórios primeiro. Os exercícios principais ficam.
-      </Text>
+      <Display>{d.howLong}</Display>
+      <Text tone="muted">{d.cutAccessories}</Text>
       <View style={{ ...row, flexWrap: "wrap" }}>
         {[30, 45, 60, 75, 90].map((n) => (
           <Chip
@@ -296,23 +327,23 @@ export function Adjust() {
       </View>
       {preview && (
         <Card>
-          <Text weight="semibold">Com {minutes} min</Text>
+          <Text weight="semibold">{format(d.withMinutes, { minutes })}</Text>
           {preview.exercises.map((item) => (
             <View style={row} key={item.exercise.id}>
-              <Text style={fill}>{item.exercise.name}</Text>
-              <Text tone="muted">{item.sets} séries</Text>
+              <Text style={fill}>{exerciseName(locale, item.exercise)}</Text>
+              <Text tone="muted">{format(d.sets, { count: item.sets })}</Text>
             </View>
           ))}
           {preview.durationMin > minutes && (
             <Text tone="warning">
-              Esse treino precisa de ~{preview.durationMin} min.
+              {format(d.needsMinutes, { minutes: preview.durationMin })}
             </Text>
           )}
         </Card>
       )}
-      <Label>Academia</Label>
+      <Label>{d.gym}</Label>
       <Card>
-        <Text>{profile?.gymName ?? "Nenhuma academia ativa"}</Text>
+        <Text>{profile?.gymName ?? d.noGym}</Text>
       </Card>
     </Screen>
   );
@@ -329,11 +360,8 @@ function useActive() {
 function NoWorkout() {
   return (
     <Screen>
-      <Display>Treino não encontrado</Display>
-      <Button
-        label="Voltar para Hoje"
-        onPress={() => router.replace("/hoje")}
-      />
+      <Display>{d.notFound}</Display>
+      <Button label={d.backToday} onPress={() => router.replace("/hoje")} />
     </Screen>
   );
 }
@@ -343,6 +371,13 @@ export function Series() {
   const session = active?.session;
   const item = session && nextExercise(session);
   const [values, setValues] = useState({ key: "", load: "", reps: "" });
+  const [editing, setEditing] = useState<{
+    exerciseId: string;
+    set: number;
+    load: string;
+    reps: string;
+    confirmDelete: boolean;
+  }>();
   const [error, setError] = useState("");
   const [now, setNow] = useState(Date.now());
   useEffect(() => {
@@ -356,12 +391,12 @@ export function Series() {
       <Screen
         header={
           <Header back={() => router.replace("/hoje")}>
-            Treino {session.day.label}
+            {format(e.workout, { label: session.day.label })}
           </Header>
         }
         footer={
           <Button
-            label={session.completedAt ? "Ver resumo" : "Concluir treino"}
+            label={session.completedAt ? e.viewSummary : e.finish}
             disabled={!session.entries.length}
             onPress={() => {
               if (!session.completedAt) command({ type: "complete" });
@@ -370,26 +405,29 @@ export function Series() {
           />
         }
       >
-        <Display>
-          {session.entries.length
-            ? "Tudo registrado"
-            : "Nenhuma série registrada"}
-        </Display>
-        <Text tone="muted">{session.entries.length} séries neste treino.</Text>
+        <Display>{session.entries.length ? e.allLogged : e.noneLogged}</Display>
+        <Text tone="muted">
+          {format(e.setsInWorkout, { count: session.entries.length })}
+        </Text>
       </Screen>
     );
-  const entries = session.entries.filter(
-    (entry) => entry.exerciseId === item.exercise.id,
-  );
+  const entries = session.entries
+    .filter((entry) => entry.exerciseId === item.exercise.id)
+    .sort((a, b) => a.set - b.set);
   const warmups = entries.length ? [] : warmupSets(item, active.profile.plates);
-  const set = entries.length + 1;
+  const limit = sessionSetLimit(session, item);
+  const set =
+    Array.from({ length: limit }, (_, index) => index + 1).find(
+      (index) => !entries.some((entry) => entry.set === index),
+    ) ?? limit + 1;
+  const lastSet = entries.length + 1 >= limit;
   const key = `${item.exercise.id}-${set}`;
   const last = entries.at(-1);
   const load =
     values.key === key ? values.load : kg(last?.loadKg ?? item.loadKg);
   const reps = values.key === key ? values.reps : String(item.reps);
   const record = () => {
-    if (set > item.sets) {
+    if (set > limit) {
       go(session.id, "esforco");
       return;
     }
@@ -404,7 +442,7 @@ export function Series() {
         repetitions <= 99
       )
     ) {
-      setError("Confira o peso e o número de repetições.");
+      setError(e.checkValues);
       return;
     }
     try {
@@ -418,23 +456,34 @@ export function Series() {
             reps: repetitions,
           },
         },
-        set < item.sets ? Date.now() + item.restSec * 1000 : undefined,
+        !lastSet ? Date.now() + item.restSec * 1000 : undefined,
       );
       if (Platform.OS !== "web")
         void Haptics.selectionAsync().catch(() => undefined);
-      go(session.id, set === item.sets ? "esforco" : "descanso");
+      go(session.id, lastSet ? "esforco" : "descanso");
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Série não registrada.");
+      setError(err instanceof Error ? err.message : e.notLogged);
     }
   };
   return (
     <Screen
       header={
-        <Header back={() => router.replace("/hoje")}>
+        <Header
+          back={() => router.replace("/hoje")}
+          right={
+            <IconButton
+              icon={Target}
+              label={e.focusMode}
+              onPress={() => router.push("/modo-foco")}
+            />
+          }
+        >
           <Text size={12} tone="muted" style={{ textAlign: "center" }}>
-            Treino {session.day.label} ·{" "}
-            {session.day.exercises.indexOf(item) + 1} de{" "}
-            {session.day.exercises.length}
+            {format(e.progress, {
+              label: session.day.label,
+              index: session.day.exercises.indexOf(item) + 1,
+              total: session.day.exercises.length,
+            })}
           </Text>
           <Text style={{ textAlign: "center" }}>
             {clock(
@@ -454,9 +503,7 @@ export function Series() {
             </Text>
           )}
           <Button
-            label={
-              set > item.sets ? "Avaliar esforço" : `Registrar série ${set}`
-            }
+            label={set > limit ? e.rateEffort : format(e.logSet, { set })}
             onPress={record}
           />
         </>
@@ -467,23 +514,23 @@ export function Series() {
         total={session.day.exercises.length}
       />
       <View style={row}>
-        <Display style={fill}>{item.exercise.name}</Display>
+        <Display style={fill}>{exerciseName(locale, item.exercise)}</Display>
         <Button
           variant="outline"
-          label="Trocar"
+          label={e.swap}
           onPress={() => go(session.id, "trocar")}
         />
       </View>
       <Button
         variant="outline"
-        label="Ver execução"
+        label={e.viewForm}
         onPress={() => router.push(`/treinos/exercicio/${item.exercise.id}`)}
       />
       <Card tone="dangerSurface">
         <View style={{ ...row, justifyContent: "space-between" }}>
-          <Label tone="accent">Sugestão de hoje</Label>
+          <Label tone="accent">{e.suggestion}</Label>
           <Button
-            label="Por quê?"
+            label={e.why}
             variant="ghost"
             onPress={() =>
               router.push({
@@ -495,43 +542,130 @@ export function Series() {
         </View>
         <NumberWithUnit
           value={kg(item.loadKg)}
-          unit={`kg × ${item.reps} reps · ${item.sets} séries`}
+          unit={format(e.prescription, { reps: item.reps, sets: item.sets })}
         />
       </Card>
+      {item.recoveryAdjusted && <Text tone="muted">{e.recovery}</Text>}
       {item.rir && (
-        <Text tone="muted">
-          Deixe {item.rir} repetições na reserva. Se sentir dor, interrompa o
-          exercício.
-        </Text>
+        <Text tone="muted">{format(e.reserve, { rir: item.rir })}</Text>
       )}
       {warmups.length > 0 && (
         <Card>
-          <Label>Aquecimento sugerido</Label>
+          <Label>{e.warmup}</Label>
           {warmups.map(({ loadKg, reps }, index) => (
             <Text key={reps}>
               {index + 1}. {kg(loadKg)} kg × {reps} reps
             </Text>
           ))}
           <Text tone="muted" size={12}>
-            Faça antes da primeira série. Não conta para o volume nem para a
-            progressão.
+            {e.warmupHint}
           </Text>
         </Card>
       )}
-      {entries.map((entry) => (
-        <View style={row} key={entry.set}>
-          <Text tone="success">{entry.set}</Text>
-          <Text style={fill}>
-            {kg(entry.loadKg)} kg × {entry.reps}
-          </Text>
-          <Text tone="success">Registrada</Text>
-        </View>
-      ))}
-      {set <= item.sets && (
+      {entries.map((entry) => {
+        const draft =
+          editing?.exerciseId === entry.exerciseId && editing.set === entry.set
+            ? editing
+            : undefined;
+        return draft ? (
+          <Card key={entry.set}>
+            <Label>{format(e.editSet, { set: entry.set })}</Label>
+            <Field
+              label={e.loggedLoad}
+              value={draft.load}
+              keyboardType="decimal-pad"
+              onChangeText={(load) => setEditing({ ...draft, load })}
+            />
+            <Field
+              label={e.loggedReps}
+              value={draft.reps}
+              keyboardType="number-pad"
+              onChangeText={(reps) => setEditing({ ...draft, reps })}
+            />
+            <Button
+              label={e.saveSet}
+              onPress={() => {
+                try {
+                  if (!draft.load.trim() || !draft.reps.trim())
+                    throw new Error(e.missingValues);
+                  command({
+                    type: "update_set",
+                    entry: {
+                      ...entry,
+                      loadKg: decimal(draft.load),
+                      reps: decimal(draft.reps),
+                    },
+                  });
+                  setEditing(undefined);
+                  setError("");
+                } catch (err) {
+                  setError(err instanceof Error ? err.message : e.editFailed);
+                }
+              }}
+            />
+            <View style={{ ...row, flexWrap: "wrap" }}>
+              <Button
+                variant="ghost"
+                label={draft.confirmDelete ? e.confirmDelete : e.deleteSet}
+                onPress={() => {
+                  if (!draft.confirmDelete) {
+                    setEditing({ ...draft, confirmDelete: true });
+                    return;
+                  }
+                  try {
+                    command({
+                      type: "delete_set",
+                      exerciseId: entry.exerciseId,
+                      set: entry.set,
+                    });
+                    setEditing(undefined);
+                    setValues({ key: "", load: "", reps: "" });
+                    setError("");
+                  } catch (err) {
+                    setError(
+                      err instanceof Error ? err.message : e.deleteFailed,
+                    );
+                  }
+                }}
+              />
+              <Button
+                variant="ghost"
+                label={e.cancel}
+                onPress={() => {
+                  setEditing(undefined);
+                  setError("");
+                }}
+              />
+            </View>
+          </Card>
+        ) : (
+          <View style={row} key={entry.set}>
+            <Text tone="success">{entry.set}</Text>
+            <Text style={fill}>
+              {kg(entry.loadKg)} kg × {entry.reps}
+            </Text>
+            <Button
+              variant="ghost"
+              label={format(e.editSet, { set: entry.set })}
+              onPress={() => {
+                setError("");
+                setEditing({
+                  exerciseId: entry.exerciseId,
+                  set: entry.set,
+                  load: kg(entry.loadKg),
+                  reps: String(entry.reps),
+                  confirmDelete: false,
+                });
+              }}
+            />
+          </View>
+        );
+      })}
+      {set <= limit && (
         <Card style={{ flexDirection: "row", gap: 12 }}>
           <View style={fill}>
             <Field
-              label="Carga"
+              label={e.load}
               unit="kg"
               value={load}
               keyboardType="decimal-pad"
@@ -540,7 +674,7 @@ export function Series() {
           </View>
           <View style={fill}>
             <Field
-              label="Repetições"
+              label={e.reps}
               value={reps}
               keyboardType="number-pad"
               onChangeText={(value) => setValues({ key, load, reps: value })}
@@ -551,7 +685,7 @@ export function Series() {
       {item.exercise.loadKind === "bar" && (
         <ListLink
           glyph={Dumbbell}
-          title="Calculadora de anilhas"
+          title={e.plates}
           onPress={() =>
             router.push({
               pathname: "/anilhas",
@@ -566,6 +700,8 @@ export function Series() {
 export function Rest() {
   useKeepAwake();
   const active = useActive();
+  const notice = useRestNotification(active?.restUntil);
+  const [noticeDenied, setNoticeDenied] = useState(false);
   const [now, setNow] = useState(Date.now());
   useEffect(() => {
     const timer = setInterval(() => setNow(Date.now()), 250);
@@ -587,16 +723,16 @@ export function Rest() {
     });
   return (
     <Screen
-      header={<Header back={() => go(session.id)}>Descanso</Header>}
-      footer={<Button label="Estou pronto" onPress={() => go(session.id)} />}
+      header={<Header back={() => go(session.id)}>{e.rest}</Header>}
+      footer={<Button label={e.ready} onPress={() => go(session.id)} />}
     >
       <View style={{ alignItems: "center", marginTop: 36 }}>
         <Ring size={232} progress={remaining / (item?.restSec ?? 120)}>
           <Display size={76}>{clock(remaining)}</Display>
           <Text tone="muted">
             {remaining
-              ? `de ${clock(item?.restSec ?? 120)}`
-              : "Descanso concluído"}
+              ? format(f.restOf, { time: clock(item?.restSec ?? 120) })
+              : f.restDone}
           </Text>
         </Ring>
       </View>
@@ -605,21 +741,38 @@ export function Rest() {
         <Button variant="outline" label="+15 s" onPress={() => change(15)} />
         <Button
           variant="outline"
-          label="Pular"
+          label={f.skip}
           onPress={() => go(session.id)}
         />
       </View>
+      {remaining > 0 && notice.canEnable && (
+        <Button
+          variant="ghost"
+          label={f.notifyRest}
+          onPress={() =>
+            void notice.enable().then((granted) => setNoticeDenied(!granted))
+          }
+        />
+      )}
+      {remaining > 0 && noticeDenied && (
+        <Text tone="muted" accessibilityRole="alert">
+          {f.notifyDenied}
+        </Text>
+      )}
       {item && (
         <Card>
-          <Label>Próxima</Label>
+          <Label>{f.next}</Label>
           <Display size={27}>
-            Série{" "}
-            {session.entries.filter(
-              (entry) => entry.exerciseId === item.exercise.id,
-            ).length + 1}
+            {format(f.nextSet, {
+              set:
+                session.entries.filter(
+                  (entry) => entry.exerciseId === item.exercise.id,
+                ).length + 1,
+            })}
           </Display>
           <Text>
-            {item.exercise.name} · {item.reps} reps
+            {exerciseName(locale, item.exercise)} ·{" "}
+            {format(f.repsShort, { count: item.reps })}
           </Text>
         </Card>
       )}
@@ -628,14 +781,36 @@ export function Rest() {
 }
 export function EffortScreen() {
   const active = useActive();
+  const history = workouts((state) => state.history);
+  const program = onboarding((state) => state.program);
   const [effort, set] = useState<Effort>();
   if (!active) return <NoWorkout />;
   const { session } = active;
   const item = nextExercise(session);
   if (!item) return <NoWorkout />;
-  const total = session.entries.filter(
-    (entry) => entry.exerciseId === item.exercise.id,
-  ).length;
+  const entries = session.entries
+    .filter((entry) => entry.exerciseId === item.exercise.id)
+    .sort((a, b) => a.set - b.set);
+  const total = entries.length;
+  const plannedItem =
+    program?.days
+      .find((day) => day.label === session.day.label)
+      ?.exercises.find((entry) => entry.exercise.id === item.exercise.id) ??
+    item;
+  const preview =
+    effort && total
+      ? prescribeDay(
+          { ...session.day, exercises: [plannedItem] },
+          [
+            {
+              ...session,
+              efforts: { ...session.efforts, [item.exercise.id]: effort },
+            },
+            ...history.filter((previous) => previous.id !== session.id),
+          ],
+          active.profile.plates,
+        ).exercises[0]
+      : undefined;
   const finish = () => {
     const next = nextExercise(workouts.getState().active?.session ?? session);
     if (next) go(session.id);
@@ -648,10 +823,14 @@ export function EffortScreen() {
   };
   return (
     <Screen
-      header={<Header back={() => go(session.id)}>{item.exercise.name}</Header>}
+      header={
+        <Header back={() => go(session.id)}>
+          {exerciseName(locale, item.exercise)}
+        </Header>
+      }
       footer={
         <Button
-          label="Continuar treino"
+          label={f.continue}
           disabled={!effort || !total}
           onPress={() => {
             if (effort) {
@@ -666,28 +845,50 @@ export function EffortScreen() {
         />
       }
     >
-      <Display>Como foi?</Display>
+      <Display>{f.howWasIt}</Display>
       <Text tone="muted">
-        {total} séries · {item.exercise.name}
+        {format(f.setsCount, { count: total })} ·{" "}
+        {entries
+          .map(({ loadKg, reps }) => `${kg(loadKg)} kg × ${reps}`)
+          .join(" · ")}
       </Text>
       {(["easy", "ideal", "hard"] as const).map((id, i) => (
         <Option
           key={id}
           selected={effort === id}
-          title={["Fácil", "Ideal", "Difícil"][i] ?? id}
-          description={
-            [
-              "Sobraram 3 reps ou mais",
-              "Sobraram 1 a 2 reps",
-              "No limite ou falhei",
-            ][i]
-          }
+          title={f.efforts[i] ?? id}
+          description={f.effortDetails[i]}
           onPress={() => set(id)}
         />
       ))}
+      {preview && (
+        <Card tone="iceSurface">
+          <Label tone="ice">{f.projection}</Label>
+          <Text>
+            {kg(preview.loadKg)} kg ×{" "}
+            {format(f.repsShort, { count: preview.reps })}
+          </Text>
+          <Text size={12} tone="muted">
+            {reasons[preview.ruleId]} {f.projectionNote}
+          </Text>
+        </Card>
+      )}
+      {canAddSessionSet(session, item) && (
+        <Button
+          variant="outline"
+          label={f.extraSet}
+          onPress={() => {
+            command(
+              { type: "add_set", exerciseId: item.exercise.id },
+              Date.now() + item.restSec * 1000,
+            );
+            go(session.id, "descanso");
+          }}
+        />
+      )}
       <Button
         variant="ghost"
-        label="Sentiu dor? Avisar"
+        label={f.painReport}
         onPress={() => {
           command({ type: "report_pain", exerciseId: item.exercise.id });
           finish();
@@ -699,6 +900,7 @@ export function EffortScreen() {
 export function Swap() {
   const active = useActive();
   const [replacement, set] = useState("");
+  const [confirmSkip, setConfirmSkip] = useState<string>();
   if (!active) return <NoWorkout />;
   const { session } = active;
   const item = nextExercise(session);
@@ -711,11 +913,11 @@ export function Swap() {
     : availableSwaps(session, item.exercise.id, active.profile);
   return (
     <Screen
-      header={<Header back={() => go(session.id)}>Trocar exercício</Header>}
+      header={<Header back={() => go(session.id)}>{f.swapTitle}</Header>}
       footer={
         options.length ? (
           <Button
-            label="Trocar só hoje"
+            label={f.swapToday}
             disabled={!replacement}
             onPress={() => {
               command({
@@ -729,29 +931,39 @@ export function Swap() {
         ) : undefined
       }
     >
-      <Display>Por que trocar?</Display>
-      <Label>Mesmo músculo, mesmo estímulo</Label>
+      <Display>{f.whySwap}</Display>
+      <Label>{f.sameMuscle}</Label>
       {options.length ? (
         options.map((ex) => (
           <Option
             key={ex.id}
             icon={Dumbbell}
-            title={ex.name}
-            description={ex.muscle}
+            title={exerciseName(locale, ex)}
+            description={muscleName(locale, ex.muscle)}
             selected={ex.id === replacement}
             onPress={() => set(ex.id)}
           />
         ))
       ) : (
-        <Text tone="muted">
-          {logged
-            ? "Já existem séries registradas para este exercício."
-            : "Sem alternativas compatíveis com sua academia e suas restrições."}
-        </Text>
+        <Text tone="muted">{logged ? f.alreadyLogged : f.noSwaps}</Text>
       )}
       <Button
         variant="ghost"
-        label="Senti dor neste exercício"
+        label={
+          confirmSkip === item.exercise.id ? f.confirmSkip : f.skipExercise
+        }
+        onPress={() => {
+          if (confirmSkip !== item.exercise.id) {
+            setConfirmSkip(item.exercise.id);
+            return;
+          }
+          command({ type: "skip_exercise", exerciseId: item.exercise.id });
+          go(session.id);
+        }}
+      />
+      <Button
+        variant="ghost"
+        label={f.painHere}
         onPress={() => {
           command({ type: "report_pain", exerciseId: item.exercise.id });
           go(session.id);
@@ -779,25 +991,29 @@ export function Summary() {
       header={<Header back={() => router.replace("/hoje")} />}
       footer={
         <>
-          <Button label="Compartilhar treino" onPress={share} />
+          <Button label={f.share} onPress={share} />
           <Button
-            label="Concluir"
+            label={f.done}
             variant="outline"
             onPress={() => router.replace("/hoje")}
           />
         </>
       }
     >
-      <Label tone="success">Treino {session.day.label} concluído</Label>
-      <Display>{session.day.focus} em dia</Display>
+      <Label tone="success">
+        {format(f.completed, { label: session.day.label })}
+      </Label>
+      <Display>
+        {format(f.onTrack, { focus: contentText(locale, session.day.focus) })}
+      </Display>
       <View style={row}>
         {[
           [
-            "Tempo",
+            f.time,
             `${Math.max(1, Math.round((Date.parse(session.completedAt ?? session.startedAt) - Date.parse(session.startedAt)) / 60000))} min`,
           ],
-          ["Volume", `${kg(sessionVolume(session))} kg`],
-          ["Séries", String(session.entries.length)],
+          [f.volume, `${kg(sessionVolume(session))} kg`],
+          [f.sets, String(session.entries.length)],
         ].map(([title, value]) => (
           <Card style={fill} key={title}>
             <Text size={12} tone="muted">
@@ -808,15 +1024,17 @@ export function Summary() {
         ))}
       </View>
       <Card tone="iceSurface">
-        <Label tone="ice">Resumo do treino</Label>
+        <Label tone="ice">{f.summary}</Label>
         <Text>
-          Você registrou {session.entries.length} séries em{" "}
-          {new Set(session.entries.map((entry) => entry.exerciseId)).size}{" "}
-          exercícios.
+          {format(f.summaryBody, {
+            sets: session.entries.length,
+            exercises: new Set(session.entries.map((entry) => entry.exerciseId))
+              .size,
+          })}
         </Text>
         {ai.query.data?.status === "ready" ? (
           <>
-            <Label tone="ice">Resumo da IA</Label>
+            <Label tone="ice">{f.aiSummary}</Label>
             <Text weight="semibold">{ai.query.data.headline}</Text>
             <Text>{ai.query.data.body}</Text>
           </>
@@ -824,15 +1042,14 @@ export function Summary() {
           ai.enabled && (
             <>
               <Text tone="muted" size={12}>
-                Opcional: ao gerar, você autoriza enviar apenas quantidade de
-                exercícios, séries e volume à OpenAI.
+                {f.aiConsent}
               </Text>
               <Button
                 variant="outline"
                 label={
                   ai.request.isPending || ai.query.data?.status === "processing"
-                    ? "Gerando resumo…"
-                    : "Gerar resumo com IA"
+                    ? f.generating
+                    : f.generate
                 }
                 disabled={
                   ai.request.isPending || ai.query.data?.status === "processing"
@@ -842,21 +1059,22 @@ export function Summary() {
               {(ai.request.isError ||
                 ai.request.data?.status === "fallback") && (
                 <Text tone="muted" size={12}>
-                  Resumo por IA indisponível. Os dados do seu treino continuam
-                  acima.
+                  {f.aiUnavailable}
                 </Text>
               )}
             </>
           )
         )}
         {Boolean(active.queue.length) && (
-          <Text tone="muted">Sincronização pendente.</Text>
+          <Text tone="muted">{f.pendingSync}</Text>
         )}
       </Card>
       {sessionRecords(session, history).map((record) => (
         <ListLink
           key={record.exercise.id}
-          title={`Recorde · ${record.exercise.name}`}
+          title={format(f.record, {
+            name: exerciseName(locale, record.exercise),
+          })}
           subtitle={`${kg(record.entry.loadKg)} kg × ${record.entry.reps}`}
           onPress={() =>
             router.push({
@@ -874,10 +1092,10 @@ export function Summary() {
           )?.exercise;
           const title =
             item.metric === "e1rm"
-              ? "1RM estimado"
+              ? f.e1rm
               : item.metric === "reps_at_load"
-                ? `Repetições com ${kg(item.loadKg ?? 0)} kg`
-                : "Volume do exercício";
+                ? format(f.repsAt, { kg: kg(item.loadKg ?? 0) })
+                : f.exerciseVolume;
           const unit = item.metric === "reps_at_load" ? "reps" : "kg";
           return (
             <View
@@ -899,35 +1117,17 @@ export function Summary() {
         );
         return entries.length ? (
           <View key={exercise.id} style={row}>
-            <Text style={fill}>{exercise.name}</Text>
-            <Text tone="muted">{entries.length} séries</Text>
+            <Text style={fill}>{exerciseName(locale, exercise)}</Text>
+            <Text tone="muted">
+              {format(f.setsCount, { count: entries.length })}
+            </Text>
           </View>
         ) : null;
       })}
     </Screen>
   );
 }
-const reasons: Record<Prescription["ruleId"], string> = {
-  injury_trial:
-    "Retorno gradual: use carga leve e deixe três repetições na reserva. Se sentir dor, pare e registre o relato.",
-  first_session:
-    "A carga inicial considera o equipamento e as cargas que você informou. Ajuste se precisar e registre seu esforço.",
-  hit_target_easy:
-    "Você bateu a meta e ainda tinha repetições na reserva. Aumentamos a carga.",
-  hit_target_ideal:
-    "Você bateu a meta com esforço ideal. Subimos para o próximo peso disponível.",
-  hit_target_hard:
-    "Mantivemos a carga para consolidar as repetições com controle.",
-  missed_once: "Você não fechou todas as repetições. Vamos repetir a carga.",
-  missed_twice:
-    "Você ficou abaixo da meta duas vezes. Reduzimos a carga para retomar a progressão.",
-  jump_too_large:
-    "O menor salto disponível é grande. Antes de subir o peso, vamos acrescentar uma repetição.",
-  progressing_reps:
-    "Você completou as séries com margem. Vamos acrescentar uma repetição.",
-  deload_week:
-    "Reduzimos carga e séries nesta semana para recuperar antes do próximo bloco.",
-};
+const reasons: Record<Prescription["ruleId"], string> = copy.session.reasons;
 export function Rationale() {
   const { exerciseId } = useLocalSearchParams<{ exerciseId: string }>();
   const active = workouts((s) => s.active);
@@ -942,7 +1142,7 @@ export function Rationale() {
     active && !active.session.completedAt && !active.session.abandonedAt
       ? active.session.day
       : base &&
-        prescribeDay(
+        prescribeWithRecovery(
           base,
           history,
           profile?.plates ?? [],
@@ -951,13 +1151,13 @@ export function Rationale() {
   )?.exercises.find((entry) => entry.exercise.id === exerciseId);
   return (
     <Screen
-      header={<Header back={() => router.back()}>Por que esse peso?</Header>}
-      footer={<Button label="Entendi" onPress={() => router.back()} />}
+      header={<Header back={() => router.back()}>{f.whyWeight}</Header>}
+      footer={<Button label={f.understood} onPress={() => router.back()} />}
     >
-      <Label tone="accent">Sugestão de hoje</Label>
+      <Label tone="accent">{e.suggestion}</Label>
       {current ? (
         <>
-          <Display>{current.exercise.name}</Display>
+          <Display>{exerciseName(locale, current.exercise)}</Display>
           <NumberWithUnit
             value={kg(current.loadKg)}
             unit={`kg × ${current.reps}`}
@@ -965,18 +1165,18 @@ export function Rationale() {
           <Card>
             <Text weight="semibold">
               {current.ruleId === "first_session"
-                ? "Primeira sessão"
-                : "Progressão do exercício"}
+                ? f.firstSession
+                : f.progression}
             </Text>
             <Text tone="muted">{reasons[current.ruleId]}</Text>
           </Card>
           <ListLink
-            title="Veja a metodologia"
+            title={f.methodology}
             onPress={() => router.push("/ciencia")}
           />
         </>
       ) : (
-        <Text tone="muted">Sugestão indisponível.</Text>
+        <Text tone="muted">{f.unavailable}</Text>
       )}
     </Screen>
   );
@@ -988,33 +1188,27 @@ export function PlateCalculator() {
   const target = Number(load);
   const result = plates(Number.isFinite(target) ? target : bar, inventory, bar);
   return (
-    <Screen
-      header={
-        <Header back={() => router.back()}>Calculadora de anilhas</Header>
-      }
-    >
-      <NumberWithUnit value={kg(result.loadKg)} unit="kg no total" />
+    <Screen header={<Header back={() => router.back()}>{f.plateTitle}</Header>}>
+      <NumberWithUnit value={kg(result.loadKg)} unit={f.total} />
       <Card>
-        <Label>Em cada lado</Label>
+        <Label>{f.perSide}</Label>
         <View style={{ ...row, justifyContent: "center", minHeight: 100 }}>
           <Display size={30}>
             {result.perSide.length
               ? result.perSide.map(kg).join(" + ")
-              : "Barra vazia"}
+              : f.emptyBar}
           </Display>
         </View>
       </Card>
-      <Label>Suas anilhas (pares)</Label>
+      <Label>{f.yourPlates}</Label>
       <Text tone="muted">
-        {inventory.length
-          ? inventory.map(kg).join(" · ")
-          : "Nenhuma anilha cadastrada"}
+        {inventory.length ? inventory.map(kg).join(" · ") : f.noPlates}
       </Text>
       <View style={row}>
         {[20, 15].map((n) => (
           <Chip
             key={n}
-            label={`Barra ${n} kg`}
+            label={format(f.bar, { kg: n })}
             selected={bar === n}
             onPress={() => setBar(n)}
           />

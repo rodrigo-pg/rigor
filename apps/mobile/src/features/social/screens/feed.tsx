@@ -1,8 +1,12 @@
-import { kg } from "@rigor/domain";
+import { exercises, kg } from "@rigor/domain";
+import { contentText, exerciseName, format } from "@rigor/i18n";
+import { ImageManipulator, SaveFormat } from "expo-image-manipulator";
+import * as ImagePicker from "expo-image-picker";
 import { useLocalSearchParams } from "expo-router";
 import { Flame, MessageCircle } from "lucide-react-native";
 import { useState } from "react";
-import { View } from "react-native";
+import { Image, View } from "react-native";
+import { copy, locale } from "../../../lib/i18n";
 import {
   Avatar,
   Button,
@@ -20,15 +24,30 @@ import {
 import { workouts } from "../../workout";
 import { useFeed, usePost } from "../feed";
 import { useGroups } from "../groups";
+import { Blocks } from "./blocks";
+import { SocialProfile, useSocialProfile } from "./social-profile";
 
 type Post = NonNullable<
   ReturnType<typeof useFeed>["feed"]["data"]
 >["pages"][number]["items"][number];
+const t = copy.feed;
+const recordLine = (records: { exerciseId: string; loadKg: number }[]) =>
+  format(t.newRecord, {
+    items: records
+      .map(({ exerciseId, loadKg }) => {
+        const exercise = exercises.find((item) => item.id === exerciseId);
+        const name = exercise ? exerciseName(locale, exercise) : exerciseId;
+        return `${name} ${loadKg.toLocaleString(locale)} kg`;
+      })
+      .join(" · "),
+  });
+
 function PostCard({ post }: { post: Post }) {
   const [expanded, setExpanded] = useState(false);
   const [text, setText] = useState("");
   const [notice, setNotice] = useState("");
   const [confirm, setConfirm] = useState(false);
+  const [confirmBlock, setConfirmBlock] = useState(false);
   const { comments, action } = usePost(post.id, expanded);
   const colors = useColors();
   return (
@@ -45,19 +64,35 @@ function PostCard({ post }: { post: Post }) {
         <View style={fill}>
           <Text weight="semibold">{post.author}</Text>
           <Text size={12} tone="muted">
-            {post.group} ·{" "}
-            {new Date(post.createdAt).toLocaleDateString("pt-BR")}
+            {post.group ?? t.followers} ·{" "}
+            {new Date(post.createdAt).toLocaleDateString(locale)}
           </Text>
         </View>
       </View>
-      {post.body && <Text>{post.body}</Text>}
+      {post.records?.length ? (
+        <Text>{recordLine(post.records)}</Text>
+      ) : (
+        post.body && <Text>{post.body}</Text>
+      )}
+      {post.imageUrl && (
+        <Image
+          source={{ uri: post.imageUrl }}
+          accessibilityLabel={format(t.photoBy, { author: post.author })}
+          resizeMode="cover"
+          style={{ width: "100%", height: 150, borderRadius: 12 }}
+        />
+      )}
       {post.workout && (
         <Card tone="dangerSurface" style={row}>
           <View style={fill}>
-            <Label tone="accent">Treino · {post.workout.focus}</Label>
+            <Label tone="accent">
+              {format(t.workout, {
+                focus: contentText(locale, post.workout.focus),
+              })}
+            </Label>
             <Display size={38}>{kg(post.workout.volume)} kg</Display>
             <Text size={12} tone="muted">
-              {post.workout.sets} séries registradas
+              {format(t.setsLogged, { count: post.workout.sets })}
             </Text>
           </View>
           <Symbol />
@@ -66,7 +101,9 @@ function PostCard({ post }: { post: Post }) {
       <View style={{ ...row, flexWrap: "wrap" }}>
         <Button
           icon={Flame}
-          label={`${post.reactions} ${post.reacted ? "· Você reagiu" : "· Reagir"}`}
+          label={format(post.reacted ? t.reacted : t.react, {
+            count: post.reactions,
+          })}
           variant="ghost"
           disabled={action.isPending}
           onPress={() =>
@@ -75,7 +112,7 @@ function PostCard({ post }: { post: Post }) {
         />
         <Button
           icon={MessageCircle}
-          label={`${post.comments} comentários`}
+          label={format(t.comments, { count: post.comments })}
           variant="ghost"
           onPress={() => setExpanded(!expanded)}
         />
@@ -85,11 +122,11 @@ function PostCard({ post }: { post: Post }) {
           {comments.isError ? (
             <Button
               variant="outline"
-              label="Tentar carregar comentários"
+              label={t.retryComments}
               onPress={() => void comments.refetch()}
             />
           ) : comments.isPending ? (
-            <Text tone="muted">Carregando comentários…</Text>
+            <Text tone="muted">{t.loadingComments}</Text>
           ) : (
             comments.data?.items.map((item) => (
               <View key={item.id}>
@@ -99,13 +136,13 @@ function PostCard({ post }: { post: Post }) {
                 <Text>{item.body}</Text>
                 {!item.mine && (
                   <Button
-                    label="Denunciar comentário"
+                    label={t.reportComment}
                     variant="ghost"
                     disabled={action.isPending}
                     onPress={() =>
                       action.mutate(
                         { type: "report", commentId: item.id },
-                        { onSuccess: () => setNotice("Denúncia registrada.") },
+                        { onSuccess: () => setNotice(t.reported) },
                       )
                     }
                   />
@@ -114,13 +151,16 @@ function PostCard({ post }: { post: Post }) {
             ))
           )}
           <Field
-            label="Escrever comentário"
+            label={t.writeComment}
             value={text}
             onChangeText={setText}
             maxLength={280}
           />
+          <Text size={12} tone="muted">
+            {t.moderationNote}
+          </Text>
           <Button
-            label="Enviar comentário"
+            label={t.sendComment}
             variant="outline"
             disabled={!text.trim() || action.isPending}
             onPress={() =>
@@ -134,7 +174,7 @@ function PostCard({ post }: { post: Post }) {
       )}
       {post.mine ? (
         <Button
-          label={confirm ? "Confirmar exclusão" : "Excluir publicação"}
+          label={confirm ? t.confirmDelete : t.deletePost}
           variant="ghost"
           disabled={action.isPending}
           onPress={() => {
@@ -144,15 +184,33 @@ function PostCard({ post }: { post: Post }) {
         />
       ) : (
         <Button
-          label="Denunciar publicação"
+          label={t.reportPost}
           variant="ghost"
           disabled={action.isPending}
           onPress={() =>
             action.mutate(
               { type: "report" },
-              { onSuccess: () => setNotice("Denúncia registrada.") },
+              { onSuccess: () => setNotice(t.reported) },
             )
           }
+        />
+      )}
+      {!post.mine && (
+        <Button
+          variant="ghost"
+          label={confirmBlock ? t.confirmBlock : t.blockAuthor}
+          disabled={action.isPending}
+          onPress={() => {
+            if (confirmBlock) action.mutate({ type: "block" });
+            else setConfirmBlock(true);
+          }}
+        />
+      )}
+      {confirmBlock && (
+        <Button
+          variant="ghost"
+          label={t.cancelBlock}
+          onPress={() => setConfirmBlock(false)}
         />
       )}
       {notice && (
@@ -162,7 +220,7 @@ function PostCard({ post }: { post: Post }) {
       )}
       {action.isError && (
         <Text accessibilityRole="alert" tone="warning">
-          Não deu para concluir. Tente de novo.
+          {t.failed}
         </Text>
       )}
     </View>
@@ -173,9 +231,46 @@ export function Feed() {
   const { feed, publish, enabled } = useFeed();
   const { groups } = useGroups();
   const [show, setShow] = useState(Boolean(sessionId));
+  const [showBlocks, setShowBlocks] = useState(false);
+  const [showProfile, setShowProfile] = useState(false);
+  const social = useSocialProfile();
   const [text, setText] = useState("");
   const [group, setGroup] = useState("");
   const [attach, setAttach] = useState(true);
+  const [jpeg, setJpeg] = useState<string>();
+  const [picking, setPicking] = useState(false);
+  const [photoError, setPhotoError] = useState("");
+  const pickPhoto = async () => {
+    setPicking(true);
+    setPhotoError("");
+    try {
+      const result = await ImagePicker.launchImageLibraryAsync({
+        mediaTypes: ["images"],
+        exif: false,
+      });
+      const asset = result.assets?.[0];
+      if (!asset) return;
+      const context = ImageManipulator.manipulate(asset.uri);
+      if (Math.max(asset.width, asset.height) > 1440)
+        context.resize(
+          asset.width >= asset.height ? { width: 1440 } : { height: 1440 },
+        );
+      const image = await (await context.renderAsync()).saveAsync({
+        format: SaveFormat.JPEG,
+        compress: 0.75,
+        base64: true,
+      });
+      if (!image.base64 || image.base64.length > 980000) {
+        setPhotoError(t.photoTooLarge);
+        return;
+      }
+      setJpeg(image.base64);
+    } catch {
+      setPhotoError(t.photoFailed);
+    } finally {
+      setPicking(false);
+    }
+  };
   const workout = workouts((s) =>
     s.history.find((item) => item.id === sessionId && item.completedAt),
   );
@@ -183,20 +278,39 @@ export function Feed() {
   if (!enabled)
     return (
       <Card>
-        <Text tone="muted">
-          Entre no app conectado para ver as publicações dos seus grupos.
-        </Text>
+        <Text tone="muted">{t.connectFirst}</Text>
       </Card>
     );
-  const selected = group || groups.data?.[0]?.id;
+  const followers = "followers";
+  const selected =
+    group || groups.data?.[0]?.id || (social.data ? followers : undefined);
   return (
     <>
+      <Button
+        label={showBlocks ? t.closeBlocks : t.blocked}
+        variant="ghost"
+        onPress={() => setShowBlocks((value) => !value)}
+      />
+      {showBlocks && <Blocks />}
+      <Button
+        label={showProfile ? t.closeProfile : t.profile}
+        variant="ghost"
+        onPress={() => setShowProfile((value) => !value)}
+      />
+      {showProfile && <SocialProfile />}
       {show ? (
         <Card>
-          <Label>Publicar em grupo privado</Label>
-          {groups.data?.length ? (
+          <Label>{t.publishTo}</Label>
+          {groups.data?.length || social.data ? (
             <View style={{ ...row, flexWrap: "wrap" }}>
-              {groups.data.map((item) => (
+              {social.data && (
+                <Chip
+                  label={t.followers}
+                  selected={selected === followers}
+                  onPress={() => setGroup(followers)}
+                />
+              )}
+              {(groups.data ?? []).map((item) => (
                 <Chip
                   key={item.id}
                   label={item.name}
@@ -206,10 +320,10 @@ export function Feed() {
               ))}
             </View>
           ) : (
-            <Text tone="muted">Entre em um grupo antes de publicar.</Text>
+            <Text tone="muted">{t.joinFirst}</Text>
           )}
           <Field
-            label="Como foi o treino?"
+            label={t.howWasIt}
             value={text}
             onChangeText={setText}
             maxLength={500}
@@ -217,37 +331,67 @@ export function Feed() {
           />
           {workout && (
             <Chip
-              label={attach ? "Treino anexado" : "Anexar treino"}
+              label={attach ? t.attached : t.attach}
               selected={attach}
               onPress={() => setAttach(!attach)}
             />
           )}
+          {jpeg ? (
+            <>
+              <Image
+                source={{ uri: `data:image/jpeg;base64,${jpeg}` }}
+                accessibilityLabel={t.selectedPhoto}
+                style={{ width: "100%", aspectRatio: 1, borderRadius: 12 }}
+              />
+              <Button
+                label={t.removePhoto}
+                variant="ghost"
+                onPress={() => setJpeg(undefined)}
+              />
+            </>
+          ) : (
+            <Button
+              label={picking ? t.openingPhotos : t.addPhoto}
+              variant="ghost"
+              disabled={picking}
+              onPress={() => void pickPhoto()}
+            />
+          )}
+          {photoError && (
+            <Text accessibilityRole="alert" tone="warning">
+              {photoError}
+            </Text>
+          )}
           <Text size={12} tone="muted">
-            Só integrantes do grupo verão esta publicação.
+            {selected === followers ? t.followersOnly : t.groupOnly}{" "}
+            {t.mediaModeration}
           </Text>
           {publish.isError && (
             <Text accessibilityRole="alert" tone="warning">
-              Não deu para publicar. Confira se o treino já sincronizou.
+              {t.publishFailed}
             </Text>
           )}
           <Button
-            label="Publicar treino"
+            label={publish.isPending ? t.publishing : t.publish}
             disabled={
               !selected ||
-              (!text.trim() && !(workout && attach)) ||
+              (!text.trim() && !(workout && attach) && !jpeg) ||
+              picking ||
               publish.isPending
             }
             onPress={() => {
               if (selected)
                 publish.mutate(
                   {
-                    groupId: selected,
+                    groupId: selected === followers ? undefined : selected,
                     body: text.trim(),
                     sessionId: attach ? workout?.id : undefined,
+                    jpeg,
                   },
                   {
                     onSuccess: () => {
                       setText("");
+                      setJpeg(undefined);
                       setShow(false);
                     },
                   },
@@ -255,23 +399,29 @@ export function Feed() {
             }}
           />
           <Button
-            label="Cancelar"
+            label={t.cancel}
             variant="ghost"
-            onPress={() => setShow(false)}
+            disabled={picking || publish.isPending}
+            onPress={() => {
+              setPhotoError("");
+              setJpeg(undefined);
+              publish.reset();
+              setShow(false);
+            }}
           />
         </Card>
       ) : (
         <Button
-          label="Nova publicação"
+          label={t.newPost}
           variant="outline"
           onPress={() => setShow(true)}
         />
       )}
       {feed.isPending ? (
-        <Text tone="muted">Carregando feed…</Text>
+        <Text tone="muted">{t.loading}</Text>
       ) : feed.isError ? (
         <Button
-          label="Tentar carregar feed"
+          label={t.retry}
           variant="outline"
           onPress={() => void feed.refetch()}
         />
@@ -279,15 +429,13 @@ export function Feed() {
         items.map((post) => <PostCard key={post.id} post={post} />)
       ) : (
         <Card>
-          <Text weight="semibold">Seu feed está vazio</Text>
-          <Text tone="muted">
-            As publicações dos seus grupos aparecem aqui.
-          </Text>
+          <Text weight="semibold">{t.empty}</Text>
+          <Text tone="muted">{t.emptyHint}</Text>
         </Card>
       )}
       {feed.hasNextPage && (
         <Button
-          label="Ver mais publicações"
+          label={t.more}
           variant="ghost"
           disabled={feed.isFetchingNextPage}
           onPress={() => void feed.fetchNextPage()}

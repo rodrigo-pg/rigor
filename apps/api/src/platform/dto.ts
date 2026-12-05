@@ -78,7 +78,7 @@ export const commandBody = t.Object({
     t.Union([
       t.Object({
         ...commandBase,
-        type: t.Literal("log_set"),
+        type: literals(["log_set", "update_set"]),
         entry: t.Object({
           exerciseId: exId,
           set: t.Integer({ minimum: 1, maximum: 20 }),
@@ -100,8 +100,14 @@ export const commandBody = t.Object({
       }),
       t.Object({
         ...commandBase,
-        type: t.Literal("report_pain"),
+        type: literals(["report_pain", "skip_exercise", "add_set"]),
         exerciseId: exId,
+      }),
+      t.Object({
+        ...commandBase,
+        type: t.Literal("delete_set"),
+        exerciseId: exId,
+        set: t.Integer({ minimum: 1, maximum: 20 }),
       }),
       t.Object({ ...commandBase, type: t.Literal("complete") }),
       t.Object({ ...commandBase, type: t.Literal("abandon") }),

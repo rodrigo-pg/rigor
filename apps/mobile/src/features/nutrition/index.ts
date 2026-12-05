@@ -44,11 +44,14 @@ export function useNutrition(date = todayDate()) {
   const days = local((s) => s.days);
   const localOffset = local((s) => s.weeklyOffset);
   const cache = useQueryClient();
+  const zone = new Intl.DateTimeFormat().resolvedOptions().timeZone;
   const query = useQuery({
-    queryKey: [...key, date],
+    queryKey: [...key, date, zone],
     enabled: backendEnabled,
     queryFn: async () => {
-      const res = await api.v1.nutrition.days({ date }).get();
+      const res = await api.v1.nutrition
+        .days({ date })
+        .get({ query: { zone } });
       if (res.error || !res.data || "error" in res.data)
         throw new Error("Não deu para carregar a alimentação.");
       return res.data;
@@ -128,5 +131,6 @@ export function useNutrition(date = todayDate()) {
       ? (query.data?.weeklyOffset ?? 0)
       : localOffset,
     meals: backendEnabled ? (query.data?.items ?? []) : (days[date] ?? []),
+    workoutCompleted: backendEnabled && (query.data?.workoutCompleted ?? false),
   };
 }

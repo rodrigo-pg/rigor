@@ -1,8 +1,11 @@
-import { kg, plateSizes } from "@rigor/domain";
+import { exercises, kg, plateSizes } from "@rigor/domain";
+import { exerciseName, format } from "@rigor/i18n";
 import { equipment, presets } from "@rigor/shared-types";
 import { router, useLocalSearchParams } from "expo-router";
 import { useState } from "react";
+
 import { View } from "react-native";
+import { copy, locale } from "../../../lib/i18n";
 import {
   Button,
   Card,
@@ -10,28 +13,33 @@ import {
   Display,
   Field,
   Header,
+  Label,
   ListLink,
   Option,
   row,
   Screen,
   Text,
 } from "../../../ui";
-import { defaultGym, type GymData, useGyms } from "../gyms";
+import { useTrainingRecords } from "../../progress/api/records";
+import {
+  defaultGym,
+  type GymData,
+  type GymItem,
+  useGyms,
+  useNearbyGym,
+} from "../gyms";
+import { currentApproxLocation, LocationDenied } from "../location";
+import { StackEditor } from "./stack-editor";
 
-const names = [
-  "Barra olímpica",
-  "Halteres",
-  "Banco",
-  "Elásticos",
-  "Rack",
-  "Leg press 45°",
-  "Puxador alto",
-  "Polia",
-  "Cadeira flexora",
-  "Cadeira extensora",
-  "Smith",
-];
-const options = ["Academia completa", "Academia pequena", "Em casa"];
+const t = copy.gyms;
+const names = copy.onboarding.equipment;
+const options = copy.onboarding.presets;
+type Tab = "equipment" | "plates" | "records";
+const tabNames: Record<Tab, string> = {
+  equipment: t.tabs[0] ?? "",
+  plates: t.tabs[1] ?? "",
+  records: t.tabs[2] ?? "",
+};
 const back = () =>
   router.canGoBack() ? router.back() : router.replace("/perfil");
 const toggle = <T,>(list: T[], item: T) =>
@@ -39,26 +47,43 @@ const toggle = <T,>(list: T[], item: T) =>
     ? list.filter((value) => value !== item)
     : [...list, item];
 export function Gyms() {
-  const { items, query } = useGyms();
+  const { items, query, action } = useGyms();
+  const nearby = useNearbyGym(items);
+  const near = nearby.data;
   return (
     <Screen
-      header={<Header back={back}>Academias</Header>}
+      header={<Header back={back}>{t.title}</Header>}
       footer={
         <Button
-          label="Adicionar academia"
+          label={t.add}
           onPress={() => router.push("/perfil/academias/nova")}
         />
       }
     >
-      <Display>Onde você treina</Display>
-      <Text tone="muted">
-        O treino se adapta aos equipamentos e anilhas da academia ativa.
-      </Text>
+      <Display>{t.whereYouTrain}</Display>
+      <Text tone="muted">{t.adaptHint}</Text>
+      {near && (
+        <Card tone="iceSurface">
+          <Text weight="semibold">{format(t.nearby, { name: near.name })}</Text>
+          <Text tone="muted">{t.nearbyHint}</Text>
+          <Button
+            label={t.use}
+            variant="outline"
+            disabled={action.isPending}
+            onPress={() =>
+              action.mutate(
+                { type: "activate", id: near.id },
+                { onSuccess: () => void nearby.refetch() },
+              )
+            }
+          />
+        </Card>
+      )}
       {query.isFetching && !items.length ? (
-        <Text>Carregando…</Text>
+        <Text>{t.loading}</Text>
       ) : query.isError ? (
         <Button
-          label="Tentar de novo"
+          label={t.retry}
           variant="outline"
           onPress={() => void query.refetch()}
         />
@@ -67,13 +92,13 @@ export function Gyms() {
           <Card tone={item.active ? "dangerSurface" : "surface"} key={item.id}>
             <ListLink
               title={item.name}
-              subtitle={`${item.equipment.length} equipamentos${item.active ? " · ativa" : ""}`}
+              subtitle={`${format(t.summary, { count: item.equipment.length })}${item.active ? t.active : ""}`}
               onPress={() => router.push(`/perfil/academias/${item.id}`)}
             />
           </Card>
         ))
       ) : (
-        <Text tone="muted">Nenhuma academia cadastrada.</Text>
+        <Text tone="muted">{t.none}</Text>
       )}
     </Screen>
   );
@@ -83,7 +108,11 @@ export function Gym() {
   const { items, action, query } = useGyms();
   const item = items.find((item) => item.id === id);
   const [draft, set] = useState<Partial<GymData>>({});
-  const [tab, setTab] = useState<"Equipamentos" | "Anilhas">("Equipamentos");
+  const [tab, setTab] = useState<Tab>("equipment");
+  const records = useTrainingRecords(
+    item?.id,
+    Boolean(item && tab === "records"),
+  );
   const [confirm, setConfirm] = useState(false);
   const current = { ...defaultGym("", "full"), ...item, ...draft };
   const name = current.name.trim();
@@ -98,6 +127,7 @@ export function Gym() {
           preset: current.preset,
           equipment: current.equipment,
           plates: current.plates,
+          stacks: current.stacks,
         },
       },
       { onSuccess: back },
@@ -105,14 +135,12 @@ export function Gym() {
   return (
     <Screen
       header={
-        <Header back={back}>
-          {creating ? "Adicionar academia" : (item?.name ?? "Academia")}
-        </Header>
+        <Header back={back}>{creating ? t.add : (item?.name ?? t.gym)}</Header>
       }
       footer={
-        creating || item ? (
+        (creating || item) && tab !== "records" ? (
           <Button
-            label="Salvar academia"
+            label={t.save}
             onPress={save}
             disabled={name.length < 2 || action.isPending}
           />
@@ -120,13 +148,11 @@ export function Gym() {
       }
     >
       {!creating && !item ? (
-        <Text tone="muted">
-          {query.isFetching ? "Carregando…" : "Academia não encontrada."}
-        </Text>
+        <Text tone="muted">{query.isFetching ? t.loading : t.notFound}</Text>
       ) : (
         <>
           <Field
-            label="Nome da academia"
+            label={t.name}
             value={current.name}
             onChangeText={(name) => set({ ...draft, name })}
             maxLength={80}
@@ -143,28 +169,67 @@ export function Gym() {
               ))}
             </View>
           )}
-          <View style={row}>
-            {(["Equipamentos", "Anilhas"] as const).map((value) => (
+          <View style={{ ...row, flexWrap: "wrap" }}>
+            {(
+              [
+                "equipment",
+                "plates",
+                ...(item ? (["records"] as const) : []),
+              ] as const
+            ).map((value) => (
               <Chip
                 key={value}
-                label={value}
+                label={tabNames[value]}
                 selected={tab === value}
                 onPress={() => setTab(value)}
               />
             ))}
           </View>
-          {tab === "Equipamentos" ? (
-            equipment.map((id, i) => (
-              <Option
+          {tab === "equipment" ? (
+            <>
+              <StackEditor
                 key={id}
-                title={names[i] ?? id}
-                check
-                selected={current.equipment.includes(id)}
-                onPress={() =>
-                  set({ ...draft, equipment: toggle(current.equipment, id) })
-                }
+                gymId={item?.id}
+                gym={current}
+                onChange={(stacks) => set((draft) => ({ ...draft, stacks }))}
               />
-            ))
+              {equipment.map((id, i) => (
+                <Option
+                  key={id}
+                  title={names[i] ?? id}
+                  check
+                  selected={current.equipment.includes(id)}
+                  onPress={() =>
+                    set({ ...draft, equipment: toggle(current.equipment, id) })
+                  }
+                />
+              ))}
+            </>
+          ) : tab === "records" ? (
+            records.query.isError ? (
+              <Button
+                variant="outline"
+                label={t.retryRecords}
+                onPress={() => void records.query.refetch()}
+              />
+            ) : records.query.isLoading ? (
+              <Text tone="muted">{t.loadingRecords}</Text>
+            ) : records.items.some((record) => record.metric === "heaviest") ? (
+              <Card>
+                {records.items
+                  .filter((record) => record.metric === "heaviest")
+                  .map((record) => (
+                    <View key={record.exerciseId} style={row}>
+                      <Text style={{ flex: 1 }}>
+                        {exerciseLabel(record.exerciseId)}
+                      </Text>
+                      <Text>{kg(record.value)} kg</Text>
+                    </View>
+                  ))}
+              </Card>
+            ) : (
+              <Text tone="muted">{t.noRecords}</Text>
+            )
           ) : (
             <View style={{ ...row, flexWrap: "wrap" }}>
               {plateSizes.map((value) => (
@@ -179,10 +244,11 @@ export function Gym() {
               ))}
             </View>
           )}
+          {item && <GymLocation item={item} />}
           {item && !item.active && (
             <>
               <Button
-                label="Usar esta academia"
+                label={t.use}
                 variant="outline"
                 disabled={action.isPending}
                 onPress={() =>
@@ -193,7 +259,7 @@ export function Gym() {
                 }
               />
               <Button
-                label={confirm ? "Confirmar exclusão" : "Excluir academia"}
+                label={confirm ? t.confirmDelete : t.delete}
                 variant="ghost"
                 disabled={action.isPending}
                 onPress={() => {
@@ -209,12 +275,67 @@ export function Gym() {
           )}
           {action.isError && (
             <Text tone="warning" accessibilityRole="alert">
-              Não deu para concluir. Confira se há um treino em andamento ou se
-              os equipamentos são compatíveis.
+              {t.failed}
             </Text>
           )}
         </>
       )}
     </Screen>
+  );
+}
+
+const exerciseLabel = (id: string) => {
+  const exercise = exercises.find((item) => item.id === id);
+  return exercise ? exerciseName(locale, exercise) : id;
+};
+function GymLocation({ item }: { item: GymItem }) {
+  const { action } = useGyms();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const saved = Boolean(item.location);
+  const save = async () => {
+    setError("");
+    setBusy(true);
+    try {
+      const location = await currentApproxLocation({ ask: true });
+      if (!location) throw new Error();
+      await action.mutateAsync({ type: "location", id: item.id, location });
+    } catch (cause) {
+      setError(
+        cause instanceof LocationDenied ? t.locationDenied : t.locationFailed,
+      );
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <Card>
+      <Label>{t.location}</Label>
+      <Text tone="muted" size={13}>
+        {t.locationHint}
+      </Text>
+      <Text>{saved ? t.locationSaved : t.locationNone}</Text>
+      <Button
+        label={t.saveLocation}
+        variant="outline"
+        disabled={busy || action.isPending}
+        onPress={() => void save()}
+      />
+      {saved && (
+        <Button
+          label={t.removeLocation}
+          variant="ghost"
+          disabled={busy || action.isPending}
+          onPress={() =>
+            action.mutate({ type: "location", id: item.id, location: null })
+          }
+        />
+      )}
+      {error ? (
+        <Text tone="warning" accessibilityRole="alert">
+          {error}
+        </Text>
+      ) : null}
+    </Card>
   );
 }

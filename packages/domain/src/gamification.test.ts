@@ -39,3 +39,8 @@ test("counts unique completed sessions, local weeks, level thresholds and XP", (
   expect(achievements([before, localSunday], 3, time, "UTC").streak).toBe(0);
   expect(achievements([], 3, time, "America/Sao_Paulo").level).toBe(1);
 });
+test("each challenge win adds 300 XP", () => {
+  const now = new Date("2026-11-20T12:00:00Z");
+  const base = achievements([], 3, now, "UTC").xp;
+  expect(achievements([], 3, now, "UTC", [], 2).xp).toBe(base + 600);
+});

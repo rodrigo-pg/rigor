@@ -2,6 +2,8 @@ import type { Prescription, Session, TrainingDay } from "@rigor/shared-types";
 import { plates } from "./index";
 
 function loadSteps(item: Prescription, inventory: readonly number[]) {
+  if (item.exercise.loadKind === "stack" && item.stackKg?.length)
+    return item.stackKg;
   if (item.exercise.loadKind === "bar") {
     let sums = new Set([20]);
     for (const plate of inventory)
@@ -16,6 +18,54 @@ function loadSteps(item: Prescription, inventory: readonly number[]) {
     { length: 220 },
     (_, i) => (i + 1) * (item.exercise.loadKind === "dumbbell" ? 2 : 5),
   );
+}
+
+export function adjustForRecovery(
+  day: TrainingDay,
+  history: readonly Session[],
+  now: number,
+): TrainingDay {
+  const setsByMuscle = new Map<string, number>();
+  const seen = new Set<string>();
+  for (const session of history) {
+    const completed = Date.parse(session.completedAt ?? "");
+    if (
+      !Number.isFinite(completed) ||
+      completed > now ||
+      completed <= now - 48 * 60 * 60 * 1000 ||
+      session.abandonedAt ||
+      seen.has(session.id)
+    )
+      continue;
+    seen.add(session.id);
+    const muscles = new Map(
+      session.day.exercises.map(({ exercise }) => [
+        exercise.id,
+        exercise.muscle,
+      ]),
+    );
+    for (const entry of session.entries) {
+      const muscle = muscles.get(entry.exerciseId);
+      if (muscle && session.efforts[entry.exerciseId] === "hard")
+        setsByMuscle.set(muscle, (setsByMuscle.get(muscle) ?? 0) + 1);
+    }
+  }
+  const adjusted = new Set<string>();
+  return {
+    ...day,
+    exercises: day.exercises.map((item) => {
+      const { muscle } = item.exercise;
+      if (
+        adjusted.has(muscle) ||
+        item.sets < 2 ||
+        item.ruleId === "deload_week" ||
+        (setsByMuscle.get(muscle) ?? 0) < 6
+      )
+        return item;
+      adjusted.add(muscle);
+      return { ...item, sets: item.sets - 1, recoveryAdjusted: true };
+    }),
+  };
 }
 
 /** Completed sessions must be ordered most recent first. Warmups are not in entries. */
@@ -37,7 +87,10 @@ export function prescribeDay(
     if (base.ruleId === "injury_trial") return [base];
     const prior = last?.day.exercises.find((item) => item.exercise.id === id);
     const entries =
-      last?.entries.filter((entry) => entry.exerciseId === id) ?? [];
+      last?.entries.filter(
+        (entry) =>
+          entry.exerciseId === id && entry.set <= (prior?.sets ?? base.sets),
+      ) ?? [];
     const effort = last?.efforts[id];
     const available = loadSteps(base, inventory);
     if (deload) {
@@ -62,11 +115,20 @@ export function prescribeDay(
         previous.slice(1),
         inventory,
       ).exercises;
-    const loadKg = Math.min(...entries.map((entry) => entry.loadKg));
+    const recordedLoad = Math.min(...entries.map((entry) => entry.loadKg));
+    const loadKg = base.stackKg?.length
+      ? (available.filter((value) => value <= recordedLoad).at(-1) ??
+        available[0] ??
+        recordedLoad)
+      : recordedLoad;
+    const ranged = base.role !== "main";
+    const minimum = base.reps;
+    const ceiling = minimum + 4;
     const current = { ...base, loadKg, reps: prior.reps };
+    const achieved = Math.min(...entries.map((entry) => entry.reps));
     const all =
       entries.length >= prior.sets &&
-      entries.every((entry) => entry.reps >= prior.reps);
+      achieved >= (ranged ? minimum : prior.reps);
     if (!all) {
       if (prior.ruleId !== "missed_once")
         return [{ ...current, ruleId: "missed_once" as const }];
@@ -82,8 +144,51 @@ export function prescribeDay(
         },
       ];
     }
+    const cycles = previous.slice(0, 4);
+    const stalled =
+      loadKg > 0 &&
+      cycles.length === 4 &&
+      cycles.every((item) => {
+        const prescribed = item.day.exercises.find(
+          (slot) => slot.exercise.id === id,
+        );
+        if (!prescribed) return false;
+        const logged = item.entries.filter(
+          (entry) => entry.exerciseId === id && entry.set <= prescribed.sets,
+        );
+        return (
+          !["stalled", "deload_week", "jump_too_large"].includes(
+            prescribed.ruleId,
+          ) &&
+          logged.length >= prescribed.sets &&
+          Math.min(...logged.map((entry) => entry.loadKg)) === loadKg
+        );
+      });
+    const rebuild = available.filter((value) => value <= loadKg * 0.9).at(-1);
+    if (stalled && rebuild !== undefined && rebuild < loadKg) {
+      return [
+        {
+          ...current,
+          loadKg: rebuild,
+          reps: minimum,
+          ruleId: "stalled" as const,
+        },
+      ];
+    }
     if (!effort || effort === "hard")
       return [{ ...current, ruleId: "hit_target_hard" as const }];
+    if (ranged && achieved < ceiling) {
+      return [
+        {
+          ...current,
+          reps: Math.min(
+            ceiling,
+            Math.max(minimum, Math.min(prior.reps, achieved) + 1),
+          ),
+          ruleId: "progressing_reps" as const,
+        },
+      ];
+    }
     if (base.exercise.loadKind === "body")
       return [
         {
@@ -96,15 +201,17 @@ export function prescribeDay(
     const next = above[0];
     if (!next) return [current];
     const large = next > loadKg * 1.05;
-    if (large && prior.ruleId !== "jump_too_large")
+    const bridgeTarget = (ranged ? ceiling : minimum) + 2;
+    if (large && achieved < bridgeTarget)
       return [
         {
           ...current,
-          reps: current.reps + 1,
+          reps: Math.min(bridgeTarget, Math.max(current.reps, achieved) + 1),
           ruleId: "jump_too_large" as const,
         },
       ];
-    const target = effort === "easy" && !large ? (above[1] ?? next) : next;
+    const target =
+      effort === "easy" && !large && !ranged ? (above[1] ?? next) : next;
     return [
       {
         ...current,

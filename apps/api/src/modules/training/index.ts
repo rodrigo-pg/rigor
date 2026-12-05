@@ -4,7 +4,7 @@ import {
   fitDuration,
   sessionVolume,
 } from "@rigor/domain";
-import { prescribeDay } from "@rigor/domain/progression";
+import { adjustForRecovery, prescribeDay } from "@rigor/domain/progression";
 import { recordMetrics } from "@rigor/domain/records";
 import {
   expireSession,
@@ -59,11 +59,11 @@ async function prescription(db: Db | Tx, userId: string) {
     Math.floor(position / plan.program.days.length) + 1,
   );
   const inventory = plan.profile.plates;
-  const draft = prescribeDay(
-    day,
-    recent.map((row) => row.data),
-    inventory,
-    week === plan.program.deloadWeek,
+  const history = recent.map((row) => row.data);
+  const draft = adjustForRecovery(
+    prescribeDay(day, history, inventory, week === plan.program.deloadWeek),
+    history,
+    Date.now(),
   );
   return {
     day: {
@@ -150,7 +150,7 @@ export async function startSession(
   userId: string,
   id: string,
   duration?: number,
-  gate?: (tx: Tx) => Promise<{ countsForQuota: boolean }>,
+  gate?: (tx: Tx) => Promise<{ countsForQuota: boolean; gymId?: string }>,
 ) {
   return db.transaction(async (tx) => {
     await lockUser(tx, userId);
@@ -198,6 +198,7 @@ export async function startSession(
     const data: Session = {
       id,
       startedAt: new Date().toISOString(),
+      ...(access?.gymId ? { gymId: access.gymId } : {}),
       day: {
         ...day,
         exercises,
@@ -293,6 +294,7 @@ export async function sync(
           err instanceof Error ? err.message : "Comando inválido.",
         );
       }
+      let prs = 0;
       if (cmd.type === "complete") {
         const prior = await tx
           .select({ data: sessions.data })
@@ -306,6 +308,7 @@ export async function sync(
         )) {
           if (record.metric !== "heaviest" && record.metric !== "e1rm")
             continue;
+          prs++;
           await publish(tx, {
             id: crypto.randomUUID(),
             type: "training.pr_achieved",
@@ -322,6 +325,7 @@ export async function sync(
               payload: {
                 sessionId: id,
                 volumeKg: sessionVolume(data),
+                prs,
                 durationSeconds: Math.max(
                   0,
                   Math.round(
@@ -395,7 +399,7 @@ export async function quotaUsed(db: Db | Tx, userId: string) {
     );
   return result?.value ?? 0;
 }
-export async function exportSessions(db: Db, userId: string) {
+export async function exportSessions(db: Db | Tx, userId: string) {
   return (
     await db
       .select({ data: sessions.data })
@@ -412,4 +416,30 @@ export async function history(db: Db, userId: string) {
     .orderBy(desc(sessions.position))
     .limit(100);
   return { items: rows.map((row) => row.data) };
+}
+/** Heaviest-load records set by a completed session, compared with the owner's earlier sessions. */
+export async function sessionLoadRecords(
+  db: Db | Tx,
+  userId: string,
+  sessionId: string,
+) {
+  const rows = await db
+    .select({ data: sessions.data })
+    .from(sessions)
+    .where(and(eq(sessions.userId, userId), isNotNull(sessions.completedAt)));
+  const current = rows.find((row) => row.data.id === sessionId)?.data;
+  if (!current) return [];
+  return recordMetrics(
+    current,
+    rows.map((row) => row.data),
+  )
+    .filter((record) => record.metric === "heaviest")
+    .map((record) => ({
+      exerciseId: record.exerciseId,
+      name:
+        current.day.exercises.find(
+          (item) => item.exercise.id === record.exerciseId,
+        )?.exercise.name ?? record.exerciseId,
+      loadKg: record.value,
+    }));
 }

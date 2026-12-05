@@ -21,6 +21,7 @@ Diário de treino de musculação com IA: monta o plano, registra cada série, c
 | 10 | [10-telas-e-fluxos.md](10-telas-e-fluxos.md) | Cada tela do design → rota, dados, endpoints, estados |
 | 11 | [11-qualidade-seguranca-lgpd.md](11-qualidade-seguranca-lgpd.md) | Testes, CI, observabilidade, segurança, LGPD |
 | 12 | [12-plano-de-implementacao.md](12-plano-de-implementacao.md) | Marcos, tarefas e critérios de aceite |
+| — | [guia-chaves.md](guia-chaves.md) | Como obter cada chave da API e do app, por ambiente (local, staging, produção) |
 | — | [design/README.md](design/README.md) | **Design das 66 telas** (PNG + HTML com medidas), tokens, logos, fontes, brand book e tom de voz |
 
 ## Decisões tomadas

@@ -4,19 +4,39 @@ import {
   nutritionTargets,
 } from "@rigor/domain/nutrition";
 import { and, eq, sql } from "drizzle-orm";
-import type { Db } from "../../platform/db";
+import type { Db, Tx } from "../../platform/db";
 import { AppError } from "../../platform/http";
 import { getProgram } from "../programming";
 import { dailyPlans, shoppingChecks } from "./meal-plan-schema";
-import { logs, profiles, reviews } from "./schema";
+import { completedWorkouts, logs, profiles, reviews } from "./schema";
 
 export { barcodeLookup } from "./barcode";
-export { getMealPlan, saveMealPlan } from "./meal-plan";
-export { type MealVision, openAiMealVision, recognizeMeal } from "./photo";
-export { checkShoppingItem, getShoppingList } from "./shopping";
-export { acceptReview, getReview, reviewWeek } from "./weekly";
+export { searchFoods, seedFoods } from "./foods";
 
-async function getProfile(db: Db, userId: string) {
+import { scheduleMealPhotoDeletion } from "./meal-photo-jobs";
+
+export {
+  getMealPhoto,
+  mealPhotoJobs,
+  queueMealPhoto,
+  reserveMealPhoto,
+  scheduleMealPhotoDeletion,
+} from "./meal-photo-jobs";
+export { getMealPlan, saveMealPlan, suggestMealPlan } from "./meal-plan";
+export { mealPlanJobs, scheduleMealPlans } from "./meal-plan-jobs";
+export { analyzeMealPhoto, type MealVision, openAiMealVision } from "./photo";
+export { type MealSelector, openAiMealSelector } from "./selector";
+export { checkShoppingItem, getShoppingList } from "./shopping";
+export {
+  acceptReview,
+  getReview,
+  nutritionReviewJobs,
+  refreshWeightReviewDrafts,
+  reviewWeek,
+  scheduleNutritionReviews,
+} from "./weekly";
+
+async function getProfile(db: Db | Tx, userId: string) {
   return (
     await db.select().from(profiles).where(eq(profiles.userId, userId))
   )[0];
@@ -54,11 +74,50 @@ export async function savePreferences(
     ),
   };
 }
-export async function nutritionDay(db: Db, userId: string, day: string) {
+export async function recordCompletedWorkout(
+  tx: Tx,
+  userId: string,
+  sessionId: string,
+  completedAt: Date,
+) {
+  const [profile] = await tx
+    .select({ userId: profiles.userId })
+    .from(profiles)
+    .where(eq(profiles.userId, userId))
+    .for("key share");
+  if (!profile) return;
+  await tx
+    .insert(completedWorkouts)
+    .values({ userId, sessionId, completedAt })
+    .onConflictDoNothing();
+}
+export async function nutritionDay(
+  db: Db,
+  userId: string,
+  day: string,
+  zone = "America/Sao_Paulo",
+) {
   const stored = await getProfile(db, userId);
   const profile = stored?.preferences ?? null;
   const weeklyOffset = stored?.weeklyOffset ?? 0;
-  if (!profile) return { profile, weeklyOffset, items: [] as MealLog[] };
+  if (!profile)
+    return {
+      profile,
+      weeklyOffset,
+      items: [] as MealLog[],
+      workoutCompleted: false,
+    };
+  const [workout] = await db
+    .select({ sessionId: completedWorkouts.sessionId })
+    .from(completedWorkouts)
+    .where(
+      and(
+        eq(completedWorkouts.userId, userId),
+        sql`${completedWorkouts.completedAt} >= (${day}::date::timestamp at time zone ${zone}::text)`,
+        sql`${completedWorkouts.completedAt} < ((${day}::date + 1)::timestamp at time zone ${zone}::text)`,
+      ),
+    )
+    .limit(1);
   const rows = await db
     .select()
     .from(logs)
@@ -68,6 +127,7 @@ export async function nutritionDay(db: Db, userId: string, day: string) {
   return {
     profile,
     weeklyOffset,
+    workoutCompleted: Boolean(workout),
     items: rows.map(({ id, data }) => ({ id, ...data })),
   };
 }
@@ -100,7 +160,7 @@ export async function removeMeal(db: Db, userId: string, id: string) {
     );
   return { ok: true as const };
 }
-export async function exportNutrition(db: Db, userId: string) {
+export async function exportNutrition(db: Db | Tx, userId: string) {
   const [profile, meals, plans, weeklyReviews, checkedItems] =
     await Promise.all([
       getProfile(db, userId),
@@ -132,6 +192,14 @@ export async function exportNutrition(db: Db, userId: string) {
   };
 }
 export async function disableNutrition(db: Db, userId: string) {
-  await db.delete(profiles).where(eq(profiles.userId, userId));
+  await db.transaction(async (tx) => {
+    await tx
+      .select({ userId: profiles.userId })
+      .from(profiles)
+      .where(eq(profiles.userId, userId))
+      .for("update");
+    await scheduleMealPhotoDeletion(tx, userId);
+    await tx.delete(profiles).where(eq(profiles.userId, userId));
+  });
   return { ok: true as const };
 }

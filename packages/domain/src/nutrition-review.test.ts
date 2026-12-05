@@ -1,6 +1,11 @@
 import { expect, test } from "bun:test";
 import { nutritionTargets } from "./nutrition";
-import { latestReviewWeek, offsetDate, weeklyReview } from "./nutrition-review";
+import {
+  latestReviewWeek,
+  offsetDate,
+  scheduledReviewWeek,
+  weeklyReview,
+} from "./nutrition-review";
 
 const week = "2026-11-16";
 const macro = { kcal: 2200, protein: 160, carbs: 230, fat: 70 };
@@ -22,6 +27,21 @@ test("review closes on Monday at six local time", () => {
   expect(
     latestReviewWeek(new Date("2026-11-23T09:00:00Z"), "America/Sao_Paulo"),
   ).toBe(week);
+});
+test("weekly worker waits for Monday at six local time", () => {
+  const zone = "America/Sao_Paulo";
+  expect(
+    scheduledReviewWeek(new Date("2026-11-23T08:59:00Z"), zone),
+  ).toBeNull();
+  expect(scheduledReviewWeek(new Date("2026-11-23T09:00:00Z"), zone)).toBe(
+    week,
+  );
+  expect(scheduledReviewWeek(new Date("2026-11-24T02:59:00Z"), zone)).toBe(
+    week,
+  );
+  expect(
+    scheduledReviewWeek(new Date("2026-11-24T03:00:00Z"), zone),
+  ).toBeNull();
 });
 test("reviews two weeks, requires adequate data and enforces calorie floors", () => {
   expect(weeklyReview(input)).toMatchObject({

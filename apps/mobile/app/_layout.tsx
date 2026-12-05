@@ -1,1 +1,4 @@
-export { Root as default } from "../src/navigation/layout";
+import { withErrorReporting } from "../src/lib/sentry";
+import { Root } from "../src/navigation/layout";
+
+export default withErrorReporting(Root);

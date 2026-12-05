@@ -1,5 +1,6 @@
 import { treaty } from "@elysiajs/eden";
 import type { App } from "@rigor/api";
+import { locale } from "./i18n";
 import { supabase } from "./supabase";
 
 const authenticatedFetch = async (
@@ -7,6 +8,7 @@ const authenticatedFetch = async (
   init?: Parameters<typeof fetch>[1],
 ) => {
   const headers = new Headers(init?.headers);
+  headers.set("accept-language", locale);
   const current = await supabase?.auth.getSession();
   const token = current?.data.session?.access_token;
   if (token) headers.set("authorization", `Bearer ${token}`);

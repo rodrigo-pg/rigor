@@ -1,5 +1,4 @@
 import { palette } from "@rigor/design-tokens";
-import { ptBR } from "@rigor/i18n";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { useFonts } from "expo-font";
 import { Redirect, router, Stack, Tabs, usePathname } from "expo-router";
@@ -11,9 +10,12 @@ import {
   UserRound,
   Users,
 } from "lucide-react-native";
-import { View } from "react-native";
+import { useEffect } from "react";
+import { Platform, View } from "react-native";
 import { onboarding, steps } from "../features/onboarding";
+import { enablePush, pushDevice } from "../features/profile/push";
 import { useWorkoutSync, workouts } from "../features/workout";
+import { copy } from "../lib/i18n";
 import { Button, Icon, Screen, Text, useColors } from "../ui";
 
 const query = new QueryClient({
@@ -29,6 +31,24 @@ const fonts = {
 };
 function Sync() {
   useWorkoutSync();
+  useEffect(() => {
+    if (Platform.OS === "web") return;
+    // Keeps push language and time zone current after an OS change.
+    void pushDevice()
+      .then((id) => (id ? enablePush({ ask: false }) : false))
+      .catch(() => undefined);
+    let remove: (() => void) | undefined;
+    void import("expo-notifications").then((notifications) => {
+      const subscription =
+        notifications.addNotificationResponseReceivedListener((response) => {
+          const route = response.notification.request.content.data?.route;
+          if (typeof route === "string" && /^\/[a-z0-9/?=%_-]*$/i.test(route))
+            router.push(route as never);
+        });
+      remove = () => subscription.remove();
+    });
+    return () => remove?.();
+  }, []);
   return null;
 }
 export function Root() {
@@ -46,6 +66,13 @@ export function Root() {
         }}
       >
         <Stack.Screen name="(modals)" options={{ presentation: "modal" }} />
+        <Stack.Screen
+          name="sequencia"
+          options={{
+            presentation: "transparentModal",
+            contentStyle: { backgroundColor: "transparent" },
+          }}
+        />
       </Stack>
     </QueryClientProvider>
   );
@@ -82,11 +109,11 @@ export function TabStack() {
   );
 }
 const tabs = [
-  ["hoje", ptBR.tabs.today, House],
-  ["treinos", ptBR.tabs.workouts, Dumbbell],
-  ["progresso", ptBR.tabs.progress, ChartNoAxesColumn],
-  ["social", ptBR.tabs.social, Users],
-  ["perfil", ptBR.tabs.profile, UserRound],
+  ["hoje", copy.tabs.today, House],
+  ["treinos", copy.tabs.workouts, Dumbbell],
+  ["progresso", copy.tabs.progress, ChartNoAxesColumn],
+  ["social", copy.tabs.social, Users],
+  ["perfil", copy.tabs.profile, UserRound],
 ] as const;
 export function TabLayout() {
   const c = useColors();

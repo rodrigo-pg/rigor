@@ -8,6 +8,7 @@ import type {
 import * as Crypto from "expo-crypto";
 import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
+import { track } from "../../lib/analytics";
 import { storage } from "../../lib/storage";
 
 export function id() {
@@ -17,7 +18,10 @@ export function id() {
 }
 type LocalSession = {
   session: Session;
-  profile: Pick<OnboardingInput, "equipment" | "injuries" | "plates">;
+  profile: Pick<
+    OnboardingInput,
+    "equipment" | "injuries" | "plates" | "stacks"
+  >;
   queue: Command[];
   remote: boolean;
   restUntil?: number;
@@ -76,6 +80,9 @@ export function command(
     occurredAt: new Date().toISOString(),
   };
   const session = applyCommand(active.session, cmd, active.profile);
+  if (cmd.type === "log_set") track("set_logged");
+  if (cmd.type === "complete" && !active.session.completedAt)
+    track("workout_completed", { sets: session.entries.length });
   const history = session.completedAt
     ? [session, ...state.history.filter((item) => item.id !== session.id)]
     : state.history;
@@ -93,6 +100,7 @@ export function nextExercise(session: Session) {
   return session.day.exercises.find(
     (item) =>
       !session.efforts[item.exercise.id] &&
-      !session.pain.includes(item.exercise.id),
+      !session.pain.includes(item.exercise.id) &&
+      !session.skipped?.includes(item.exercise.id),
   );
 }

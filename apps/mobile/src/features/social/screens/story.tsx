@@ -1,5 +1,6 @@
-import { kg, sessionVolume } from "@rigor/domain";
+import { sessionVolume } from "@rigor/domain";
 import { sessionRecords } from "@rigor/domain/records";
+import { contentText, exerciseName, format } from "@rigor/i18n";
 import * as ImagePicker from "expo-image-picker";
 import { router, useLocalSearchParams } from "expo-router";
 import * as Sharing from "expo-sharing";
@@ -7,6 +8,8 @@ import { X } from "lucide-react-native";
 import { type ComponentRef, useRef, useState } from "react";
 import { Image, Platform, View } from "react-native";
 import { captureRef, releaseCapture } from "react-native-view-shot";
+import { track } from "../../../lib/analytics";
+import { copy, locale } from "../../../lib/i18n";
 import {
   Bars,
   Button,
@@ -25,7 +28,10 @@ import {
 } from "../../../ui";
 import { workouts } from "../../workout";
 
-const templates = ["Story", "Progressão", "Feed", "Sobre foto"] as const;
+const t = copy.story;
+const templates = ["story", "progression", "feed", "photo"] as const;
+const kg = new Intl.NumberFormat(locale, { maximumFractionDigits: 1 }).format;
+const metaAppId = process.env.EXPO_PUBLIC_META_APP_ID;
 export function Story() {
   const { sessionId, exerciseId } = useLocalSearchParams<{
     sessionId?: string;
@@ -39,8 +45,16 @@ export function Story() {
   const record = exerciseId
     ? records.find((item) => item.exercise.id === exerciseId)
     : records[0];
-  const [template, setTemplate] = useState<(typeof templates)[number]>("Story");
-  const [sticker, setSticker] = useState("Rigor fica.");
+  const [template, setTemplate] = useState<(typeof templates)[number]>("story");
+  const [sticker, setSticker] = useState<keyof typeof t.sticker>("brand");
+  const stickerOptions = [
+    "brand",
+    record ? "record" : "completed",
+    "custom",
+  ] as const;
+  const hasPhotoLayout = template === "photo";
+  const isSquare = template === "feed";
+  const isProgression = template === "progression";
   const [custom, setCustom] = useState("");
   const [photo, setPhoto] = useState<string>();
   const [message, setMessage] = useState("");
@@ -60,13 +74,13 @@ export function Story() {
       if (!result.canceled && result.assets[0]?.uri) {
         setImageReady(false);
         setPhoto(result.assets[0].uri);
-        setTemplate("Sobre foto");
+        setTemplate("photo");
       }
     } catch {
-      setMessage("Não deu para abrir suas fotos.");
+      setMessage(t.pickFailed);
     }
   };
-  const render = async () => {
+  const render = async (target: "share" | "instagram" = "share") => {
     if (!session || !view.current || busy) return;
     setBusy(true);
     setMessage("");
@@ -78,9 +92,19 @@ export function Story() {
         format: "png",
         result: Platform.OS === "web" ? "data-uri" : "tmpfile",
         width: 1080,
-        height: template === "Feed" ? 1080 : 1920,
+        height: isSquare ? 1080 : 1920,
       });
-      if (Platform.OS === "web") {
+      if (target === "instagram") {
+        const { default: NativeShare, Social } = await import(
+          "react-native-share"
+        );
+        await NativeShare.shareSingle({
+          social: Social.InstagramStories,
+          appId: metaAppId ?? "",
+          backgroundImage: uri,
+          attributionURL: "https://rigor.app",
+        });
+      } else if (Platform.OS === "web") {
         const link = document.createElement("a");
         link.href = uri;
         link.download = "rigor-treino.png";
@@ -88,19 +112,22 @@ export function Story() {
       } else
         await Sharing.shareAsync(uri, {
           mimeType: "image/png",
-          dialogTitle: "Compartilhar treino",
+          dialogTitle: t.shareWorkout,
           UTI: "public.png",
         });
+      track("share_created", { kind: "story" });
     } catch {
-      setMessage("Não deu para exportar a imagem. Tente de novo.");
+      setMessage(t.shareFailed);
     } finally {
       if (uri && Platform.OS !== "web") releaseCapture(uri);
       setBusy(false);
     }
   };
+  const count = session?.entries.length ?? 0;
+  const sets = format(count === 1 ? t.set : t.sets, { count });
   const number = session
-    ? template === "Feed"
-      ? `${session.entries.length} séries`
+    ? isSquare
+      ? sets
       : record
         ? `${kg(record.entry.loadKg)} kg × ${record.entry.reps}`
         : `${kg(sessionVolume(session))} kg`
@@ -110,9 +137,9 @@ export function Story() {
       header={
         <View style={{ ...row, paddingHorizontal: 12 }}>
           <Display size={34} style={fill}>
-            Compartilhar
+            {t.title}
           </Display>
-          <IconButton label="Fechar" icon={X} onPress={close} />
+          <IconButton label={copy.social.close} icon={X} onPress={close} />
         </View>
       }
       footer={
@@ -126,19 +153,25 @@ export function Story() {
             <Button
               label={
                 busy
-                  ? "Preparando imagem…"
+                  ? t.preparing
                   : Platform.OS === "web"
-                    ? "Baixar imagem"
-                    : "Compartilhar imagem"
+                    ? t.download
+                    : t.share
               }
-              disabled={
-                busy || (template === "Sobre foto" && (!photo || !imageReady))
-              }
+              disabled={busy || (hasPhotoLayout && (!photo || !imageReady))}
               onPress={() => void render()}
             />
-            {template === "Sobre foto" && !photo && (
+            {metaAppId && Platform.OS !== "web" && !isSquare && (
               <Button
-                label="Escolher foto"
+                label={t.instagram}
+                variant="outline"
+                disabled={busy || (hasPhotoLayout && (!photo || !imageReady))}
+                onPress={() => void render("instagram")}
+              />
+            )}
+            {hasPhotoLayout && !photo && (
+              <Button
+                label={t.choosePhoto}
                 variant="outline"
                 onPress={() => void pick()}
               />
@@ -149,11 +182,12 @@ export function Story() {
     >
       {session ? (
         <>
+          <Label>{t.templates}</Label>
           <View style={{ ...row, flexWrap: "wrap" }}>
             {templates.map((name) => (
               <Chip
                 key={name}
-                label={name}
+                label={t.layouts[name]}
                 selected={template === name}
                 onPress={() => setTemplate(name)}
               />
@@ -166,22 +200,21 @@ export function Story() {
               style={{
                 width: "100%",
                 maxWidth: 240,
-                aspectRatio: template === "Feed" ? 1 : 9 / 16,
-                backgroundColor:
-                  template === "Sobre foto" ? c.raised : c.background,
+                aspectRatio: isSquare ? 1 : 9 / 16,
+                backgroundColor: hasPhotoLayout ? c.raised : c.background,
                 overflow: "hidden",
                 justifyContent: "space-between",
                 padding: 16,
               }}
             >
-              {template === "Sobre foto" && photo && (
+              {hasPhotoLayout && photo && (
                 <Image
                   accessible={false}
                   source={{ uri: photo }}
                   onLoad={() => setImageReady(true)}
                   onError={() => {
                     setImageReady(false);
-                    setMessage("Não deu para carregar esta foto.");
+                    setMessage(t.loadFailed);
                   }}
                   style={{
                     position: "absolute",
@@ -195,45 +228,47 @@ export function Story() {
               )}
               <View
                 style={{
-                  alignSelf:
-                    template === "Sobre foto" ? "flex-end" : "flex-start",
+                  alignSelf: hasPhotoLayout ? "flex-end" : "flex-start",
                   borderRadius: 8,
                   paddingHorizontal: 8,
                   paddingVertical: 4,
-                  backgroundColor:
-                    template === "Sobre foto" ? c.primary : c.background,
+                  backgroundColor: hasPhotoLayout ? c.primary : c.background,
                 }}
               >
                 <Text
                   weight="semibold"
                   size={11}
-                  tone={template === "Sobre foto" ? "onPrimary" : "accent"}
+                  tone={hasPhotoLayout ? "onPrimary" : "accent"}
                 >
-                  {sticker === "Texto" ? custom : sticker}
+                  {sticker === "custom" ? custom : t.sticker[sticker]}
                 </Text>
               </View>
               <View
                 style={{
                   gap: 6,
-                  backgroundColor:
-                    template === "Sobre foto" ? c.background : "transparent",
+                  backgroundColor: hasPhotoLayout
+                    ? c.background
+                    : "transparent",
                   borderRadius: 12,
-                  padding: template === "Sobre foto" ? 12 : 0,
+                  padding: hasPhotoLayout ? 12 : 0,
                 }}
               >
-                <Label>{record?.exercise.name ?? session.day.focus}</Label>
-                <Display size={template === "Feed" ? 40 : 46}>
-                  {template === "Progressão" && record
+                <Label>
+                  {(record ? exerciseName(locale, record.exercise) : null) ??
+                    contentText(locale, session.day.focus)}
+                </Label>
+                <Display size={isSquare ? 40 : 46}>
+                  {isProgression && record
                     ? `+${kg(record.entry.loadKg - record.previous.loadKg)} kg`
                     : number}
                 </Display>
-                {template === "Progressão" && record ? (
+                {isProgression && record ? (
                   <Bars values={record.trend} />
                 ) : (
                   <Text tone="muted" size={12}>
-                    {template === "Sobre foto" && !photo
-                      ? "Adicione uma foto"
-                      : `Treino ${session.day.label} · ${session.entries.length} séries`}
+                    {hasPhotoLayout && !photo
+                      ? t.addPhoto
+                      : format(t.caption, { day: session.day.label, sets })}
                   </Text>
                 )}
                 <View style={row}>
@@ -243,36 +278,34 @@ export function Story() {
               </View>
             </View>
           </Card>
-          {template === "Sobre foto" && photo && (
+          {hasPhotoLayout && photo && (
             <Button
-              label="Trocar foto"
+              label={t.changePhoto}
               variant="outline"
               onPress={() => void pick()}
             />
           )}
-          <Label>Figurinhas</Label>
+          <Label>{t.stickers}</Label>
           <View style={{ ...row, flexWrap: "wrap" }}>
-            {["Rigor fica.", record ? "PR" : "Treino feito", "Texto"].map(
-              (item) => (
-                <Chip
-                  key={item}
-                  label={item === "Texto" ? "+ Texto" : item}
-                  selected={sticker === item}
-                  onPress={() => setSticker(item)}
-                />
-              ),
-            )}
+            {stickerOptions.map((item) => (
+              <Chip
+                key={item}
+                label={t.sticker[item]}
+                selected={sticker === item}
+                onPress={() => setSticker(item)}
+              />
+            ))}
           </View>
-          {sticker === "Texto" && (
+          {sticker === "custom" && (
             <Field
-              label="Texto da figurinha"
+              label={t.stickerText}
               value={custom}
               maxLength={32}
               onChangeText={setCustom}
             />
           )}
           <Button
-            label="Publicar no grupo"
+            label={t.postGroup}
             variant="outline"
             onPress={() =>
               router.push({
@@ -284,7 +317,7 @@ export function Story() {
         </>
       ) : (
         <Card>
-          <Text tone="muted">Conclua um treino para criar uma imagem.</Text>
+          <Text tone="muted">{t.empty}</Text>
         </Card>
       )}
     </Screen>

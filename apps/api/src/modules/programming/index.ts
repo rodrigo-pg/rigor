@@ -1,5 +1,10 @@
 import { makeProgram, plateSizes } from "@rigor/domain";
 import {
+  creatorPlans,
+  programFromCreatorPlan,
+  rebuildProgram,
+} from "@rigor/domain/creator-plans";
+import {
   adaptInjuries,
   type InjuryResponse,
   injuryInterval,
@@ -15,6 +20,54 @@ export async function getProgram(db: Db | Tx, userId: string) {
   return (
     await db.select().from(programs).where(eq(programs.userId, userId))
   )[0];
+}
+/** Withdraws health consent: removes injury restrictions and rebuilds the plan without them. */
+export async function revokeHealthData(tx: Tx, userId: string) {
+  const current = await getProgram(tx, userId);
+  if (!current) return;
+  const profile = { ...current.profile, injuries: [] };
+  await tx
+    .update(programs)
+    .set({
+      profile,
+      program: rebuildProgram(current.program, profile),
+      healthConsentAt: null,
+      injuryReviews: {},
+    })
+    .where(eq(programs.userId, userId));
+}
+/** Caller must hold the user lock and verify Premium in the same transaction. */
+export async function startCreatorPlan(
+  tx: Tx,
+  userId: string,
+  planId: string,
+  hasActive: (tx: Tx) => Promise<boolean>,
+) {
+  const plan = creatorPlans.find((item) => item.id === planId);
+  if (!plan)
+    throw new AppError(404, "CREATOR_PLAN_NOT_FOUND", "Plano não encontrado.");
+  const current = await getProgram(tx, userId);
+  if (!current)
+    throw new AppError(
+      404,
+      "PROGRAM_NOT_FOUND",
+      "Monte seu perfil antes de escolher um plano.",
+    );
+  if (await hasActive(tx))
+    throw new AppError(
+      409,
+      "TRAINING_IN_PROGRESS",
+      "Finalize o treino antes de trocar de plano.",
+    );
+  const program = programFromCreatorPlan(plan, current.profile);
+  if (!program.days.some((day) => day.exercises.length))
+    throw new AppError(
+      422,
+      "PROGRAM_NO_EXERCISES",
+      "Não há exercícios compatíveis.",
+    );
+  await tx.update(programs).set({ program }).where(eq(programs.userId, userId));
+  return { ...program, profile: current.profile };
 }
 export async function saveProgram(
   db: Db,
@@ -91,7 +144,10 @@ export async function checkInInjury(
           : injury,
     );
     const profile = { ...current.profile, injuries };
-    const program = answer === "same" ? current.program : makeProgram(profile);
+    const program =
+      answer === "same"
+        ? current.program
+        : rebuildProgram(current.program, profile);
     await tx
       .update(programs)
       .set({
@@ -114,6 +170,7 @@ export async function updateProgramGym(
     preset: OnboardingInput["preset"];
     equipment: OnboardingInput["equipment"];
     plates: number[];
+    stacks?: OnboardingInput["stacks"];
   },
 ) {
   const active = await getProgram(tx, userId);
@@ -129,8 +186,9 @@ export async function updateProgramGym(
     preset: gym.preset,
     equipment: gym.equipment,
     plates: gym.plates,
+    stacks: gym.stacks ?? {},
   };
-  const program = makeProgram(profile);
+  const program = rebuildProgram(active.program, profile);
   if (!program.days.some((day) => day.exercises.length))
     throw new AppError(
       422,
@@ -142,18 +200,30 @@ export async function updateProgramGym(
     .set({ profile, program })
     .where(eq(programs.userId, userId));
 }
-export async function claimProgram(tx: Tx, from: string, to: string) {
+export async function claimProgram(
+  tx: Tx,
+  from: string,
+  to: string,
+  strategy?: "keep_existing" | "use_new",
+) {
   const old = await getProgram(tx, from);
   if (!old)
     throw new AppError(404, "PROGRAM_NOT_FOUND", "Plano não encontrado.");
   const existing = await getProgram(tx, to);
-  if (existing) {
+  if (existing && !strategy)
+    throw new AppError(
+      409,
+      "AUTH_CLAIM_CONFLICT",
+      "Você já tem um plano nesta conta. Escolha qual manter.",
+    );
+  if (existing && strategy === "keep_existing") {
     await tx.delete(programs).where(eq(programs.userId, from));
-    return existing;
+    return { ...existing, replaced: false };
   }
+  if (existing) await tx.delete(programs).where(eq(programs.userId, to));
   await tx
     .update(programs)
     .set({ userId: to })
     .where(eq(programs.userId, from));
-  return old;
+  return { ...old, replaced: Boolean(existing) };
 }

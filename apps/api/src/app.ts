@@ -1,53 +1,90 @@
 import { cors } from "@elysiajs/cors";
 import { openapi } from "@elysiajs/openapi";
 import { exercises } from "@rigor/domain";
-import { achievements } from "@rigor/domain/gamification";
+import { muscleGroups, searchExercises } from "@rigor/domain/catalog";
+import { creatorPlans } from "@rigor/domain/creator-plans";
 import { responses } from "@rigor/domain/injury";
+import { methodologyStudies } from "@rigor/domain/methodology";
+import { progressOverview } from "@rigor/domain/muscle-volume";
+import { defaultRecapZone, monthlyRecap } from "@rigor/domain/recap";
+import { trainingRecords } from "@rigor/domain/records";
 import { equipment, presets, regions } from "@rigor/shared-types";
 import { Elysia, t } from "elysia";
 import {
   assertQuota,
   type BillingOptions,
   lockRegion,
-  recordEvent,
+  queueWebhook,
   refresh,
   requireWebhook,
   status,
 } from "./modules/billing";
-import { activateGym, listGyms, removeGym, saveGym } from "./modules/gyms";
+import { gamificationSummary, useProtection } from "./modules/gamification";
+import {
+  activateGym,
+  activeGymId,
+  activeGymName,
+  adoptProfileGym,
+  assertStackPhoto,
+  listGyms,
+  nearbyGym,
+  ownsGym,
+  readStack,
+  removeGym,
+  type StackVision,
+  saveGym,
+  setGymLocation,
+} from "./modules/gyms";
 import {
   type AppleClient,
   type AuthAdmin,
+  consentPurposes,
   deleteAccount,
   ensureUser,
+  getExport,
   isDeleting,
+  listConsents,
   lockUser,
   markClaimed,
+  recordConsent,
+  registerDevice,
+  removeDevice,
+  requestExport,
+  scheduleExportDeletion,
   storeApple,
+  transferConsents,
 } from "./modules/identity";
 import {
   acceptReview,
   addMeal,
+  analyzeMealPhoto,
   barcodeLookup,
   checkShoppingItem,
   disableNutrition,
-  exportNutrition,
+  getMealPhoto,
   getMealPlan,
   getReview,
   getShoppingList,
+  type MealSelector,
   type MealVision,
   nutritionDay,
-  recognizeMeal,
+  queueMealPhoto,
   removeMeal,
+  reserveMealPhoto,
   reviewWeek,
   saveMealPlan,
   savePreferences,
+  scheduleMealPhotoDeletion,
+  searchFoods,
+  suggestMealPlan,
 } from "./modules/nutrition";
 import {
   checkInInjury,
   claimProgram,
   getProgram,
+  revokeHealthData,
   saveProgram,
+  startCreatorPlan,
 } from "./modules/programming";
 import {
   addPhoto,
@@ -57,22 +94,36 @@ import {
   listPhotos,
   listWeights,
   type PhotoStorage,
-  photoMetadata,
+  readRecap,
   saveWeight,
 } from "./modules/progress";
 import {
+  blockAuthor,
   comment,
   createGroup,
+  deleteUserPostMedia,
   feed,
+  findProfile,
+  follow,
   groupDetail,
+  handlePattern,
   joinGroup,
+  joinSuggestedGroup,
   leaveGroup,
+  listBlocks,
   listComments,
   listGroups,
+  moderationQueue,
+  myProfile,
   publish,
   react,
   removePost,
   report,
+  reviewReports,
+  saveProfile,
+  suggestedGroups,
+  type TextScreening,
+  unblock,
 } from "./modules/social";
 import {
   exportSessions,
@@ -86,7 +137,7 @@ import {
   sync,
   today,
 } from "./modules/training";
-import { makeArchive } from "./platform/data-export";
+import { reserveAiCall, trackAiCall } from "./platform/ai-usage";
 import type { Db } from "./platform/db";
 import {
   commandBody,
@@ -95,10 +146,34 @@ import {
   startBody,
   uuid,
 } from "./platform/dto";
+import {
+  type ErrorCode,
+  errorCopy,
+  preferredLanguage,
+} from "./platform/error-copy";
 import { AppError, requireRegistered, type Verify } from "./platform/http";
+import { reportError } from "./platform/observability";
 import type { SummaryWriter } from "./platform/openai";
 
+const stackNumbers = t.Optional(
+  t.Array(t.Number({ exclusiveMinimum: 0, maximum: 1000 }), { maxItems: 80 }),
+);
+const coordinates = t.Object({
+  lat: t.Number({ minimum: -90, maximum: 90 }),
+  lng: t.Number({ minimum: -180, maximum: 180 }),
+});
 const gymBody = t.Object({
+  stacks: t.Optional(
+    t.Object(
+      {
+        pulldown: stackNumbers,
+        cable: stackNumbers,
+        leg_curl: stackNumbers,
+        leg_extension: stackNumbers,
+      },
+      { additionalProperties: false },
+    ),
+  ),
   name: t.String({ minLength: 2, maxLength: 80 }),
   preset: t.Union([
     t.Literal(presets[0]),
@@ -123,9 +198,18 @@ export function makeApp({
   billing = {},
   summaryWriter,
   mealVision,
+  mealVisionModel,
+  mealPhotoStorage,
+  mealSelector,
+  mealSelectorModel,
+  stackVision,
+  stackVisionModel,
+  textScreening,
   authAdmin,
   apple,
   photoStorage,
+  socialStorage,
+  exportStorage,
 }: {
   db: Db;
   verify: Verify;
@@ -134,11 +218,24 @@ export function makeApp({
   billing?: BillingOptions;
   summaryWriter?: SummaryWriter;
   mealVision?: MealVision;
+  mealVisionModel?: string;
+  mealPhotoStorage?: import("./platform/storage").SignedObjectStorage;
+  mealSelector?: MealSelector;
+  mealSelectorModel?: string;
+  stackVisionModel?: string;
+  stackVision?: StackVision;
+  textScreening?: TextScreening;
   authAdmin?: AuthAdmin;
   apple?: AppleClient;
   photoStorage?: PhotoStorage;
+  socialStorage?: PhotoStorage;
+  exportStorage?: PhotoStorage;
 }) {
   const ids = new WeakMap<Request, string>();
+  const requirePremium = async (userId: string) => {
+    if (!(await status(db, userId, 0, billing)).premium)
+      throw new AppError(402, "BILLING_PREMIUM_REQUIRED", "Recurso Premium.");
+  };
   const limits = new Map<string, { total: number; until: number }>();
   const app = new Elysia({ serve: { maxRequestBodySize: 1_048_576 } })
     .onRequest(({ request, set }) => {
@@ -147,38 +244,25 @@ export function makeApp({
       set.headers["x-request-id"] = id;
     })
     .onError(({ error, code, set, request }) => {
-      if (error instanceof AppError) {
-        set.status = error.status;
-        return { error: { code: error.code, message: error.message } };
-      }
-      if (code === "VALIDATION" || code === "PARSE") {
-        set.status = 400;
-        return {
-          error: {
-            code: "REQUEST_INVALID",
-            message: "Confira os dados enviados.",
-          },
-        };
-      }
-      if (code === "NOT_FOUND") {
-        set.status = 404;
-        return {
-          error: { code: "NOT_FOUND", message: "Rota não encontrada." },
-        };
-      }
-      console.error(
-        JSON.stringify({
-          message: "Erro interno",
-          requestId: ids.get(request),
-        }),
-      );
-      set.status = 500;
-      return {
-        error: {
-          code: "INTERNAL",
-          message: "Não deu para concluir a solicitação.",
-        },
+      const respond = (status: number, key: ErrorCode, fallback: string) => {
+        const { language, message } = errorCopy(
+          request.headers.get("accept-language"),
+          key,
+          fallback,
+        );
+        set.status = status;
+        set.headers["content-language"] = language;
+        set.headers["cache-control"] = "no-store";
+        return { error: { code: key, message } };
       };
+      if (error instanceof AppError)
+        return respond(error.status, error.code, error.message);
+      if (code === "VALIDATION" || code === "PARSE")
+        return respond(400, "REQUEST_INVALID", "Confira os dados enviados.");
+      if (code === "NOT_FOUND")
+        return respond(404, "NOT_FOUND", "Rota não encontrada.");
+      reportError(error, { requestId: ids.get(request) });
+      return respond(500, "INTERNAL", "Não deu para concluir a solicitação.");
     });
   if (origins.length)
     app.use(
@@ -199,24 +283,7 @@ export function makeApp({
           request.headers.get("authorization"),
           billing.webhookAuth,
         );
-        const event = body.event;
-        await db.transaction(async (tx) => {
-          if (!(await recordEvent(tx, event.id)) || event.type === "TEST")
-            return;
-          const targets =
-            event.type === "TRANSFER"
-              ? [
-                  ...(event.transferred_from ?? []),
-                  ...(event.transferred_to ?? []),
-                ]
-              : [event.app_user_id, ...(event.aliases ?? [])];
-          for (const id of [...new Set(targets)].sort()) {
-            if (!id || !/^[a-f\d]{8}(?:-[a-f\d]{4}){3}-[a-f\d]{12}$/i.test(id))
-              continue;
-            const user = await lockUser(tx, id);
-            if (user && !user.isAnonymous) await refresh(tx, id, billing);
-          }
-        });
+        await queueWebhook(db, body.event);
         return { ok: true as const };
       },
       {
@@ -281,11 +348,29 @@ export function makeApp({
         })
         .get(
           "/nutrition/days/:date",
-          ({ auth, params }) => {
+          ({ auth, params, query }) => {
             requireRegistered(auth);
-            return nutritionDay(db, auth.userId, params.date);
+            let zone: string | undefined;
+            try {
+              if (query.zone)
+                zone = new Intl.DateTimeFormat("en", {
+                  timeZone: query.zone,
+                }).resolvedOptions().timeZone;
+            } catch {
+              throw new AppError(
+                422,
+                "INVALID_TIMEZONE",
+                "Fuso horário inválido.",
+              );
+            }
+            return nutritionDay(db, auth.userId, params.date, zone);
           },
-          { params: t.Object({ date: t.String({ format: "date" }) }) },
+          {
+            params: t.Object({ date: t.String({ format: "date" }) }),
+            query: t.Object({
+              zone: t.Optional(t.String({ minLength: 1, maxLength: 80 })),
+            }),
+          },
         )
         .post(
           "/nutrition/profile",
@@ -306,6 +391,7 @@ export function makeApp({
                 maxItems: 8,
               }),
               styles: t.Array(t.String({ maxLength: 40 }), { maxItems: 8 }),
+              autoMealPlan: t.Optional(t.Boolean()),
               consent: t.Literal("v1"),
             }),
           },
@@ -320,8 +406,9 @@ export function makeApp({
         )
         .post(
           "/nutrition/meal-plans/:date",
-          ({ auth, params, body }) => {
+          async ({ auth, params, body }) => {
             requireRegistered(auth);
+            await requirePremium(auth.userId);
             return saveMealPlan(db, auth.userId, params.date, body);
           },
           {
@@ -335,8 +422,54 @@ export function makeApp({
           },
         )
         .post(
-          "/nutrition/meal-photos/analyze",
+          "/nutrition/meal-plans/suggest",
           async ({ auth, body }) => {
+            requireRegistered(auth);
+            await requirePremium(auth.userId);
+            if (mealSelector)
+              await recordConsent(db, auth.userId, "ai_processing", true);
+            const result = await suggestMealPlan(
+              db,
+              auth.userId,
+              body.training,
+              mealSelector,
+              mealSelectorModel,
+            );
+            return {
+              training: result.plan.training,
+              variants: result.plan.variants,
+              source: result.source,
+            };
+          },
+          {
+            body: t.Object({ training: t.Boolean(), consent: t.Literal("v1") }),
+          },
+        )
+        .post("/nutrition/meal-photos/upload-url", async ({ auth, set }) => {
+          requireRegistered(auth);
+          await requirePremium(auth.userId);
+          set.headers["cache-control"] = "private, no-store";
+          if (!mealVision)
+            throw new AppError(
+              503,
+              "NUTRITION_VISION_UNAVAILABLE",
+              "Leitura por foto não configurada.",
+            );
+          return reserveMealPhoto(db, auth.userId, mealPhotoStorage);
+        })
+        .get(
+          "/nutrition/meal-photos/:id",
+          ({ auth, params, set }) => {
+            requireRegistered(auth);
+            set.headers["cache-control"] = "private, no-store";
+            return getMealPhoto(db, auth.userId, params.id);
+          },
+          { params: t.Object({ id: uuid }) },
+        )
+        .post(
+          "/nutrition/meal-photos/analyze",
+          async ({ auth, body, set }) => {
+            set.headers["cache-control"] = "private, no-store";
             requireRegistered(auth);
             const access = await status(db, auth.userId, 0, billing);
             if (!access.premium)
@@ -345,6 +478,22 @@ export function makeApp({
                 "BILLING_PREMIUM_REQUIRED",
                 "Recurso Premium.",
               );
+            if ("storagePath" in body) {
+              if (!mealVision || !mealPhotoStorage)
+                throw new AppError(
+                  503,
+                  "NUTRITION_VISION_UNAVAILABLE",
+                  "Leitura por foto não configurada.",
+                );
+              const analysis = await queueMealPhoto(
+                db,
+                auth.userId,
+                body.storagePath,
+                body.mealSlot,
+              );
+              set.status = 202;
+              return { ...analysis, items: [] };
+            }
             const nutrition = await nutritionDay(
               db,
               auth.userId,
@@ -356,27 +505,117 @@ export function makeApp({
                 "NUTRITION_CONSENT_REQUIRED",
                 "Configure a alimentação antes de analisar uma foto.",
               );
-            return recognizeMeal(body.jpeg, mealVision);
+            return analyzeMealPhoto(
+              db,
+              auth.userId,
+              body.jpeg,
+              mealVision,
+              mealVisionModel,
+            );
           },
           {
-            body: t.Object({
-              jpeg: t.String({
-                minLength: 24,
-                maxLength: 950000,
-                pattern: "^[A-Za-z0-9+/]+={0,2}$",
+            body: t.Union([
+              t.Object({
+                storagePath: t.String({ minLength: 1, maxLength: 100 }),
+                mealSlot: t.String({ minLength: 1, maxLength: 40 }),
+                consent: t.Literal("v1"),
               }),
-              consent: t.Literal("v1"),
-            }),
+              t.Object({
+                jpeg: t.String({
+                  minLength: 24,
+                  maxLength: 950000,
+                  pattern: "^[A-Za-z0-9+/]+={0,2}$",
+                }),
+                consent: t.Literal("v1"),
+              }),
+            ]),
           },
+        )
+        .get(
+          "/nutrition/foods",
+          ({ auth, query }) => {
+            requireRegistered(auth);
+            return searchFoods(db, query.q);
+          },
+          { query: t.Object({ q: t.String({ minLength: 2, maxLength: 80 }) }) },
         )
         .get(
           "/nutrition/foods/barcode/:code",
           ({ auth, params }) => {
             requireRegistered(auth);
-            return barcodeLookup(params.code);
+            return barcodeLookup(db, params.code);
           },
           {
             params: t.Object({ code: t.String({ pattern: "^[0-9]{8,14}$" }) }),
+          },
+        )
+        .get(
+          "/progress/overview",
+          async ({ auth, query, set }) => {
+            requireRegistered(auth);
+            set.headers["cache-control"] = "private, no-store";
+            const zone = query.zone ?? "America/Sao_Paulo";
+            try {
+              new Intl.DateTimeFormat("pt-BR", { timeZone: zone });
+            } catch {
+              throw new AppError(
+                400,
+                "INVALID_TIMEZONE",
+                "Fuso horário inválido.",
+              );
+            }
+            const [plan, history] = await Promise.all([
+              getProgram(db, auth.userId),
+              exportSessions(db, auth.userId),
+            ]);
+            return progressOverview(history, plan?.program, new Date(), zone);
+          },
+          {
+            query: t.Object({
+              zone: t.Optional(t.String({ minLength: 1, maxLength: 80 })),
+            }),
+          },
+        )
+        .get(
+          "/progress/recaps/:month",
+          async ({ auth, params, query, set }) => {
+            requireRegistered(auth);
+            set.headers["cache-control"] = "private, no-store";
+            if (!(await status(db, auth.userId, 0, billing)).premium)
+              throw new AppError(
+                402,
+                "BILLING_PREMIUM_REQUIRED",
+                "Recurso Premium.",
+              );
+            const zone = query.zone ?? defaultRecapZone;
+            try {
+              new Intl.DateTimeFormat("pt-BR", { timeZone: zone });
+            } catch {
+              throw new AppError(
+                400,
+                "INVALID_TIMEZONE",
+                "Fuso horário inválido.",
+              );
+            }
+            const month = `${params.month.slice(0, 4)}-${params.month.slice(4)}`;
+            const saved = await readRecap(db, auth.userId, month, zone);
+            return {
+              recap:
+                saved ??
+                monthlyRecap(
+                  await exportSessions(db, auth.userId),
+                  month,
+                  zone,
+                ),
+            };
+          },
+          {
+            params: t.Object({
+              month: t.String({ pattern: "^[1-9][0-9]{3}(0[1-9]|1[0-2])$" }),
+            }),
+            query: t.Object({
+              zone: t.Optional(t.String({ minLength: 1, maxLength: 80 })),
+            }),
           },
         )
         .get("/progress/photos", ({ auth, set }) => {
@@ -386,8 +625,9 @@ export function makeApp({
         })
         .post(
           "/progress/photos",
-          ({ auth, body }) => {
+          async ({ auth, body }) => {
             requireRegistered(auth);
+            await recordConsent(db, auth.userId, "progress_photos", true);
             return addPhoto(db, auth.userId, body, photoStorage);
           },
           {
@@ -541,7 +781,7 @@ export function makeApp({
           "/social/feed",
           ({ auth, query }) => {
             requireRegistered(auth);
-            return feed(db, auth.userId, query.cursor);
+            return feed(db, auth.userId, query.cursor, socialStorage);
           },
           { query: t.Object({ cursor: t.Optional(uuid) }) },
         )
@@ -549,13 +789,20 @@ export function makeApp({
           "/social/posts",
           ({ auth, body }) => {
             requireRegistered(auth);
-            return publish(db, auth.userId, body);
+            return publish(db, auth.userId, body, textScreening, socialStorage);
           },
           {
             body: t.Object({
-              groupId: uuid,
+              groupId: t.Optional(uuid),
               body: t.String({ maxLength: 500 }),
               sessionId: t.Optional(uuid),
+              jpeg: t.Optional(
+                t.String({
+                  minLength: 8,
+                  maxLength: 980000,
+                  pattern: "^[A-Za-z0-9+/]+={0,2}$",
+                }),
+              ),
             }),
           },
         )
@@ -563,7 +810,7 @@ export function makeApp({
           "/social/posts/:id",
           ({ auth, params }) => {
             requireRegistered(auth);
-            return removePost(db, auth.userId, params.id);
+            return removePost(db, auth.userId, params.id, socialStorage);
           },
           { params: t.Object({ id: uuid }) },
         )
@@ -579,7 +826,13 @@ export function makeApp({
           "/social/posts/:id/comments",
           ({ auth, params, body }) => {
             requireRegistered(auth);
-            return comment(db, auth.userId, params.id, body.body);
+            return comment(
+              db,
+              auth.userId,
+              params.id,
+              body.body,
+              textScreening,
+            );
           },
           {
             params: t.Object({ id: uuid }),
@@ -610,15 +863,114 @@ export function makeApp({
             body: t.Object({ commentId: t.Optional(uuid) }),
           },
         )
+        .get(
+          "/social/groups/:id/moderation",
+          ({ auth, params, set }) => {
+            requireRegistered(auth);
+            set.headers["cache-control"] = "private, no-store";
+            return moderationQueue(db, auth.userId, params.id);
+          },
+          { params: t.Object({ id: uuid }) },
+        )
+        .post(
+          "/social/groups/:id/moderation",
+          ({ auth, params, body }) => {
+            requireRegistered(auth);
+            return reviewReports(
+              db,
+              auth.userId,
+              params.id,
+              body.postId,
+              body.targetId,
+              body.decision,
+            );
+          },
+          {
+            params: t.Object({ id: uuid }),
+            body: t.Object({
+              postId: uuid,
+              targetId: uuid,
+              decision: literals(["hide", "keep"]),
+            }),
+          },
+        )
+        .post(
+          "/social/posts/:id/block-author",
+          ({ auth, params, body }) => {
+            requireRegistered(auth);
+            return blockAuthor(db, auth.userId, params.id, body.commentId);
+          },
+          {
+            params: t.Object({ id: uuid }),
+            body: t.Object({ commentId: t.Optional(uuid) }),
+          },
+        )
+        .get("/social/profile", ({ auth }) => {
+          requireRegistered(auth);
+          return myProfile(db, auth.userId);
+        })
+        .put(
+          "/social/profile",
+          ({ auth, body }) => {
+            requireRegistered(auth);
+            return saveProfile(db, auth.userId, body);
+          },
+          {
+            body: t.Object({
+              handle: t.String({ pattern: handlePattern }),
+              displayName: t.String({ minLength: 2, maxLength: 40 }),
+              public: t.Boolean(),
+              autoPostRecords: t.Optional(t.Boolean()),
+            }),
+          },
+        )
+        .get(
+          "/social/profiles/:handle",
+          ({ auth, params }) => {
+            requireRegistered(auth);
+            return findProfile(db, auth.userId, params.handle);
+          },
+          { params: t.Object({ handle: t.String({ maxLength: 20 }) }) },
+        )
+        .put(
+          "/social/follows/:handle",
+          ({ auth, params, body }) => {
+            requireRegistered(auth);
+            return follow(db, auth.userId, params.handle, body.active);
+          },
+          {
+            params: t.Object({ handle: t.String({ maxLength: 20 }) }),
+            body: t.Object({ active: t.Boolean() }),
+          },
+        )
+        .get("/social/blocks", ({ auth, set }) => {
+          requireRegistered(auth);
+          set.headers["cache-control"] = "private, no-store";
+          return listBlocks(db, auth.userId);
+        })
+        .delete(
+          "/social/blocks/:id",
+          ({ auth, params }) => {
+            requireRegistered(auth);
+            return unblock(db, auth.userId, params.id);
+          },
+          { params: t.Object({ id: uuid }) },
+        )
         .get("/social/groups", ({ auth }) => {
           requireRegistered(auth);
           return listGroups(db, auth.userId);
         })
         .post(
           "/social/groups",
-          ({ auth, body }) => {
+          async ({ auth, body }) => {
             requireRegistered(auth);
-            return createGroup(db, auth.userId, body);
+            const { suggestToGym, ...group } = body;
+            const gymName = suggestToGym
+              ? ((await db.transaction((tx) =>
+                  activeGymName(tx, auth.userId),
+                )) ?? "")
+              : undefined;
+            return createGroup(db, auth.userId, { ...group, gymName });
           },
           {
             body: t.Object({
@@ -632,7 +984,43 @@ export function makeApp({
                 maxLength: 40,
                 pattern: "\\S.*\\S",
               }),
-              target: t.Integer({ minimum: 1, maximum: 30 }),
+              target: t.Integer({ minimum: 1, maximum: 10_000_000 }),
+              metric: t.Optional(literals(["sessions", "volume_kg", "prs"])),
+              suggestToGym: t.Optional(t.Boolean()),
+            }),
+          },
+        )
+        .get("/social/groups/suggested", async ({ auth, set }) => {
+          requireRegistered(auth);
+          set.headers["cache-control"] = "private, no-store";
+          const gymName = await db.transaction((tx) =>
+            activeGymName(tx, auth.userId),
+          );
+          return suggestedGroups(db, auth.userId, gymName);
+        })
+        .post(
+          "/social/groups/:id/join-suggested",
+          async ({ auth, params, body }) => {
+            requireRegistered(auth);
+            const gymName = await db.transaction((tx) =>
+              activeGymName(tx, auth.userId),
+            );
+            return joinSuggestedGroup(
+              db,
+              auth.userId,
+              params.id,
+              body.alias,
+              gymName,
+            );
+          },
+          {
+            params: t.Object({ id: uuid }),
+            body: t.Object({
+              alias: t.String({
+                minLength: 2,
+                maxLength: 40,
+                pattern: "\\S.*\\S",
+              }),
             }),
           },
         )
@@ -698,44 +1086,165 @@ export function makeApp({
             }),
           },
         )
+        .post(
+          "/me/devices",
+          ({ auth, body }) => {
+            requireRegistered(auth);
+            return registerDevice(db, auth.userId, body);
+          },
+          {
+            body: t.Object({
+              token: t.String({
+                pattern:
+                  "^(Exponent|Expo)PushToken\\[[A-Za-z0-9_-]{10,200}\\]$",
+              }),
+              platform: literals(["ios", "android"]),
+              appVersion: t.String({ minLength: 1, maxLength: 30 }),
+              timeZone: t.String({ minLength: 1, maxLength: 80 }),
+              locale: t.Optional(
+                t.Union([t.Literal("pt-BR"), t.Literal("en"), t.Literal("es")]),
+              ),
+            }),
+          },
+        )
+        .delete(
+          "/me/devices/:id",
+          ({ auth, params }) => removeDevice(db, auth.userId, params.id),
+          { params: t.Object({ id: uuid }) },
+        )
+        .get("/me/consents", ({ auth, set }) => {
+          set.headers["cache-control"] = "private, no-store";
+          return listConsents(db, auth.userId);
+        })
+        .post(
+          "/me/consents",
+          ({ auth, body }) =>
+            db.transaction(async (tx) => {
+              await lockUser(tx, auth.userId);
+              await recordConsent(
+                tx,
+                auth.userId,
+                body.purpose,
+                body.granted,
+                body.version,
+              );
+              if (!body.granted && body.purpose === "health_data")
+                await revokeHealthData(tx, auth.userId);
+              if (!body.granted && body.purpose === "progress_photos")
+                await deleteUserPhotos(tx, auth.userId, photoStorage);
+              return listConsents(tx, auth.userId);
+            }),
+          {
+            body: t.Object({
+              purpose: literals(consentPurposes),
+              granted: t.Boolean(),
+              version: t.Literal("v1"),
+            }),
+          },
+        )
         .post("/me/export", async ({ auth, set }) => {
           requireRegistered(auth);
           set.headers["cache-control"] = "no-store";
-          const [
-            plan,
-            training,
-            alimentacao,
-            academias,
-            grupos,
-            assinatura,
-            medidas,
-          ] = await Promise.all([
-            getProgram(db, auth.userId),
-            exportSessions(db, auth.userId),
-            exportNutrition(db, auth.userId),
-            listGyms(db, auth.userId),
-            listGroups(db, auth.userId),
-            status(db, auth.userId, 0, billing),
-            listWeights(db, auth.userId),
-          ]);
-          return makeArchive({
-            conta: { id: auth.userId },
-            plano: plan ?? null,
-            treinos: training,
-            alimentacao,
-            medidas,
-            fotos: await photoMetadata(db, auth.userId),
-            academias: academias.items,
-            grupos: grupos.items,
-            assinatura,
+          const job = await db.transaction(async (tx) => {
+            await lockUser(tx, auth.userId);
+            return requestExport(tx, auth.userId);
           });
+          set.status = 202;
+          return job;
         })
+        .get(
+          "/me/exports/:id",
+          async ({ auth, params, set }) => {
+            requireRegistered(auth);
+            set.headers["cache-control"] = "private, no-store";
+            const row = await getExport(db, auth.userId, params.id);
+            const ready =
+              row.status === "ready" &&
+              row.path &&
+              row.expiresAt &&
+              row.expiresAt.getTime() > Date.now();
+            if (ready && !exportStorage)
+              throw new AppError(
+                503,
+                "ACCOUNT_EXPORT_UNAVAILABLE",
+                "A exportação está indisponível.",
+              );
+            return {
+              id: row.id,
+              status: ready
+                ? "ready"
+                : row.status === "ready"
+                  ? "expired"
+                  : row.status,
+              expiresAt: row.expiresAt?.toISOString() ?? null,
+              url:
+                ready && exportStorage && row.path
+                  ? await exportStorage.sign(row.path)
+                  : null,
+            };
+          },
+          { params: t.Object({ id: uuid }) },
+        )
         .delete("/me", ({ auth }) => {
           requireRegistered(auth);
-          return deleteAccount(db, auth.userId, authAdmin, apple, (tx, id) =>
-            deleteUserPhotos(tx, id, photoStorage),
+          return deleteAccount(
+            db,
+            auth.userId,
+            authAdmin,
+            apple,
+            async (tx, id) => {
+              await deleteUserPhotos(tx, id, photoStorage);
+              await deleteUserPostMedia(tx, id, socialStorage);
+              await scheduleMealPhotoDeletion(tx, id);
+              await scheduleExportDeletion(tx, id);
+            },
           );
         })
+        .post(
+          "/gyms/:id/stack-scans",
+          async ({ auth, params, body, set }) => {
+            requireRegistered(auth);
+            set.headers["cache-control"] = "private, no-store";
+            if (!(await ownsGym(db, auth.userId, params.id)))
+              throw new AppError(
+                404,
+                "GYM_NOT_FOUND",
+                "Academia não encontrada.",
+              );
+            assertStackPhoto(body.jpeg);
+            if (!stackVision) return readStack(body.jpeg, stackVision);
+            const reserved = await db.transaction(async (tx) => {
+              await lockUser(tx, auth.userId);
+              await recordConsent(tx, auth.userId, "ai_processing", true);
+              return reserveAiCall(
+                tx,
+                auth.userId,
+                "stack_scan",
+                stackVisionModel,
+              );
+            });
+            if (!reserved)
+              throw new AppError(
+                429,
+                "GYM_SCAN_LIMIT",
+                "Você atingiu o limite diário de leituras. Informe as cargas manualmente ou tente amanhã.",
+              );
+            return trackAiCall(db, reserved, () =>
+              readStack(body.jpeg, stackVision),
+            );
+          },
+          {
+            params: t.Object({ id: uuid }),
+            body: t.Object({
+              jpeg: t.String({
+                minLength: 24,
+                maxLength: 950000,
+                pattern: "^[A-Za-z0-9+/]+={0,2}$",
+              }),
+              consent: t.Literal("v1"),
+            }),
+          },
+        )
         .get("/gyms", ({ auth }) => {
           requireRegistered(auth);
           return listGyms(db, auth.userId);
@@ -757,6 +1266,26 @@ export function makeApp({
           { params: t.Object({ id: uuid }), body: gymBody },
         )
         .post(
+          "/gyms/nearby",
+          ({ auth, body, set }) => {
+            requireRegistered(auth);
+            set.headers["cache-control"] = "private, no-store";
+            return nearbyGym(db, auth.userId, body);
+          },
+          { body: coordinates },
+        )
+        .put(
+          "/gyms/:id/location",
+          ({ auth, params, body }) => {
+            requireRegistered(auth);
+            return setGymLocation(db, auth.userId, params.id, body.location);
+          },
+          {
+            params: t.Object({ id: uuid }),
+            body: t.Object({ location: t.Nullable(coordinates) }),
+          },
+        )
+        .post(
           "/gyms/:id/activate",
           ({ auth, params }) => {
             requireRegistered(auth);
@@ -776,30 +1305,28 @@ export function makeApp({
           "/gamification/summary",
           async ({ auth, query }) => {
             requireRegistered(auth);
-            const zone = query.timeZone ?? "America/Sao_Paulo";
-            try {
-              new Intl.DateTimeFormat("pt-BR", { timeZone: zone });
-            } catch {
-              throw new AppError(
-                400,
-                "INVALID_TIMEZONE",
-                "Fuso horário inválido.",
-              );
-            }
-            const [plan, history] = await Promise.all([
-              getProgram(db, auth.userId),
-              exportSessions(db, auth.userId),
-            ]);
-            return achievements(
-              history,
-              plan?.profile.days.length ?? 3,
-              new Date(),
-              zone,
+            return gamificationSummary(
+              db,
+              auth.userId,
+              query.timeZone ?? "America/Sao_Paulo",
             );
           },
           {
             query: t.Object({
               timeZone: t.Optional(t.String({ maxLength: 60 })),
+            }),
+          },
+        )
+        .post(
+          "/gamification/streak-freezes/use",
+          ({ auth, body }) => {
+            requireRegistered(auth);
+            return useProtection(db, auth.userId, body.timeZone, body.week);
+          },
+          {
+            body: t.Object({
+              timeZone: t.String({ minLength: 1, maxLength: 60 }),
+              week: t.String({ format: "date" }),
             }),
           },
         )
@@ -841,8 +1368,25 @@ export function makeApp({
                   "Sessão anônima não encontrada.",
                 );
               }
-              const result = await claimProgram(tx, anon.userId, auth.userId);
+              if (
+                body.strategy === "use_new" &&
+                (await hasActiveSession(tx, auth.userId))
+              )
+                throw new AppError(
+                  409,
+                  "TRAINING_IN_PROGRESS",
+                  "Finalize o treino em andamento antes de trocar de plano.",
+                );
+              const result = await claimProgram(
+                tx,
+                anon.userId,
+                auth.userId,
+                body.strategy,
+              );
+              if (result.replaced)
+                await adoptProfileGym(tx, auth.userId, result.profile);
               await markClaimed(tx, anon.userId);
+              await transferConsents(tx, anon.userId, auth.userId);
               return { ...result.program, profile: result.profile };
             });
           },
@@ -852,14 +1396,18 @@ export function makeApp({
                 minLength: 1,
                 maxLength: 12000,
               }),
+              strategy: t.Optional(literals(["keep_existing", "use_new"])),
             }),
           },
         )
         .post(
           "/onboarding",
-          ({ auth, body }) => {
+          async ({ auth, body }) => {
             const { healthConsent, ...input } = body;
-            return saveProgram(db, auth, input, healthConsent);
+            const result = await saveProgram(db, auth, input, healthConsent);
+            if (healthConsent)
+              await recordConsent(db, auth.userId, "health_data", true);
+            return result;
           },
           { body: onboardingBody },
         )
@@ -874,6 +1422,54 @@ export function makeApp({
             body: t.Object({ answer: literals(responses) }),
           },
         )
+        .get("/catalog/creator-plans", () => ({
+          items: creatorPlans.map(({ days: _, ...plan }) => plan),
+        }))
+        .get(
+          "/catalog/creator-plans/:id",
+          ({ params }) => {
+            const plan = creatorPlans.find((item) => item.id === params.id);
+            if (!plan)
+              throw new AppError(
+                404,
+                "CREATOR_PLAN_NOT_FOUND",
+                "Plano não encontrado.",
+              );
+            return {
+              ...plan,
+              days: plan.days.map((day) => ({
+                title: day.title,
+                focus: day.focus,
+                exercises: day.slots.map((slot) => ({
+                  ...slot,
+                  name:
+                    exercises.find((item) => item.id === slot.exerciseId)
+                      ?.name ?? slot.exerciseId,
+                })),
+              })),
+            };
+          },
+          { params: t.Object({ id: t.String({ maxLength: 60 }) }) },
+        )
+        .post(
+          "/program/from-creator-plan/:id",
+          ({ auth, params }) => {
+            requireRegistered(auth);
+            return db.transaction(async (tx) => {
+              await lockUser(tx, auth.userId);
+              if (!(await status(tx, auth.userId, 0, billing)).premium)
+                throw new AppError(
+                  402,
+                  "BILLING_PREMIUM_REQUIRED",
+                  "Recurso Premium.",
+                );
+              return startCreatorPlan(tx, auth.userId, params.id, (work) =>
+                hasActiveSession(work, auth.userId),
+              );
+            });
+          },
+          { params: t.Object({ id: t.String({ maxLength: 60 }) }) },
+        )
         .get("/program", async ({ auth }) => {
           const result = await getProgram(db, auth.userId);
           return {
@@ -884,26 +1480,19 @@ export function makeApp({
         })
         .get(
           "/catalog/exercises",
-          ({ query }) => {
-            const normal = (s: string) =>
-              s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().trim();
-            const items = exercises.filter(
-              (item) =>
-                (!query.q || normal(item.name).includes(normal(query.q))) &&
-                (!query.muscle || normal(item.muscle) === normal(query.muscle)),
-            );
-            const cursor = query.cursor ?? 0;
-            const limit = query.limit ?? 30;
-            return {
-              items: items.slice(cursor, cursor + limit),
-              nextCursor:
-                cursor + limit < items.length ? String(cursor + limit) : null,
-            };
+          async ({ query, auth }) => {
+            if (!query.onlyMyGym) return searchExercises(query);
+            const profile = (await getProgram(db, auth.userId))?.profile;
+            return profile
+              ? searchExercises(query, profile)
+              : { items: [], nextCursor: null };
           },
           {
             query: t.Object({
               q: t.Optional(t.String({ maxLength: 120 })),
               muscle: t.Optional(t.String({ maxLength: 40 })),
+              equipment: t.Optional(literals(equipment)),
+              onlyMyGym: t.Optional(t.BooleanString()),
               limit: t.Optional(t.Numeric({ minimum: 1, maximum: 100 })),
               cursor: t.Optional(t.Numeric({ minimum: 0, maximum: 1000 })),
             }),
@@ -922,6 +1511,24 @@ export function makeApp({
             return result;
           },
           { params: t.Object({ id: t.String({ maxLength: 70 }) }) },
+        )
+        .get("/catalog/muscles", () => ({ items: muscleGroups }))
+        .get("/catalog/methodology", () => ({ items: methodologyStudies }))
+        .get(
+          "/catalog/methodology/:slug",
+          ({ params }) => {
+            const study = methodologyStudies.find(
+              (item) => item.slug === params.slug,
+            );
+            if (!study)
+              throw new AppError(
+                404,
+                "METHODOLOGY_NOT_FOUND",
+                "Princípio não encontrado.",
+              );
+            return study;
+          },
+          { params: t.Object({ slug: t.String({ maxLength: 40 }) }) },
         )
         .get("/catalog/equipment-types", () => ({ items: equipment }))
         .get("/billing/status", async ({ auth }) => {
@@ -983,19 +1590,36 @@ export function makeApp({
         )
         .post(
           "/training/sessions/:id/summary",
-          ({ auth, params }) => {
+          async ({ auth, params, set, request }) => {
             requireRegistered(auth);
-            return requestWorkoutSummary(
+            await recordConsent(db, auth.userId, "ai_processing", true);
+            const result = await requestWorkoutSummary(
               db,
               auth.userId,
               params.id,
               summaryWriter,
+              preferredLanguage(request.headers.get("accept-language")),
             );
+            if (result.status === "processing") set.status = 202;
+            return result;
           },
           {
             params: t.Object({ id: uuid }),
             body: t.Object({ consent: t.Literal("v1") }),
           },
+        )
+        .get(
+          "/training/records",
+          async ({ auth, query }) => {
+            requireRegistered(auth);
+            return {
+              items: trainingRecords(
+                await exportSessions(db, auth.userId),
+                query.gymId,
+              ),
+            };
+          },
+          { query: t.Object({ gymId: t.Optional(uuid) }) },
         )
         .get("/training/sessions", ({ auth }) => {
           requireRegistered(auth);
@@ -1010,13 +1634,15 @@ export function makeApp({
               auth.userId,
               body.clientId,
               body.durationMin,
-              async (tx) =>
-                assertQuota(
+              async (tx) => {
+                const access = await assertQuota(
                   tx,
                   auth.userId,
                   await quotaUsed(tx, auth.userId),
                   billing,
-                ),
+                );
+                return { ...access, gymId: await activeGymId(tx, auth.userId) };
+              },
             );
           },
           { body: startBody },

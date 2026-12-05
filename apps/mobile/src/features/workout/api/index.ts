@@ -3,7 +3,9 @@ import { expireSession } from "@rigor/domain/session-lifetime";
 import type { OnboardingInput, TrainingDay } from "@rigor/shared-types";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useEffect } from "react";
+import { track } from "../../../lib/analytics";
 import { backendEnabled } from "../../../lib/supabase";
+import { localGyms } from "../../profile/gyms";
 import { adjusted, id, workouts } from "../store";
 
 export function useStartWorkout() {
@@ -30,11 +32,15 @@ export function useStartWorkout() {
         : {
             id: sessionId,
             startedAt: new Date().toISOString(),
+            gymId:
+              localGyms.getState().items.find((gym) => gym.active)?.id ??
+              "initial",
             day: adjusted(day, duration, profile.plates),
             entries: [],
             efforts: {},
             pain: [],
           };
+      track("workout_started", { connected: backendEnabled });
       workouts.setState({
         active: {
           session,
@@ -42,6 +48,7 @@ export function useStartWorkout() {
             equipment: profile.equipment,
             injuries: profile.injuries,
             plates: profile.plates,
+            stacks: profile.stacks,
           },
           queue: [],
           remote: backendEnabled,
@@ -103,8 +110,14 @@ export function useWorkoutSync() {
               ? state.history.filter((item) => item.id !== server.id)
               : state.history,
         });
-        if (server.completedAt)
+        if (server.completedAt) {
           void cache.invalidateQueries({ queryKey: ["billing", "status"] });
+          void cache.invalidateQueries({ queryKey: ["gamification"] });
+          void cache.invalidateQueries({ queryKey: ["recap"] });
+          void cache.invalidateQueries({ queryKey: ["training-records"] });
+          void cache.invalidateQueries({ queryKey: ["progress-overview"] });
+          void cache.invalidateQueries({ queryKey: ["nutrition"] });
+        }
       } catch {
         workouts.setState({
           syncError: "Treino salvo neste aparelho. Sincronização pendente.",

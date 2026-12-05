@@ -1,0 +1,1 @@
+ALTER TABLE "workout_summaries" ADD COLUMN "locale" text DEFAULT 'pt-BR' NOT NULL;

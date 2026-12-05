@@ -1,0 +1,13 @@
+{
+  "version": 1,
+  "loops": [
+    {
+      "lane": "terminar-o-escopo-atual",
+      "runTag": "run-20261127-140323",
+      "mode": "dev",
+      "status": "paused",
+      "startedAt": "2026-11-27T14:03:23.940Z",
+      "stateDir": ".multiloop/active/terminar-o-escopo-atual/run-20261127-140323"
+    }
+  ]
+}

@@ -4,6 +4,33 @@ import {
   type NutritionProfile,
   sumMeals,
 } from "./nutrition";
+import { localDate, offsetDate } from "./nutrition-review";
+
+export function scheduledMealPlanDate(now: Date, timeZone: string) {
+  const hour = Number(
+    new Intl.DateTimeFormat("en-GB", {
+      timeZone,
+      hour: "2-digit",
+      hourCycle: "h23",
+    }).format(now),
+  );
+  return hour >= 20 ? offsetDate(localDate(now, timeZone), 1) : null;
+}
+
+export function shouldSuggestPostWorkoutDinner(
+  trainingDay: boolean,
+  workoutCompleted: boolean,
+  loggedSlots: readonly string[],
+) {
+  return trainingDay && workoutCompleted && !loggedSlots.includes("Jantar");
+}
+
+export function isMealPlanTrainingDay(
+  day: string,
+  trainingDays: readonly number[],
+) {
+  return trainingDays.includes(new Date(`${day}T00:00:00Z`).getUTCDay() || 7);
+}
 
 type Food = {
   id: string;
@@ -192,4 +219,62 @@ export function shoppingList(plans: readonly MealPlan[]) {
       a.category.localeCompare(b.category, "pt-BR") ||
       a.name.localeCompare(b.name, "pt-BR"),
   );
+}
+/** Every pre-validated option per slot, with its deviation from the slot share of the target (lower is closer). */
+export function mealOptions(
+  profile: NutritionProfile,
+  target: Macros,
+  training: boolean,
+) {
+  const plans = [0, 1, 2, 3].map((variant) =>
+    mealPlan(profile, target, training, Array(6).fill(variant)),
+  );
+  const weights =
+    plans[0]?.meals.map((meal) =>
+      meal.slot === "Almoço" || meal.slot === "Jantar" ? 2 : 1,
+    ) ?? [];
+  const total = weights.reduce((sum, value) => sum + value, 0) || 1;
+  return (plans[0]?.meals ?? []).map((meal, slotIndex) => ({
+    slot: meal.slot,
+    options: plans.map((plan, option) => {
+      const chosen = plan.meals[slotIndex] ?? meal;
+      const share = (weights[slotIndex] ?? 1) / total;
+      const deviation =
+        Math.abs(chosen.kcal - target.kcal * share) /
+          Math.max(1, target.kcal * share) +
+        Math.abs(chosen.protein - target.protein * share) /
+          Math.max(1, target.protein * share);
+      return {
+        option,
+        items: chosen.items.map((item) => item.name),
+        deviation: Math.round(deviation * 1000) / 1000,
+      };
+    }),
+  }));
+}
+/** Uses the selector's choice per slot only when it is a listed option and the resulting day stays on target. */
+export function chooseMealPlan(
+  profile: NutritionProfile,
+  target: Macros,
+  training: boolean,
+  picked?: readonly number[],
+) {
+  const options = mealOptions(profile, target, training);
+  const best = options.map(
+    (slot) =>
+      [...slot.options].sort((a, b) => a.deviation - b.deviation)[0]?.option ??
+      0,
+  );
+  if (
+    picked &&
+    picked.length === options.length &&
+    picked.every((value) => Number.isInteger(value) && value >= 0 && value <= 3)
+  ) {
+    const plan = mealPlan(profile, target, training, picked);
+    if (plan.closeToTarget) return { plan, source: "selected" as const };
+  }
+  return {
+    plan: mealPlan(profile, target, training, best),
+    source: "deterministic" as const,
+  };
 }

@@ -1,13 +1,15 @@
-import { makeProgram } from "@rigor/domain";
+import { rebuildProgram } from "@rigor/domain/creator-plans";
 import {
   adaptInjuries,
   type InjuryResponse,
   injuryInterval,
 } from "@rigor/domain/injury";
+import { format } from "@rigor/i18n";
 import { regions } from "@rigor/shared-types";
 import { router, useLocalSearchParams } from "expo-router";
 import { useState } from "react";
 import { api } from "../../../lib/api";
+import { copy } from "../../../lib/i18n";
 import { backendEnabled } from "../../../lib/supabase";
 import {
   Button,
@@ -21,20 +23,12 @@ import {
 import { onboarding } from "../../onboarding";
 import { workouts } from "../../workout";
 
-const options = [
-  [
-    "better",
-    "Melhorou bastante",
-    "Se houver um exercício compatível, voltamos aos poucos com uma carga menor.",
-  ],
-  ["same", "Igual", "Mantemos as adaptações por mais duas semanas."],
-  [
-    "worse",
-    "Piorou",
-    "Evitamos movimentos relacionados. Procure avaliação profissional.",
-  ],
-  ["resolved", "Não dói mais", "Remove a restrição para os próximos treinos."],
-] as const;
+const t = copy.injury;
+const options = (["better", "same", "worse", "resolved"] as const).map(
+  (id, i) => [id, t.options[i]?.[0] ?? id, t.options[i]?.[1] ?? ""] as const,
+);
+const regionName = (region: (typeof regions)[number]) =>
+  copy.onboarding.regions[regions.indexOf(region)] ?? region;
 export function InjuryCheckin() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const profile = onboarding((s) => s.profile);
@@ -57,22 +51,18 @@ export function InjuryCheckin() {
           .checkins.post({ answer });
         if (result.error || !result.data || !("program" in result.data))
           throw new Error(
-            result.status === 409
-              ? "Finalize o treino em andamento ou aguarde o próximo check-in."
-              : "Não deu para salvar o check-in.",
+            result.status === 409 ? t.finishOrWait : t.saveFailed,
           );
         onboarding.getState().finish(result.data.program, result.data.profile);
       } else {
         const active = workouts.getState().active?.session;
         if (active && !active.completedAt && !active.abandonedAt)
-          throw new Error("Finalize o treino em andamento antes de responder.");
+          throw new Error(t.finishFirst);
         if (
           injury.lastCheckInAt &&
           Date.now() - Date.parse(injury.lastCheckInAt) < injuryInterval
         )
-          throw new Error(
-            "O próximo check-in abre duas semanas após a última resposta.",
-          );
+          throw new Error(t.tooSoon);
         const injuries = adaptInjuries(profile, injury.region, answer).map(
           (item) =>
             item.region === injury.region
@@ -86,48 +76,45 @@ export function InjuryCheckin() {
           .finish(
             answer === "same" && currentProgram
               ? currentProgram
-              : makeProgram(updated),
+              : rebuildProgram(currentProgram, updated),
             updated,
           );
       }
       back();
     } catch (err) {
-      setError(
-        err instanceof Error ? err.message : "Não deu para salvar o check-in.",
-      );
+      setError(err instanceof Error ? err.message : t.saveFailed);
     } finally {
       setBusy(false);
     }
   };
   return (
     <Screen
-      header={<Header back={back}>Check-in</Header>}
+      header={<Header back={back}>{t.title}</Header>}
       footer={
         injury ? (
           <Button
-            label={busy ? "Salvando…" : "Salvar"}
+            label={busy ? t.saving : t.save}
             disabled={!answer || busy}
             onPress={() => void save()}
           />
         ) : undefined
       }
     >
-      <Label tone="accent">A cada 2 semanas</Label>
+      <Label tone="accent">{t.cadence}</Label>
       {injury ? (
         <>
           <Display size={40}>
-            Como está a região: {injury.region}
-            {injury.side === "right"
-              ? " (direita)"
-              : injury.side === "left"
-                ? " (esquerda)"
-                : ""}
-            ?
+            {format(t.question, {
+              region: regionName(injury.region),
+              side:
+                injury.side === "right"
+                  ? t.right
+                  : injury.side === "left"
+                    ? t.left
+                    : "",
+            })}
           </Display>
-          <Text tone="muted">
-            Seu relato ajusta a seleção de exercícios. Não substitui avaliação
-            profissional.
-          </Text>
+          <Text tone="muted">{t.disclaimer}</Text>
           {options.map(([id, title, description]) => (
             <Option
               key={id}
@@ -139,7 +126,7 @@ export function InjuryCheckin() {
           ))}
         </>
       ) : (
-        <Text tone="muted">Nenhuma restrição encontrada.</Text>
+        <Text tone="muted">{t.none}</Text>
       )}
       {error && (
         <Text tone="warning" accessibilityRole="alert">

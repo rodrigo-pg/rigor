@@ -1,5 +1,6 @@
 import { and, asc, eq, lte } from "drizzle-orm";
 import type { Db, Tx } from "./db";
+import { reportEvent } from "./observability";
 import { jobs, outbox, processedEvents } from "./work-schema";
 
 type NewEvent = Pick<
@@ -24,8 +25,7 @@ type Dead = (entry: {
   attempts: number;
 }) => void;
 const delay = (attempts: number) => 60_000 * 2 ** Math.min(attempts - 1, 10);
-const reportDead: Dead = (entry) =>
-  console.error(JSON.stringify({ event: "worker_dead", ...entry }));
+const reportDead: Dead = (entry) => reportEvent("worker_dead", entry);
 export async function publish(tx: Tx, event: NewEvent) {
   await tx
     .insert(outbox)

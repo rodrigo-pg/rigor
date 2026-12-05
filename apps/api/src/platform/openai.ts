@@ -1,17 +1,28 @@
 import { z } from "zod";
+import { openAiJson } from "./ai-usage";
+import { prompts } from "./prompts";
 
 const format = z.object({
   headline: z.string().trim().min(1).max(40),
   body: z.string().trim().min(1).max(320),
 });
 export type WorkoutCopy = z.infer<typeof format>;
-export type SummaryWriter = (facts: {
-  exerciseCount: number;
-  setCount: number;
-  volumeKg: number;
-}) => Promise<WorkoutCopy>;
+export type SummaryLanguage = "pt-BR" | "en" | "es";
+const languageNames: Record<SummaryLanguage, string> = {
+  "pt-BR": "português do Brasil (pt-BR)",
+  en: "inglês (en)",
+  es: "espanhol (es)",
+};
+export type SummaryWriter = (
+  facts: {
+    exerciseCount: number;
+    setCount: number;
+    volumeKg: number;
+  },
+  language?: SummaryLanguage,
+) => Promise<WorkoutCopy>;
 export function openAiSummary(apiKey: string, model: string): SummaryWriter {
-  return async (facts) => {
+  return async (facts, language = "pt-BR") => {
     const response = await fetch("https://api.openai.com/v1/responses", {
       method: "POST",
       headers: {
@@ -26,8 +37,10 @@ export function openAiSummary(apiKey: string, model: string): SummaryWriter {
         input: [
           {
             role: "developer",
-            content:
-              "Escreva em pt-BR, direto. Resuma apenas o que foi registrado. Não infira recordes, estado de saúde, progresso ou prescrição. Omita números do texto: eles já aparecem na tela.",
+            content: prompts.workout_summary.instructions.replace(
+              "{language}",
+              languageNames[language],
+            ),
           },
           { role: "user", content: JSON.stringify(facts) },
         ],
@@ -62,7 +75,7 @@ export function openAiSummary(apiKey: string, model: string): SummaryWriter {
           }),
         ),
       })
-      .parse(await response.json());
+      .parse(await openAiJson(response));
     const content = parsed.output
       .flatMap((part) => part.content ?? [])
       .find((part) => part.type === "output_text")?.text;

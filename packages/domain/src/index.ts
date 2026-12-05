@@ -8,6 +8,8 @@ import type {
   Program,
   Session,
 } from "@rigor/shared-types";
+import { libraryExercises } from "./exercise-library";
+import { roundStack, stackLoads } from "./stack";
 
 export const e1rm = (load: number, reps: number, rir = 0) =>
   load * (1 + (reps + rir) / 30);
@@ -250,6 +252,7 @@ export const exercises: Exercise[] = [
     "Ajuste os travamentos antes da série.",
     "Desça de forma controlada.",
   ),
+  ...libraryExercises,
 ];
 export function canUse(
   ex: Exercise,
@@ -281,8 +284,10 @@ export function warmupSets(
   const round = (load: number) =>
     kind === "bar"
       ? plates(load, inventory).loadKg
-      : Math.floor(load / (kind === "stack" ? 5 : 2)) *
-        (kind === "stack" ? 5 : 2);
+      : kind === "stack" && item.stackKg?.length
+        ? roundStack(load, item.stackKg)
+        : Math.floor(load / (kind === "stack" ? 5 : 2)) *
+          (kind === "stack" ? 5 : 2);
   const ramps = [
     { loadKg: round(item.loadKg * 0.5), reps: 5 },
     { loadKg: round(item.loadKg * 0.75), reps: 3 },
@@ -346,6 +351,38 @@ const patterns: Record<string, string[]> = {
   Puxar: ["pull", "pull", "hinge", "curl"],
   Pernas: ["squat", "hinge", "squat", "calf"],
 };
+export function startingPrescription(
+  ex: Exercise,
+  input: Pick<OnboardingInput, "lifts" | "injuries" | "plates" | "stacks">,
+  slot: Pick<Prescription, "role" | "sets" | "reps" | "restSec">,
+): Prescription {
+  const baseline = Object.entries(input.lifts).find(
+    ([id]) => id === ex.id,
+  )?.[1];
+  const target = baseline
+    ? e1rm(baseline.loadKg, baseline.reps) / (1 + (slot.reps + 3) / 30)
+    : ex.loadKind === "bar"
+      ? 20
+      : ex.loadKind === "body"
+        ? 0
+        : 2;
+  const trial = input.injuries.some(
+    (injury) => injury.trialExerciseId === ex.id,
+  );
+  const safeTarget = trial ? target * 0.7 : target;
+  const loadKg =
+    ex.loadKind === "bar"
+      ? plates(safeTarget, input.plates).loadKg
+      : roundStack(Math.floor(safeTarget), stackLoads(ex, input.stacks) ?? []);
+  return {
+    exercise: ex,
+    ...slot,
+    loadKg,
+    stackKg: stackLoads(ex, input.stacks),
+    ruleId: trial ? "injury_trial" : "first_session",
+    ...(trial ? { rir: 3 } : {}),
+  };
+}
 export function makeProgram(input: OnboardingInput): Program {
   const beginner =
     input.experience === "new" || input.experience === "beginner";
@@ -400,34 +437,14 @@ export function makeProgram(input: OnboardingInput): Program {
               : role === "secondary"
                 ? 10
                 : 12;
-        const baseline = Object.entries(input.lifts).find(
-          ([id]) => id === ex.id,
-        )?.[1];
-        const target = baseline
-          ? e1rm(baseline.loadKg, baseline.reps) / (1 + (reps + 3) / 30)
-          : ex.loadKind === "bar"
-            ? 20
-            : ex.loadKind === "body"
-              ? 0
-              : 2;
-        const trial = input.injuries.some(
-          (injury) => injury.trialExerciseId === ex.id,
+        selected.push(
+          startingPrescription(ex, input, {
+            role,
+            sets: role === "main" && !beginner ? 4 : 3,
+            reps,
+            restSec: role === "main" ? 150 : role === "secondary" ? 120 : 75,
+          }),
         );
-        const safeTarget = trial ? target * 0.7 : target;
-        const loadKg =
-          ex.loadKind === "bar"
-            ? plates(safeTarget, input.plates).loadKg
-            : Math.floor(safeTarget);
-        selected.push({
-          exercise: ex,
-          role,
-          sets: role === "main" && !beginner ? 4 : 3,
-          reps,
-          restSec: role === "main" ? 150 : role === "secondary" ? 120 : 75,
-          loadKg,
-          ruleId: trial ? "injury_trial" : "first_session",
-          ...(trial ? { rir: 3 } : {}),
-        });
       }
       const fitted = fitDuration(selected, input.durationMin, input.plates);
       return {
@@ -457,10 +474,36 @@ export function availableSwaps(
       )
     : [];
 }
+export function sessionSetLimit(session: Session, item: Prescription) {
+  const id = item.exercise.id;
+  return (
+    item.sets +
+    (Object.hasOwn(session.extraSets ?? {}, id)
+      ? (session.extraSets?.[id] ?? 0)
+      : 0)
+  );
+}
+export function canAddSessionSet(session: Session, item: Prescription) {
+  const id = item.exercise.id;
+  const limit = sessionSetLimit(session, item);
+  return (
+    !session.completedAt &&
+    !session.abandonedAt &&
+    limit < Math.min(20, item.sets + 2) &&
+    !session.pain.includes(id) &&
+    !session.skipped?.includes(id) &&
+    !session.efforts[id] &&
+    Array.from({ length: limit }, (_, index) => index + 1).every((set) =>
+      session.entries.some(
+        (entry) => entry.exerciseId === id && entry.set === set,
+      ),
+    )
+  );
+}
 export function applyCommand(
   session: Session,
   cmd: Command,
-  profile: Pick<OnboardingInput, "equipment" | "injuries">,
+  profile: Pick<OnboardingInput, "equipment" | "injuries" | "stacks">,
 ): Session {
   if (session.completedAt || session.abandonedAt)
     throw new Error("Treino já encerrado.");
@@ -471,21 +514,75 @@ export function applyCommand(
       throw new Error("Registre pelo menos uma série.");
     return { ...session, completedAt: cmd.occurredAt };
   }
-  const id = cmd.type === "log_set" ? cmd.entry.exerciseId : cmd.exerciseId;
+  const id =
+    cmd.type === "log_set" || cmd.type === "update_set"
+      ? cmd.entry.exerciseId
+      : cmd.exerciseId;
   const current = session.day.exercises.find((item) => item.exercise.id === id);
   if (!current) throw new Error("Exercício fora da sessão.");
-  if (cmd.type === "log_set") {
+  if (cmd.type === "skip_exercise") {
+    return {
+      ...session,
+      skipped: [...new Set([...(session.skipped ?? []), id])],
+    };
+  }
+  const limit = sessionSetLimit(session, current);
+  if (cmd.type === "add_set") {
+    if (!canAddSessionSet(session, current))
+      throw new Error("Série extra indisponível para este exercício.");
+    return {
+      ...session,
+      extraSets: { ...session.extraSets, [id]: limit - current.sets + 1 },
+    };
+  }
+  if (cmd.type === "delete_set") {
+    if (
+      !session.entries.some(
+        (entry) => entry.exerciseId === id && entry.set === cmd.set,
+      )
+    )
+      throw new Error("Série não encontrada.");
+    const entries = session.entries.flatMap((entry) =>
+      entry.exerciseId !== id
+        ? [entry]
+        : entry.set === cmd.set
+          ? []
+          : [
+              {
+                ...entry,
+                set: entry.set > cmd.set ? entry.set - 1 : entry.set,
+              },
+            ],
+    );
+    const efforts = { ...session.efforts };
+    delete efforts[id];
+    return { ...session, entries, efforts };
+  }
+  if (cmd.type === "log_set" || cmd.type === "update_set") {
     if (
       !Number.isInteger(cmd.entry.set) ||
       cmd.entry.set < 1 ||
-      cmd.entry.set > current.sets ||
+      cmd.entry.set > limit ||
+      !Number.isInteger(cmd.entry.reps) ||
       cmd.entry.reps < 1 ||
+      cmd.entry.reps > 99 ||
+      !Number.isFinite(cmd.entry.loadKg) ||
       cmd.entry.loadKg < 0 ||
-      session.pain.includes(id)
+      cmd.entry.loadKg > 1000 ||
+      (cmd.type === "log_set" &&
+        (session.pain.includes(id) || session.skipped?.includes(id)))
     )
       throw new Error("Série inválida.");
+    const exists = session.entries.some(
+      (entry) => entry.exerciseId === id && entry.set === cmd.entry.set,
+    );
+    if (cmd.type === "update_set" && !exists)
+      throw new Error("Série não encontrada.");
+    const efforts = { ...session.efforts };
+    if (exists) delete efforts[id];
     return {
       ...session,
+      efforts,
       entries: [
         ...session.entries.filter(
           (item) => item.exerciseId !== id || item.set !== cmd.entry.set,
@@ -520,7 +617,11 @@ export function applyCommand(
                   ? 20
                   : replacement.loadKind === "body"
                     ? 0
-                    : 2,
+                    : roundStack(
+                        2,
+                        stackLoads(replacement, profile.stacks) ?? [],
+                      ),
+              stackKg: stackLoads(replacement, profile.stacks),
             }
           : item,
       ),

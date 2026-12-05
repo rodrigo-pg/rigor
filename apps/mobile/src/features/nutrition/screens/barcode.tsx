@@ -1,10 +1,11 @@
-import { kg } from "@rigor/domain";
+import { format } from "@rigor/i18n";
 import { useMutation } from "@tanstack/react-query";
 import { CameraView, useCameraPermissions } from "expo-camera";
 import { router } from "expo-router";
 import { useState } from "react";
 import { Platform, View } from "react-native";
 import { api } from "../../../lib/api";
+import { copy } from "../../../lib/i18n";
 import { backendEnabled } from "../../../lib/supabase";
 import {
   Button,
@@ -17,6 +18,9 @@ import {
 } from "../../../ui";
 import { decimal } from "../../onboarding";
 import { useNutrition } from "..";
+import { nutritionNumber } from "../presentation";
+
+const t = copy.foodCapture;
 
 export function Barcode() {
   const [permission, request] = useCameraPermissions();
@@ -46,17 +50,21 @@ export function Barcode() {
   const back = () =>
     router.canGoBack() ? router.back() : router.replace("/hoje/alimentacao");
   return (
-    <Screen header={<Header back={back}>Alimentação</Header>}>
-      <Display>Código de barras</Display>
+    <Screen
+      header={
+        <Header back={back} backLabel={copy.groups.back}>
+          {copy.today.nutrition}
+        </Header>
+      }
+    >
+      <Display>{t.barcode}</Display>
       {!backendEnabled ? (
         <Card>
-          <Text>Conecte o app à API para consultar produtos.</Text>
+          <Text>{t.barcodeConnect}</Text>
         </Card>
       ) : (
         <>
-          <Text tone="muted">
-            Leia o código da embalagem ou digite os números.
-          </Text>
+          <Text tone="muted">{t.barcodeHint}</Text>
           {camera && permission?.granted ? (
             <View style={{ height: 250, overflow: "hidden", borderRadius: 12 }}>
               <CameraView
@@ -73,7 +81,7 @@ export function Barcode() {
           ) : (
             Platform.OS !== "web" && (
               <Button
-                label="Abrir leitor"
+                label={t.scanner}
                 variant="outline"
                 onPress={() =>
                   void (async () => {
@@ -87,7 +95,7 @@ export function Barcode() {
             )
           )}
           <Field
-            label="Código da embalagem"
+            label={t.code}
             keyboardType="number-pad"
             value={code}
             onChangeText={(value) => {
@@ -97,24 +105,21 @@ export function Barcode() {
             maxLength={14}
           />
           <Button
-            label={lookup.isPending ? "Buscando…" : "Buscar produto"}
+            label={lookup.isPending ? t.searching : t.search}
             disabled={lookup.isPending || !/^\d{8,14}$/.test(code)}
             onPress={() => find(code)}
           />
           {lookup.isError && (
             <Text accessibilityRole="alert" tone="warning">
-              Produto indisponível ou sem tabela nutricional completa. Confira o
-              código ou registre manualmente.
+              {t.unavailable}
             </Text>
           )}
           {product && (
             <Card>
               <Text weight="semibold">{product.name}</Text>
-              <Text tone="muted">
-                Fonte: Open Food Facts · confira a embalagem.
-              </Text>
+              <Text tone="muted">{t.source}</Text>
               <Field
-                label="Quantidade consumida"
+                label={t.consumed}
                 unit="g"
                 keyboardType="decimal-pad"
                 value={portion}
@@ -122,12 +127,14 @@ export function Barcode() {
               />
               {valid && (
                 <Text>
-                  {kg(measured(product.kcal))} kcal ·{" "}
-                  {kg(measured(product.protein))} g proteína
+                  {format(copy.foodDiary.preview, {
+                    kcal: nutritionNumber(measured(product.kcal)),
+                    protein: nutritionNumber(measured(product.protein)),
+                  })}
                 </Text>
               )}
               <Button
-                label="Registrar produto"
+                label={t.logProduct}
                 disabled={!valid || data.add.isPending || !data.profile}
                 onPress={() =>
                   data.add.mutate(
@@ -145,7 +152,7 @@ export function Barcode() {
               />
               {data.add.isError && (
                 <Text accessibilityRole="alert" tone="warning">
-                  Não deu para registrar o produto.
+                  {t.logFailed}
                 </Text>
               )}
             </Card>

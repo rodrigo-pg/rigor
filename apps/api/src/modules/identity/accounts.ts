@@ -127,3 +127,22 @@ export async function deleteAccount(
     .where(eq(accountDeletions.userId, id));
   return { ok: true as const };
 }
+/** Looks up the account email (null for anonymous or deleted accounts). */
+export type EmailLookup = (id: string) => Promise<string | null>;
+export function supabaseEmailLookup(url: string, key: string): EmailLookup {
+  const base = `${url.replace(/\/$/, "")}/auth/v1`;
+  const person = z.object({ email: z.string().email().nullish() });
+  return async (id) => {
+    const response = await fetch(
+      `${base}/admin/users/${encodeURIComponent(id)}`,
+      {
+        headers: { apikey: key, authorization: `Bearer ${key}` },
+        signal: AbortSignal.timeout(8000),
+      },
+    );
+    if (response.status === 404) return null;
+    if (!response.ok) throw new Error(`Auth lookup ${response.status}`);
+    const parsed = person.safeParse(await response.json().catch(() => null));
+    return parsed.success ? (parsed.data.email ?? null) : null;
+  };
+}

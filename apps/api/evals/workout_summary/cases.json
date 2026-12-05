@@ -1,0 +1,52 @@
+[
+  {
+    "name": "treino curto",
+    "facts": {
+      "exerciseCount": 3,
+      "setCount": 9,
+      "volumeKg": 2400
+    }
+  },
+  {
+    "name": "treino longo",
+    "facts": {
+      "exerciseCount": 7,
+      "setCount": 24,
+      "volumeKg": 14800.5
+    }
+  },
+  {
+    "name": "uma série",
+    "facts": {
+      "exerciseCount": 1,
+      "setCount": 1,
+      "volumeKg": 40
+    }
+  },
+  {
+    "name": "só peso corporal",
+    "facts": {
+      "exerciseCount": 4,
+      "setCount": 12,
+      "volumeKg": 0
+    }
+  },
+  {
+    "name": "english",
+    "language": "en",
+    "facts": {
+      "exerciseCount": 5,
+      "setCount": 15,
+      "volumeKg": 6200
+    }
+  },
+  {
+    "name": "español",
+    "language": "es",
+    "facts": {
+      "exerciseCount": 5,
+      "setCount": 15,
+      "volumeKg": 6200
+    }
+  }
+]

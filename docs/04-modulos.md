@@ -37,11 +37,12 @@ Por que essa divisão:
 | PATCH | `/v1/me` | Atualiza nome, @ (único), nascimento, sexo, altura, fuso, idioma |
 | GET/PUT | `/v1/me/settings` | Lembretes, modo foco (apps bloqueados ficam só no aparelho), privacidade social |
 | GET | `/v1/me/consents` / POST `/v1/me/consents` | Lista e registra consentimentos por finalidade |
-| POST | `/v1/me/devices` | Registra token de push (`expoPushToken`, plataforma, versão do app) |
+| POST | `/v1/me/devices` | Registra token de push (`expoPushToken`, plataforma, versão do app, fuso e `locale` opcional `pt-BR`/`en`/`es`). O app reenvia ao abrir para manter idioma e fuso atualizados; os pushes são redigidos por aparelho a partir de um tipo (`platform/push-copy.ts`), nunca com dados de saúde. |
 | DELETE | `/v1/me/devices/:id` | Remove token |
 | POST | `/v1/auth/claim` | Migra dados de um usuário anônimo para o usuário registrado (ver 06) |
 | POST | `/v1/auth/apple/credential` | Recebe `authorizationCode` do Sign in with Apple para guardar refresh token (revogação) |
-| POST | `/v1/me/export` | Gera exportação (job) e envia link por e-mail |
+| POST | `/v1/me/export` | 202 `{ id, status }`; reaproveita exportação pendente ou ainda válida. O worker gera ZIP com JSON e fotos de progresso no bucket privado `exports`, envia push e, se `RESEND_API_KEY` e `EMAIL_FROM` estiverem configuradas, um e-mail sem link (job `account.export_email`, idempotente; ver ADR 0006). |
+| GET | `/v1/me/exports/:id` | Estado (`processing`/`ready`/`failed`/`expired`) e URL assinada por 5 min quando pronto; só para o titular. |
 | DELETE | `/v1/me` | Exclusão de conta (job): publica `identity.user_deletion_requested` |
 
 **Eventos publicados:** `identity.user_registered`, `identity.user_claimed` (anon → registrado), `identity.user_deletion_requested`, `identity.profile_updated`.
@@ -79,15 +80,16 @@ Por que essa divisão:
 | Método | Rota | Descrição |
 | --- | --- | --- |
 | GET/POST | `/v1/gyms` | Lista e cria (preset: `full`, `small`, `home`, `custom`) |
-| GET/PATCH/DELETE | `/v1/gyms/:id` | Detalhe, renomear, excluir (não a última) |
+| GET/PATCH/DELETE | `/v1/gyms/:id` | Detalhe, atualização de configuração (incluindo `stacks` em kg por tipo de máquina) e exclusão (não a última) |
 | POST | `/v1/gyms/:id/activate` | Torna ativa |
+| PUT | `/v1/gyms/:id/location` | Salva (`location: { lat, lng }`, arredondada a 3 casas, ~100 m) ou remove (`location: null`) a localização aproximada, opcional e definida pelo usuário. Fora da faixa: `400 GYM_INVALID_LOCATION`. |
+| POST | `/v1/gyms/nearby` | Recebe a posição atual (`lat`, `lng`), arredonda e compara em memória, sem gravar; devolve `{ gym: { id, name } | null }` com a academia salva inativa mais próxima em até 300 m (`no-store`). |
 | PUT | `/v1/gyms/:id/equipment` | Lista completa de equipamentos marcados |
 | POST | `/v1/gyms/:id/equipment/custom` | Equipamento personalizado (nome + tipo de carga) |
 | PUT | `/v1/gyms/:id/plates` | Anilhas (kg e quantidade por peso) e barras |
 | PUT | `/v1/gyms/:id/dumbbells` | Halteres (faixa e passo, ou lista) |
 | PUT | `/v1/gyms/:id/equipment/:equipmentId/stack` | Faixa de peso da máquina |
-| POST | `/v1/gyms/:id/equipment/:equipmentId/stack-scan` | Envia `storagePath` da foto → 202; IA extrai valores (ver 08) |
-| GET | `/v1/gyms/stack-scans/:scanId` | Status/resultado para o usuário confirmar |
+| POST | `/v1/gyms/:id/stack-scans` | Recebe JPEG em base64 e consentimento `v1`; devolve a leitura para revisão, sem armazenar a imagem ou alterar a academia. |
 
 **Eventos publicados:** `gyms.active_gym_changed`, `gyms.load_model_changed`.
 
@@ -171,9 +173,9 @@ Por que essa divisão:
 | GET | `/v1/progress/strength` | Pontuação geral, por músculo, histórico |
 | GET | `/v1/progress/recaps/:yyyymm` | Retrospectiva mensal (slides) |
 
-**Eventos publicados:** `progress.body_weight_recorded`, `progress.recap_ready`.
+**Eventos publicados:** `progress.body_weight_recorded`, `progress.body_weight_removed` e `progress.recap_ready`. Eventos de pesagem contêm apenas a data no payload; o valor fica na tabela de medidas.
 **Assina:** `training.session_completed` (volume semanal por músculo e estimativas atualizadas dos exercícios da sessão → recalcula força), `training.pr_achieved`, `identity.user_deletion_requested`. Progress mantém sua própria cópia das estimativas que usa (`strength_inputs`), sem chamar training.
-**Cron:** diário 05:00 no fuso do usuário — calcula prontidão; dia 1 de cada mês — gera retrospectiva (job) e push.
+**Cron:** diário 05:00 no fuso do usuário — calcula prontidão (integrações de saúde adiadas); dia 1 a partir das 10h locais — enfileira a retrospectiva do mês anterior para contas Premium, usando São Paulo se não houver fuso cadastrado. O job grava o relatório e publica `progress.recap_ready` se houve treino. A API recalcula sob demanda quando o relatório não existe ou o histórico mudou.
 
 ---
 
@@ -188,14 +190,14 @@ Por que essa divisão:
 | --- | --- | --- |
 | GET/PUT | `/v1/nutrition/profile` | Modo (`surplus`/`maintain`/`deficit`), refeições/dia, restrições, estilos de alimentação |
 | GET | `/v1/nutrition/targets?date` | Metas do dia (treino ou descanso) |
-| GET | `/v1/nutrition/days/:date` | Painel do dia: metas, consumido, refeições planejadas e registradas |
+| GET | `/v1/nutrition/days/:date?zone=` | Diário do dia e indicador `workoutCompleted` no fuso solicitado (padrão: São Paulo) |
 | POST | `/v1/nutrition/meal-plans` | Gera cardápio para um período (job, Premium) |
 | GET | `/v1/nutrition/meal-plans/:date` | Cardápio do dia |
 | POST | `/v1/nutrition/planned-meals/:id/swap` | Gera alternativa equivalente |
 | GET | `/v1/nutrition/foods?q=` / `/v1/nutrition/foods/barcode/:ean` | Busca e código de barras |
-| POST | `/v1/nutrition/meal-photos/upload-url` | URL assinada (bucket `meal-photos`) |
-| POST | `/v1/nutrition/meal-photos/analyze` | `storagePath`, `mealSlot` → 202 (Premium) |
-| GET | `/v1/nutrition/meal-photos/:analysisId` | Itens reconhecidos com gramas, kcal, macros e confiança |
+| POST | `/v1/nutrition/meal-photos/upload-url` | Reserva para perfil de alimentação ativo e Premium; devolve `id`, `storagePath` e `uploadUrl` para PUT de JPEG no bucket privado |
+| POST | `/v1/nutrition/meal-photos/analyze` | `storagePath`, `mealSlot`, `consent: 'v1'` → 202; aceita `jpeg` base64 síncrono temporariamente para instalações antigas; o app atual usa upload assinado e consulta de estado |
+| GET | `/v1/nutrition/meal-photos/:analysisId` | Estado `processing`, `ready` ou `failed` e resultado disponível só ao proprietário |
 | POST | `/v1/nutrition/meal-logs` | Salva refeição (itens confirmados/ajustados) |
 | PATCH/DELETE | `/v1/nutrition/meal-logs/:id` | Edita/remove |
 | GET | `/v1/nutrition/weekly-reviews/latest` | Ajuste semanal (tendência de peso, decisão) |
@@ -203,8 +205,8 @@ Por que essa divisão:
 | GET | `/v1/nutrition/shopping-lists/:weekStart` | Lista de compras; PATCH marca itens |
 
 **Eventos publicados:** `nutrition.meal_logged`.
-**Assina:** `training.session_completed` (marca dia como treino, sugere pós-treino), `progress.body_weight_recorded`, `identity.user_deletion_requested`.
-**Cron:** semanal (segunda 06:00 local) — revisão semanal; diário — gera cardápio do dia seguinte se o usuário usa cardápio.
+**Assina:** `training.session_completed` (registra a conclusão para perfis de alimentação ativos; o app marca o dia como treino e sugere jantar pós-treino, sem lançar refeição), `progress.body_weight_recorded` e `progress.body_weight_removed` (atualizam rascunhos semanais, sem alterar revisões confirmadas), `identity.user_deletion_requested`.
+**Cron:** a partir das 06:00 locais de segunda, enfileira a revisão da semana anterior para perfis de alimentação ativos. O job grava o rascunho e enfileira push apenas com dispositivo cadastrado. O app recebe cálculo atualizado enquanto a revisão estiver em aberto. A partir das 20h locais, prepara o cardápio do dia seguinte para perfis com `autoMealPlan` ativado e Premium. Usa o fuso do dispositivo ou São Paulo, consulta os dias do plano de treino, gera sem IA e preserva cardápios já salvos. A sugestão manual com IA continua separada.
 
 ---
 
@@ -234,26 +236,30 @@ Por que essa divisão:
 **Endpoints**
 | Método | Rota | Descrição |
 | --- | --- | --- |
-| GET | `/v1/social/feed` | Feed paginado (seguindo + grupos) |
+| GET | `/v1/social/feed` | Feed paginado (seguindo + grupos). `group` é `null` em publicações para seguidores (o app rotula no idioma do aparelho); posts automáticos de recorde trazem `records: [{ exerciseId, loadKg }]` para o app redigir no idioma local, mantendo `body` em pt-BR para exportação e clientes antigos. |
 | POST | `/v1/social/posts` | Cria post (`kind`: `pr`/`workout`/`photo`/`text`, refs, mídia) |
 | DELETE | `/v1/social/posts/:id` | Remove |
 | POST/DELETE | `/v1/social/posts/:id/reactions` | Reage / remove |
 | GET/POST | `/v1/social/posts/:id/comments` | Lista e comenta |
-| POST | `/v1/social/reports` | Denuncia post/comentário/usuário |
+| POST | `/v1/social/posts/:id/report` | Denuncia a publicação ou o comentário indicado por `commentId`. |
+| GET/POST | `/v1/social/groups/:id/moderation` | Fila de denúncias e revisão (`postId`, `targetId`, `decision`: `hide` ou `keep`), restritas ao responsável pelo grupo. A identidade do denunciante não é retornada. |
 | GET/POST | `/v1/social/groups` | Meus grupos / cria |
-| GET | `/v1/social/groups/suggested` | Grupo da academia (match por nome normalizado + localização aproximada) |
+| GET | `/v1/social/groups/suggested` | Grupos abertos marcados pelo dono com `suggestToGym`, cuja academia ativa tem o mesmo nome normalizado da academia de quem consulta. Nomes genéricos e treino em casa não entram. Retorna nome, métrica, meta, prazo e participantes. A localização aproximada ainda não é usada. |
+| POST | `/v1/social/groups/:id/join-suggested` | Entra sem convite em grupo sugerido para a mesma academia (`alias`). |
 | GET | `/v1/social/groups/:id` | Detalhe, membros, desafio ativo |
 | POST | `/v1/social/groups/:id/invites` | Gera link de convite |
 | POST | `/v1/social/invites/:code/accept` | Entra no grupo |
 | POST | `/v1/social/groups/:id/leave` | Sai |
 | POST | `/v1/social/groups/:id/challenges` | Cria desafio (`metric`: sessões, volume, PRs; `target`, datas) |
 | GET | `/v1/social/challenges/:id` | Ranking e progresso |
-| POST/DELETE | `/v1/social/follows/:userId` | Seguir / deixar de seguir |
-| GET/PATCH | `/v1/social/profile` | Perfil social e privacidade |
+| PUT | `/v1/social/follows/:handle` | Seguir (`active: true`, só perfis públicos) ou deixar de seguir |
+| GET/PUT | `/v1/social/profile` | Perfil social (`handle`, `displayName`, `public`); privado por padrão |
+| GET | `/v1/social/profiles/:handle` | Perfil público ou já seguido |
+| GET/DELETE | `/v1/social/blocks` / `/:id` | Bloqueios do usuário |
 
 **Eventos publicados:** `social.post_created`, `social.comment_created`.
-**Assina:** `training.session_completed` (progresso em desafios; post automático se o usuário optou), `training.pr_achieved`, `identity.user_deletion_requested`.
-**Cron:** de hora em hora — fecha desafios vencidos e notifica; dia 1 — rankings mensais.
+**Assina:** `training.session_completed` (contabiliza sessão, volume e recordes por membro e grupo, uma vez por sessão, no período do desafio e a partir da entrada no grupo; o grupo escolhe `metric` = `sessions`, `volume_kg` ou `prs` na criação; post automático se o usuário optou), `training.pr_achieved`, `identity.user_deletion_requested`.
+**Cron:** de hora em hora, o worker registra `closedAt` para desafios vencidos e enfileira um aviso por membro. O encerramento não altera a janela de pontuação: sessões dessa janela sincronizadas depois continuam válidas. Ranking mensal ainda pendente.
 
 ---
 
@@ -306,8 +312,9 @@ Por que essa divisão:
 | `training.session_completed` | training | programming, progress, nutrition, gamification, social, billing |
 | `training.pr_achieved` | training | progress, gamification, social |
 | `training.pain_reported` | training | programming |
-| `progress.body_weight_recorded` | progress | nutrition |
+| `progress.body_weight_recorded`, `progress.body_weight_removed` | progress | nutrition |
 | `progress.recap_ready` | progress | — (push via plataforma) |
+| `social.challenge_won` | social | gamification (+300 XP por grupo vencido) |
 | `gamification.level_up` / `badge_earned` | gamification | — (push) |
 | `billing.entitlement_changed` | billing | — (push "Bem-vindo ao Premium") |
 

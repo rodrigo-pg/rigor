@@ -13,6 +13,7 @@ export const users = pgTable("users", {
   id: uuid().primaryKey(),
   isAnonymous: boolean("is_anonymous").notNull(),
   claimed: boolean().default(false).notNull(),
+  trainingVersion: uuid("training_version"),
 }).enableRLS();
 export const programs = pgTable("programs", {
   userId: uuid("user_id")

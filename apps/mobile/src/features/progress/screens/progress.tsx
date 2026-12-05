@@ -1,13 +1,17 @@
-import { kg, sessionVolume } from "@rigor/domain";
+import { exercises, kg } from "@rigor/domain";
+import { monthKey } from "@rigor/domain/recap";
+import { exerciseName, format } from "@rigor/i18n";
 import { router } from "expo-router";
 import { Camera, ChartNoAxesColumn, Heart, Ruler } from "lucide-react-native";
 import { useState } from "react";
 import { View } from "react-native";
+import { copy, locale } from "../../../lib/i18n";
 import { backendEnabled } from "../../../lib/supabase";
 import {
   Bars,
   Button,
   Card,
+  Chip,
   Display,
   Field,
   fill,
@@ -15,86 +19,132 @@ import {
   Label,
   ListLink,
   NumberWithUnit,
+  Ring,
   row,
   Screen,
   Text,
 } from "../../../ui";
 import { decimal, onboarding } from "../../onboarding";
+import { useGyms } from "../../profile/gyms";
+import { StreakLink } from "../../social/screens/streak";
 import { workouts } from "../../workout";
+import { useProgressOverview } from "../api/overview";
+import { useTrainingRecords } from "../api/records";
 
-import { useWeights } from "../weights";
+import { deviceZone, useWeights } from "../weights";
 
 export { resetMeasures } from "../weights";
+
+const t = copy.progress;
+const initial = "initial";
 export function Progress() {
   const history = workouts((s) => s.history);
   const { items } = useWeights();
   const weight = onboarding((s) => s.profile?.weightKg);
-  const volume = history.reduce(
-    (total, session) => total + sessionVolume(session),
-    0,
-  );
+  const overview = useProgressOverview();
   return (
     <Screen tab>
-      <Display>Progresso</Display>
-      {history[0]?.completedAt && (
+      <Display>{t.title}</Display>
+      <StreakLink />
+      {(backendEnabled || history[0]?.completedAt) && (
         <ListLink
-          title="Retrospectiva"
-          subtitle="Seu progresso no último mês registrado"
+          title={t.recap}
+          subtitle={backendEnabled ? t.recapMonth : t.recapLast}
           onPress={() => {
-            const date = new Date(history[0]?.completedAt ?? Date.now());
-            const mes = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}`;
+            const date = new Date(
+              backendEnabled
+                ? Date.now()
+                : (history[0]?.completedAt ?? Date.now()),
+            );
+            const mes = monthKey(date, deviceZone());
             router.push({ pathname: "/retrospectiva/[mes]", params: { mes } });
           }}
         />
       )}
-      <Card style={row}>
-        <Display size={43} tone="accent">
-          {history.length}
-        </Display>
-        <View style={fill}>
-          <Text weight="semibold">Treinos concluídos</Text>
+      <Card>
+        <View
+          style={{ ...row, flexWrap: "wrap", justifyContent: "space-between" }}
+        >
+          <Label>{t.muscles}</Label>
           <Text size={12} tone="muted">
-            {kg(volume)} kg de volume registrado
+            {t.setsGoal}
           </Text>
         </View>
-      </Card>
-      <Card>
-        <Label>Volume recente</Label>
-        {history.length ? (
-          <Bars values={history.slice(0, 7).reverse().map(sessionVolume)} />
+        {overview.query.isError ? (
+          <Button
+            label={t.retry}
+            variant="outline"
+            onPress={() => void overview.query.refetch()}
+          />
+        ) : overview.query.isLoading ? (
+          <Text tone="muted">{t.loading}</Text>
+        ) : overview.data?.muscles.length ? (
+          <View
+            style={{
+              ...row,
+              flexWrap: "wrap",
+              justifyContent: "space-between",
+            }}
+          >
+            {overview.data.muscles.map(({ name, done, goal }) => (
+              <View
+                key={name}
+                style={{ width: 59, alignItems: "center", gap: 5 }}
+              >
+                <Ring
+                  size={50}
+                  tone={goal > 0 && done >= goal ? "success" : "ice"}
+                  progress={goal > 0 ? Math.min(1, done / goal) : 0}
+                >
+                  <Text size={10}>
+                    {done}/{goal || "—"}
+                  </Text>
+                </Ring>
+                <Text tone="muted" size={11} style={{ textAlign: "center" }}>
+                  {name}
+                </Text>
+              </View>
+            ))}
+          </View>
         ) : (
-          <Text tone="muted">
-            Conclua um treino para começar a acompanhar seu progresso.
+          <Text tone="muted">{t.empty}</Text>
+        )}
+        {overview.data && (
+          <Text tone="muted" size={12}>
+            {format(t.totals, {
+              workouts: overview.data.workouts,
+              kg: kg(overview.data.volumeKg),
+            })}
           </Text>
         )}
       </Card>
       <Card>
         <ListLink
           glyph={ChartNoAxesColumn}
-          title="Força"
-          subtitle="Histórico de cargas registradas"
+          title={t.strength}
+          subtitle={t.strengthHint}
           onPress={() => router.push("/progresso/forca")}
         />
         <ListLink
           glyph={Heart}
-          title="Prontidão"
-          subtitle="Sem dados de saúde conectados"
+          title={t.readiness}
+          subtitle={t.readinessHint}
           onPress={() => router.push("/progresso/prontidao")}
         />
         <ListLink
           glyph={Ruler}
-          title="Medidas"
+          title={t.measures}
           subtitle={
             items[0] || weight
               ? `${kg(items[0]?.value ?? weight ?? 0)} kg`
-              : "Nenhuma medida registrada"
+              : t.noMeasures
           }
           onPress={() => router.push("/progresso/medidas")}
         />
         <ListLink
           glyph={Camera}
-          title="Fotos"
-          subtitle="Acompanhe sua evolução"
+          title={t.photos}
+          subtitle={t.photosHint}
           onPress={() => router.push("/progresso/fotos")}
         />
       </Card>
@@ -111,7 +161,7 @@ export function Measures() {
   const values = items.length
     ? items
     : start
-      ? [{ date: "Peso inicial", value: start }]
+      ? [{ date: initial, value: start }]
       : [];
   const save = () => {
     const value = decimal(entry);
@@ -124,8 +174,8 @@ export function Measures() {
     register.mutate(value, { onSuccess: () => set("") });
   };
   return (
-    <Screen header={<Header back={() => router.back()}>Medidas</Header>}>
-      <Label>Peso corporal</Label>
+    <Screen header={<Header back={() => router.back()}>{t.measures}</Header>}>
+      <Label>{t.bodyWeight}</Label>
       {values[0] && <NumberWithUnit value={kg(values[0].value)} unit="kg" />}
       {values.length > 1 && (
         <Card>
@@ -138,26 +188,18 @@ export function Measures() {
         </Card>
       )}
       <Field
-        label="Registrar peso"
+        label={t.logWeight}
         unit="kg"
         keyboardType="decimal-pad"
         value={entry}
         onChangeText={set}
       />
-      {error && <Text tone="warning">Informe um peso entre 25 e 400 kg.</Text>}
+      {error && <Text tone="warning">{t.weightRange}</Text>}
       {backendEnabled && (
         <>
-          <Text tone="muted">
-            O peso salvo na conta é usado para acompanhar seu progresso. Se você
-            ativou a alimentação, também é usado na revisão semanal. Você pode
-            excluir as medidas a qualquer momento.
-          </Text>
+          <Text tone="muted">{t.weightUse}</Text>
           <Button
-            label={
-              consent
-                ? "Consentimento confirmado"
-                : "Concordo com o uso do peso"
-            }
+            label={consent ? t.consented : t.consent}
             variant="outline"
             disabled={consent}
             onPress={() => setConsent(true)}
@@ -165,29 +207,29 @@ export function Measures() {
         </>
       )}
       <Button
-        label="Salvar medida"
+        label={t.save}
         disabled={register.isPending || (backendEnabled && !consent)}
         onPress={save}
       />
       {(query.isError || register.isError || remove.isError) && (
         <Text tone="warning" accessibilityRole="alert">
-          Não deu para sincronizar as medidas. Tente novamente.
+          {t.syncFailed}
         </Text>
       )}
-      <Label>Histórico</Label>
+      <Label>{t.history}</Label>
       {values.map((item) => (
         <View style={row} key={item.date}>
           <Text style={fill}>
-            {item.date === "Peso inicial"
-              ? item.date
+            {item.date === initial
+              ? t.initialWeight
               : new Date(
                   `${item.date.slice(0, 10)}T12:00:00Z`,
-                ).toLocaleDateString("pt-BR", { timeZone: "UTC" })}
+                ).toLocaleDateString(locale, { timeZone: "UTC" })}
           </Text>
           <Text tone="muted">{kg(item.value)} kg</Text>
-          {item.date !== "Peso inicial" && (
+          {item.date !== initial && (
             <Button
-              label={pendingDelete === item.date ? "Confirmar" : "Excluir"}
+              label={pendingDelete === item.date ? t.confirm : t.remove}
               variant="ghost"
               disabled={remove.isPending}
               onPress={() => {
@@ -205,51 +247,67 @@ export function Measures() {
   );
 }
 export function Strength() {
-  const history = workouts((s) => s.history);
-  const records = new Map<string, { title: string; load: number }>();
-  for (const session of history)
-    for (const entry of session.entries) {
-      const ex = session.day.exercises.find(
-        (item) => item.exercise.id === entry.exerciseId,
-      );
-      if (ex && entry.loadKg > (records.get(entry.exerciseId)?.load ?? 0))
-        records.set(entry.exerciseId, {
-          title: ex.exercise.name,
-          load: entry.loadKg,
-        });
-    }
+  const [gymId, setGymId] = useState<string>();
+  const gyms = useGyms();
+  const { items, query } = useTrainingRecords(gymId);
+  const records = items.filter((item) => item.metric === "heaviest");
   return (
     <Screen
-      header={<Header back={() => router.back()}>Pontuação de força</Header>}
+      header={<Header back={() => router.back()}>{t.strengthTitle}</Header>}
     >
-      <Display>Força</Display>
-      <Text tone="muted">
-        Pontuação de força indisponível. Veja suas maiores cargas registradas.
-      </Text>
-      {records.size ? (
+      <Display>{t.strength}</Display>
+      <Text tone="muted">{t.strengthUnavailable}</Text>
+      <View style={{ ...row, flexWrap: "wrap" }}>
+        <Chip
+          label={t.allGyms}
+          selected={!gymId}
+          onPress={() => setGymId(undefined)}
+        />
+        {gyms.items.map((gym) => (
+          <Chip
+            key={gym.id}
+            label={gym.name}
+            selected={gym.id === gymId}
+            onPress={() => setGymId(gym.id)}
+          />
+        ))}
+      </View>
+      {query.isError ? (
+        <Button
+          variant="outline"
+          label={t.retryRecords}
+          onPress={() => void query.refetch()}
+        />
+      ) : query.isLoading ? (
+        <Text tone="muted">{t.loadingRecords}</Text>
+      ) : records.length ? (
         <Card>
-          {[...records].map(([id, { title, load }]) => (
-            <View style={row} key={id}>
-              <Text style={fill}>{title}</Text>
-              <Text>{kg(load)} kg</Text>
+          {records.map(({ exerciseId, value }) => (
+            <View style={row} key={exerciseId}>
+              <Text style={fill}>
+                {(() => {
+                  const exercise = exercises.find(
+                    (item) => item.id === exerciseId,
+                  );
+                  return exercise ? exerciseName(locale, exercise) : exerciseId;
+                })()}
+              </Text>
+              <Text>{kg(value)} kg</Text>
             </View>
           ))}
         </Card>
       ) : (
-        <Text tone="muted">Nenhuma carga registrada.</Text>
+        <Text tone="muted">{t.noLoads}</Text>
       )}
     </Screen>
   );
 }
 export function Readiness() {
   return (
-    <Screen header={<Header back={() => router.back()}>Prontidão</Header>}>
-      <Display>Prontidão</Display>
+    <Screen header={<Header back={() => router.back()}>{t.readiness}</Header>}>
+      <Display>{t.readiness}</Display>
       <Card>
-        <Text tone="muted">
-          A leitura de dados de saúde ainda não foi habilitada. A prontidão é
-          uma sugestão, não uma avaliação médica.
-        </Text>
+        <Text tone="muted">{t.readinessBody}</Text>
       </Card>
     </Screen>
   );

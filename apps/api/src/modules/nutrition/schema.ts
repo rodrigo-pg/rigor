@@ -19,6 +19,20 @@ export const profiles = pgTable("nutrition_profiles", {
   weeklyOffset: integer("weekly_offset").default(0).notNull(),
   consentedAt: timestamp("consented_at", { withTimezone: true }).notNull(),
 }).enableRLS();
+export const completedWorkouts = pgTable(
+  "nutrition_completed_workouts",
+  {
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => profiles.userId, { onDelete: "cascade" }),
+    sessionId: uuid("session_id").notNull(),
+    completedAt: timestamp("completed_at", { withTimezone: true }).notNull(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.userId, t.sessionId] }),
+    index("nutrition_workouts_user_completed_idx").on(t.userId, t.completedAt),
+  ],
+).enableRLS();
 export const logs = pgTable(
   "meal_logs",
   {

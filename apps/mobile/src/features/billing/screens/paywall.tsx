@@ -1,8 +1,11 @@
 import { sessionVolume } from "@rigor/domain";
+import { format } from "@rigor/i18n";
 import { router } from "expo-router";
 import { Check, X } from "lucide-react-native";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Linking, View } from "react-native";
+import { track } from "../../../lib/analytics";
+import { copy, locale } from "../../../lib/i18n";
 import {
   Bars,
   Button,
@@ -24,6 +27,7 @@ import { workouts } from "../../workout";
 import { useBillingStatus, useOfferings, usePurchase } from "..";
 import { purchasesAvailable } from "../purchases";
 
+const b = copy.billing;
 const close = () =>
   router.canGoBack() ? router.back() : router.replace("/hoje");
 export function QuotaWarning({
@@ -36,16 +40,14 @@ export function QuotaWarning({
       <Ring progress={quota.used / quota.limit} tone="primary" size={44} />
       <View style={fill}>
         <Text weight="semibold">
-          {quota.remaining
-            ? "Último treino grátis"
-            : "Seus treinos grátis acabaram"}
+          {quota.remaining ? b.lastFree : b.freeOver}
         </Text>
         <Text size={13} tone="muted">
-          O Premium mantém seu plano rodando.
+          {b.keepsRunning}
         </Text>
       </View>
       <Button
-        label="Ver"
+        label={b.see}
         variant="ghost"
         onPress={() => router.push("/paywall")}
       />
@@ -60,6 +62,7 @@ export function Paywall() {
   const [message, setMessage] = useState("");
   const history = workouts((s) => s.history);
   const available = offers.data ?? [];
+  useEffect(() => track("paywall_viewed"), []);
   const current =
     available.find((item) => item.identifier === selected) ??
     available.find((item) => item.packageType === "ANNUAL") ??
@@ -69,20 +72,19 @@ export function Paywall() {
     buy.mutate(action, {
       onSuccess: (result) => {
         if (result?.premium) router.replace("/assinatura-ativa");
-        else if (result)
-          setMessage("Nenhuma assinatura ativa foi confirmada pela loja.");
+        else if (result) setMessage(b.noActive);
       },
       onError: (err) =>
         setMessage(
           err instanceof Error && !purchasesAvailable
             ? err.message
-            : "Não deu para confirmar a assinatura. Tente verificar de novo.",
+            : b.confirmFailed,
         ),
     });
   };
   return (
     <Screen
-      header={<IconButton label="Fechar" icon={X} onPress={close} />}
+      header={<IconButton label={b.close} icon={X} onPress={close} />}
       footer={
         <>
           {message && (
@@ -92,12 +94,12 @@ export function Paywall() {
           )}
           {status.data?.premium ? (
             <Button
-              label="Ver assinatura"
+              label={b.viewSubscription}
               onPress={() => router.replace("/assinatura-ativa")}
             />
           ) : (
             <Button
-              label={buy.isPending ? "Confirmando…" : "Assinar Premium"}
+              label={buy.isPending ? b.confirming : b.subscribe}
               disabled={
                 !current || buy.isPending || !status.data?.purchasesEnabled
               }
@@ -111,23 +113,19 @@ export function Paywall() {
     >
       <Label tone="accent">
         {status.data?.freeQuota.remaining === 0
-          ? `Seus ${status.data.freeQuota.limit} treinos grátis acabaram`
-          : "Rigor Premium"}
+          ? format(b.quotaOver, { limit: status.data.freeQuota.limit })
+          : b.premium}
       </Label>
-      <Display size={48}>{"Seu plano não\npara aqui."}</Display>
+      <Display size={48}>{b.headline}</Display>
       {history.length > 0 && (
         <Card>
           <Text size={13} tone="muted">
-            Volume nos últimos treinos
+            {b.recentVolume}
           </Text>
           <Bars values={history.slice(0, 5).reverse().map(sessionVolume)} />
         </Card>
       )}
-      {[
-        "Continue seu plano após a cota grátis",
-        "Progressão automática em todo treino",
-        "Entenda a sugestão de cada carga",
-      ].map((benefit) => (
+      {b.benefits.map((benefit) => (
         <View style={row} key={benefit}>
           <Icon glyph={Check} tone="success" />
           <Text style={fill}>{benefit}</Text>
@@ -137,42 +135,43 @@ export function Paywall() {
         <Option
           key={item.identifier}
           selected={item.identifier === current?.identifier}
-          title={item.packageType === "ANNUAL" ? "Anual" : "Mensal"}
-          description={`${item.product.priceString} · cobrado por ${item.packageType === "ANNUAL" ? "ano" : "mês"}`}
+          title={item.packageType === "ANNUAL" ? b.annual : b.monthly}
+          description={format(
+            item.packageType === "ANNUAL" ? b.billedYear : b.billedMonth,
+            { price: item.product.priceString },
+          )}
           onPress={() => pick(item.identifier)}
         />
       ))}
       {!purchasesAvailable ? (
         <Card>
-          <Text tone="muted">
-            Compras disponíveis no app conectado à App Store ou ao Google Play.
-          </Text>
+          <Text tone="muted">{b.storeOnly}</Text>
         </Card>
       ) : offers.isFetching ? (
         <Text tone="muted" accessibilityLiveRegion="polite">
-          Consultando preços na loja…
+          {b.loadingPrices}
         </Text>
       ) : offers.isError ? (
         <Button
-          label="Tentar carregar planos"
+          label={b.retryPlans}
           variant="outline"
           onPress={() => {
             void offers.refetch();
           }}
         />
       ) : !available.length ? (
-        <Text tone="muted">Nenhum plano disponível na loja.</Text>
+        <Text tone="muted">{b.noPlans}</Text>
       ) : null}
       {purchasesAvailable && status.data?.purchasesEnabled && (
         <>
           <Button
-            label="Restaurar compras"
+            label={b.restore}
             variant="ghost"
             disabled={buy.isPending}
             onPress={() => perform({ type: "restore" })}
           />
           <Button
-            label="Verificar assinatura"
+            label={b.verify}
             variant="ghost"
             disabled={buy.isPending}
             onPress={() => perform({ type: "sync" })}
@@ -189,7 +188,7 @@ export function ActiveSubscription() {
   return (
     <Screen
       bodyStyle={{ justifyContent: "center", gap: 24 }}
-      footer={<Button label="Voltar ao treino" onPress={close} />}
+      footer={<Button label={b.backToWorkout} onPress={close} />}
     >
       {result?.premium ? (
         <>
@@ -205,37 +204,35 @@ export function ActiveSubscription() {
           >
             <Icon glyph={Check} tone="onPrimary" size={36} />
           </View>
-          <Display size={56}>{"Bem-vindo ao\nPremium."}</Display>
-          <Text size={16}>Seu plano continua de onde parou.</Text>
+          <Display size={56}>{b.welcome}</Display>
+          <Text size={16}>{b.continues}</Text>
           <Card>
             <View style={row}>
-              <Text style={fill}>Plano</Text>
+              <Text style={fill}>{b.plan}</Text>
               <Text tone="muted">
                 {result.productId?.includes("annual")
-                  ? "Anual"
+                  ? b.annual
                   : result.productId?.includes("monthly")
-                    ? "Mensal"
+                    ? b.monthly
                     : "Premium"}
               </Text>
             </View>
             {result.expiresAt && (
               <View style={row}>
                 <Text style={fill}>
-                  {result.trial ? "Teste grátis até" : "Acesso até"}
+                  {result.trial ? b.trialUntil : b.accessUntil}
                 </Text>
                 <Text tone="muted">
-                  {new Date(result.expiresAt).toLocaleDateString("pt-BR")}
+                  {new Date(result.expiresAt).toLocaleDateString(locale)}
                 </Text>
               </View>
             )}
             {result.billingIssue && (
-              <Text tone="warning">
-                Problema no pagamento. Atualize na loja.
-              </Text>
+              <Text tone="warning">{b.paymentIssue}</Text>
             )}
             {result.manageUrl && (
               <ListLink
-                title="Gerenciar assinatura"
+                title={b.manage}
                 onPress={() => {
                   if (result.manageUrl)
                     void Linking.openURL(result.manageUrl).catch(
@@ -248,14 +245,12 @@ export function ActiveSubscription() {
         </>
       ) : (
         <>
-          <Display>Assinatura</Display>
+          <Display>{b.subscription}</Display>
           <Text tone="muted">
-            {status.isFetching
-              ? "Verificando assinatura…"
-              : "Nenhuma assinatura ativa confirmada."}
+            {status.isFetching ? b.checking : b.noneConfirmed}
           </Text>
           <Button
-            label="Ver planos"
+            label={b.seePlans}
             variant="outline"
             onPress={() => router.replace("/paywall")}
           />

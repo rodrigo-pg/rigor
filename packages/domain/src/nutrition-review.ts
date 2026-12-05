@@ -16,7 +16,7 @@ export function localDate(date: Date, timeZone: string) {
     .map((key) => parts.find((part) => part.type === key)?.value)
     .join("-");
 }
-export function latestReviewWeek(now: Date, timeZone: string) {
+function reviewLocalTime(now: Date, timeZone: string) {
   const today = localDate(now, timeZone);
   const weekday = new Date(`${today}T00:00:00Z`).getUTCDay();
   const hour = Number(
@@ -26,10 +26,19 @@ export function latestReviewWeek(now: Date, timeZone: string) {
       hourCycle: "h23",
     }).format(now),
   );
+  return { today, weekday, hour };
+}
+export function latestReviewWeek(now: Date, timeZone: string) {
+  const { today, weekday, hour } = reviewLocalTime(now, timeZone);
   return offsetDate(
     today,
     -((weekday + 6) % 7) - (weekday === 1 && hour < 6 ? 14 : 7),
   );
+}
+/** The previous week's review becomes due at 06:00 on Monday, local time. */
+export function scheduledReviewWeek(now: Date, timeZone: string) {
+  const { today, weekday, hour } = reviewLocalTime(now, timeZone);
+  return weekday === 1 && hour >= 6 ? offsetDate(today, -7) : null;
 }
 export type WeighIn = { day: string; kg: number };
 function slope(points: { x: number; y: number }[]) {

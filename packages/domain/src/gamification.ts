@@ -1,5 +1,6 @@
 import type { Session } from "@rigor/shared-types";
 import { e1rm, sessionVolume } from "./index";
+import { streakClock, weeklyProtection } from "./streak";
 
 const dayMs = 86_400_000;
 function week(value: Date, formatter: Intl.DateTimeFormat) {
@@ -14,6 +15,8 @@ export function achievements(
   planned: number,
   now: Date,
   timeZone: string,
+  redeemed: readonly string[] = [],
+  challengeWins = 0,
 ) {
   const sessions = [
     ...new Map(
@@ -70,36 +73,36 @@ export function achievements(
     .filter(([, count]) => count >= target)
     .map(([key]) => key)
     .sort((a, b) => a - b);
-  const current = week(now, formatter);
-  let streak = 0;
-  let longest = 0;
-  let consecutive = 0;
-  let previous = -Infinity;
-  for (const key of qualified) {
-    consecutive = key === previous + 7 ? consecutive + 1 : 1;
-    longest = Math.max(longest, consecutive);
-    previous = key;
-  }
-  for (
-    let key = (weeks.get(current) ?? 0) >= target ? current : current - 7;
-    (weeks.get(key) ?? 0) >= target;
-    key -= 7
-  )
-    streak++;
+  const clock = streakClock(now, timeZone);
+  const {
+    streak,
+    best: longest,
+    protection,
+  } = weeklyProtection(
+    weeks,
+    target,
+    clock.current,
+    clock.day,
+    clock.hour,
+    redeemed,
+  );
   const badges = [
     ...[1, 10, 50, 100, 250].map((value) => ({
       label: value === 1 ? "Primeiro treino" : `${value} treinos`,
       kind: "training" as const,
+      value,
       earned: sessions.length >= value,
     })),
     ...[4, 12, 26, 52].map((value) => ({
       label: `${value} semanas`,
       kind: "streak" as const,
+      value,
       earned: longest >= value,
     })),
     ...[1, 10, 100].map((value) => ({
       label: `${value} t levantadas`,
       kind: "volume" as const,
+      value,
       earned: volume >= value * 1000,
     })),
   ];
@@ -107,6 +110,7 @@ export function achievements(
     sessions.length * 100 +
     recordXp +
     qualified.length * 200 +
+    challengeWins * 300 +
     badges.filter((badge) => badge.earned).length * 100;
   const level = Math.floor((1 + Math.sqrt(1 + (4 * xp) / 250)) / 2);
   return {
@@ -115,6 +119,7 @@ export function achievements(
     xpInLevel: xp - 250 * level * (level - 1),
     xpToAdvance: 500 * level,
     streak,
+    protection,
     badges,
   };
 }

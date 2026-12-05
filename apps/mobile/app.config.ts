@@ -3,6 +3,10 @@ import type { ExpoConfig } from "expo/config";
 const config: ExpoConfig = {
   name: "Rigor",
   slug: "rigor",
+  owner: "rodrigo_rodrigues",
+  extra: {
+    eas: { projectId: "f3255cdb-e1a8-4682-91d0-514820938ffa" },
+  },
   scheme: "rigor",
   version: "0.1.0",
   userInterfaceStyle: "automatic",
@@ -27,10 +31,37 @@ const config: ExpoConfig = {
       : []),
     "expo-sharing",
     [
+      "expo-location",
+      {
+        locationWhenInUsePermission:
+          "O Rigor usa sua localização aproximada só quando você pede, para lembrar onde fica cada academia e sugerir a certa.",
+        isIosBackgroundLocationEnabled: false,
+        isAndroidBackgroundLocationEnabled: false,
+      },
+    ],
+    ...(process.env.SENTRY_ORG && process.env.SENTRY_PROJECT
+      ? [
+          [
+            "@sentry/react-native",
+            {
+              organization: process.env.SENTRY_ORG,
+              project: process.env.SENTRY_PROJECT,
+            },
+          ] as [string, { organization: string; project: string }],
+        ]
+      : []),
+    [
+      "react-native-share",
+      {
+        ios: ["instagram-stories", "instagram"],
+        android: ["com.instagram.android"],
+      },
+    ],
+    [
       "expo-camera",
       {
         cameraPermission:
-          "Use a câmera para ler o código de barras da embalagem.",
+          "Use a câmera para fotografar refeições ou equipamentos e ler códigos de barras.",
         recordAudioAndroid: false,
         microphonePermission: false,
       },
@@ -38,8 +69,10 @@ const config: ExpoConfig = {
     [
       "expo-image-picker",
       {
-        photosPermission: "Selecione uma foto para usar no card do seu treino.",
-        cameraPermission: false,
+        photosPermission:
+          "Escolha fotos para o diário, seu progresso, equipamentos ou cards de treino.",
+        cameraPermission:
+          "Use a câmera para fotografar refeições, equipamentos e seu progresso.",
         microphonePermission: false,
       },
     ],

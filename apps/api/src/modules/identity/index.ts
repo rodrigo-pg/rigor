@@ -6,10 +6,41 @@ import { users } from "../../platform/schema";
 export {
   type AuthAdmin,
   deleteAccount,
+  type EmailLookup,
   isDeleting,
   supabaseAdmin,
+  supabaseEmailLookup,
 } from "./accounts";
 export { type AppleClient, appleClient, storeApple } from "./apple";
+export {
+  type ConsentPurpose,
+  consentPurposes,
+  hasConsent,
+  listConsents,
+  recordConsent,
+  transferConsents,
+} from "./consents";
+export {
+  deviceTokens,
+  forgetDevices,
+  pushAudience,
+  registerDevice,
+  removeDevice,
+} from "./devices";
+export {
+  claimExport,
+  exportCleanupJob,
+  exportEmailJob,
+  exportJob,
+  failExport,
+  finishExport,
+  forgetExport,
+  getExport,
+  readyExportOwner,
+  requestExport,
+  scheduleExportDeletion,
+} from "./exports";
+export { notificationJobs, queueNotification } from "./notifications";
 
 export async function ensureUser(db: Db | Tx, auth: Auth) {
   await db

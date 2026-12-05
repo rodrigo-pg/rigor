@@ -1,5 +1,5 @@
 import { e1rm, kg, plateSizes } from "@rigor/domain";
-import { ptBR } from "@rigor/i18n";
+import { format } from "@rigor/i18n";
 import {
   equipment,
   experiences,
@@ -24,6 +24,8 @@ import {
 import { type ReactNode, useState } from "react";
 import { useWindowDimensions, View } from "react-native";
 import { z } from "zod";
+import { track } from "../../../lib/analytics";
+import { copy } from "../../../lib/i18n";
 import {
   Button,
   Card,
@@ -45,75 +47,12 @@ import {
 import { useStartOnboarding } from "../api";
 import { decimal, onboarding, steps } from "../store";
 
-const titles = [
-  "Qual é o seu objetivo?",
-  "Há quanto tempo você treina?",
-  "Sobre você",
-  "Sua rotina",
-  "Onde você treina?",
-  "Confira os equipamentos",
-  "Algum movimento dói?",
-  "Sabe suas cargas?",
-  "Treine no dia certo",
-];
-const descriptions = [
-  "Define o volume, as faixas de repetição e o ritmo de progressão.",
-  "Iniciantes progridem rápido; quem treina há anos precisa de mais estratégia.",
-  "Usamos para estimar as cargas iniciais e calcular sua pontuação de força.",
-  "Montamos o plano para caber na sua semana. Dá para mudar a qualquer momento.",
-  "O plano só usa o que existe na sua academia.",
-  "Marcamos os equipamentos do local escolhido. Desmarque o que falta.",
-  "Adaptamos os exercícios e a cada 2 semanas perguntamos como você está.",
-  "Uma série recente de cada já basta. Não sabe? Sem problema: a gente calibra no primeiro treino.",
-  "Com sono e batimentos, a Rigor indica se hoje é dia de forçar ou de pegar leve.",
-];
-export const goalNames = [
-  "Ganhar massa",
-  "Ficar mais forte",
-  "Definir",
-  "Saúde e condicionamento",
-];
-export const experienceNames = [
-  "Começando agora",
-  "Menos de 1 ano",
-  "1 a 3 anos",
-  "Mais de 3 anos",
-];
-const equipmentNames = [
-  "Barra olímpica",
-  "Halteres",
-  "Banco",
-  "Elásticos",
-  "Rack",
-  "Leg press 45°",
-  "Puxador alto",
-  "Polia",
-  "Cadeira flexora",
-  "Cadeira extensora",
-  "Smith",
-];
-const liftNames = [
-  "Supino reto",
-  "Agachamento livre",
-  "Remada curvada",
-  "Levantamento terra",
-];
-const injuryNames = [
-  "Acima da cabeça",
-  "Empurrar",
-  "Puxar",
-  "Flexão profunda",
-  "Inclinar o tronco",
-];
-export const dayNames = [
-  "Segunda",
-  "Terça",
-  "Quarta",
-  "Quinta",
-  "Sexta",
-  "Sábado",
-  "Domingo",
-];
+const t = copy.onboarding;
+export const goalNames = t.goals;
+export const experienceNames = t.experiences;
+export const dayNames = t.days;
+const regionName = (region: (typeof regions)[number]) =>
+  t.regions[regions.indexOf(region)] ?? region;
 const defaultDays: Record<number, number[]> = {
   2: [1, 4],
   3: [1, 3, 5],
@@ -147,43 +86,43 @@ export function Welcome() {
       <Symbol width={56} />
       <View style={{ paddingVertical: 5 }}>
         <Display size={size} lineHeight={Math.round(size * 0.9)}>
-          {ptBR.welcome.title}
+          {copy.welcome.title}
         </Display>
         <Display size={size} lineHeight={Math.round(size * 0.9)} tone="primary">
-          {ptBR.welcome.punchline}
+          {copy.welcome.punchline}
         </Display>
       </View>
       <Text size={17} tone="muted">
-        {ptBR.welcome.description}
+        {copy.welcome.description}
       </Text>
       <View style={{ flexGrow: 1, minHeight: 40 }} />
       <Card
         tone="dangerSurface"
         style={{ paddingVertical: 18, paddingHorizontal: 20, gap: 6 }}
       >
-        <Label tone="accent">{ptBR.welcome.preview}</Label>
+        <Label tone="accent">{copy.welcome.preview}</Label>
         <View style={{ ...row, alignItems: "baseline" }}>
           <Display size={52}>65</Display>
           <Text tone="muted">kg ×</Text>
           <Display size={52}>8</Display>
         </View>
         <Text size={13} tone="muted">
-          {ptBR.welcome.note}
+          {copy.welcome.note}
         </Text>
       </Card>
       <View style={{ gap: 8 }}>
         {start.isError && (
           <Text tone="warning" accessibilityRole="alert">
-            Não deu para iniciar. Confira a conexão e tente de novo.
+            {t.startFailed}
           </Text>
         )}
         <Button
           label={
             start.isPending
-              ? "Iniciando…"
+              ? t.starting
               : start.isError
-                ? ptBR.retry
-                : ptBR.start
+                ? copy.retry
+                : copy.start
           }
           disabled={start.isPending}
           onPress={() =>
@@ -196,7 +135,7 @@ export function Welcome() {
           }
         />
         <Button
-          label={ptBR.login}
+          label={copy.login}
           variant="outline"
           onPress={() => router.push("/entrar")}
         />
@@ -212,9 +151,8 @@ export function Wizard({ index }: { index: number }) {
   const [liftText, setLiftText] = useState<Record<string, string>>({});
   const [activeRegion, setActiveRegion] = useState<(typeof regions)[number]>();
   const next = (skip = false) => {
-    if (index === 0 && !draft.goal) return setError("Escolha um objetivo.");
-    if (index === 1 && !draft.experience)
-      return setError("Escolha sua experiência.");
+    if (index === 0 && !draft.goal) return setError(t.errors.goal);
+    if (index === 1 && !draft.experience) return setError(t.errors.experience);
     if (
       index === 2 &&
       !bodySchema.safeParse({
@@ -224,17 +162,15 @@ export function Wizard({ index }: { index: number }) {
         weightKg: decimal(draft.weightKg),
       }).success
     )
-      return setError(
-        "Confira sexo, idade (16–100), altura (100–250 cm) e peso (25–400 kg).",
-      );
+      return setError(t.errors.body);
     if (index === 3 && draft.days.length !== draft.daysPerWeek)
-      return setError(`Marque ${draft.daysPerWeek} dias na semana.`);
+      return setError(format(t.errors.days, { count: draft.daysPerWeek }));
     if (
       index === 6 &&
       draft.injuries.some((injury) => injury.triggers.length === 0) &&
       !skip
     )
-      return setError("Selecione ao menos um movimento para cada região.");
+      return setError(t.errors.injuries);
     if (index === 6 && skip) patch({ injuries: [] });
     if (index === 7) {
       const valid = Object.fromEntries(
@@ -264,12 +200,14 @@ export function Wizard({ index }: { index: number }) {
             ),
         )
       )
-        return setError(
-          "Use carga entre 0 e 500 kg e entre 1 e 15 repetições.",
-        );
+        return setError(t.errors.lifts);
       patch({ lifts: skip ? {} : valid });
     }
     mark(index + 1);
+    track("onboarding_step_completed", {
+      step: steps[index] ?? "unknown",
+      skipped: skip,
+    });
     const nextStep = steps[index + 1];
     router.push(nextStep ? `/${nextStep}` : "/gerando");
   };
@@ -291,14 +229,7 @@ export function Wizard({ index }: { index: number }) {
         <Option
           key={id}
           title={goalNames[i] ?? id}
-          description={
-            [
-              "Hipertrofia: 6 a 12 reps, mais volume",
-              "Força: cargas altas, 3 a 6 reps",
-              "Perder gordura mantendo o músculo",
-              "Treinar bem, sem foco em número",
-            ][i]
-          }
+          description={t.goalDetails[i]}
           icon={[Target, Dumbbell, ArrowUp, Heart][i]}
           selected={draft.goal === id}
           onPress={() => patch({ goal: id })}
@@ -310,14 +241,7 @@ export function Wizard({ index }: { index: number }) {
         <Option
           key={id}
           title={experienceNames[i] ?? id}
-          description={
-            [
-              "Vídeos e dicas de execução em todo exercício",
-              "Progressão linear, subindo carga toda semana",
-              "Progressão por faixa de reps e ciclos de 6 a 8 semanas",
-              "Periodização, deloads e controle de esforço por série",
-            ][i]
-          }
+          description={t.experienceDetails[i]}
           selected={draft.experience === id}
           onPress={() => patch({ experience: id })}
         />
@@ -326,12 +250,12 @@ export function Wizard({ index }: { index: number }) {
     case 2:
       content = (
         <>
-          <Label>Sexo</Label>
+          <Label>{t.sex}</Label>
           <View style={chips}>
             {(["male", "female", "other"] as const).map((id, i) => (
               <Chip
                 key={id}
-                label={["Masculino", "Feminino", "Outro"][i] ?? id}
+                label={t.sexes[i] ?? id}
                 selected={draft.sex === id}
                 onPress={() => patch({ sex: id })}
               />
@@ -341,8 +265,8 @@ export function Wizard({ index }: { index: number }) {
             {(["age", "heightCm"] as const).map((key, i) => (
               <View style={fill} key={key}>
                 <Field
-                  label={i ? "Altura" : "Idade"}
-                  unit={i ? "cm" : "anos"}
+                  label={i ? t.height : t.age}
+                  unit={i ? "cm" : t.years}
                   keyboardType={i ? "decimal-pad" : "number-pad"}
                   maxLength={6}
                   value={draft[key]}
@@ -352,7 +276,7 @@ export function Wizard({ index }: { index: number }) {
             ))}
           </View>
           <Field
-            label="Peso"
+            label={t.weight}
             unit="kg"
             keyboardType="decimal-pad"
             maxLength={6}
@@ -362,7 +286,7 @@ export function Wizard({ index }: { index: number }) {
           <Card style={row}>
             <Icon glyph={Lock} tone="muted" size={16} />
             <Text size={13} tone="muted" style={fill}>
-              Esses dados ficam só no seu perfil. Ninguém mais vê.
+              {t.privateData}
             </Text>
           </Card>
         </>
@@ -371,7 +295,7 @@ export function Wizard({ index }: { index: number }) {
     case 3:
       content = (
         <>
-          <Label>Dias por semana</Label>
+          <Label>{t.daysPerWeek}</Label>
           <View style={chips}>
             {[2, 3, 4, 5, 6]
               .filter(
@@ -390,7 +314,7 @@ export function Wizard({ index }: { index: number }) {
                 />
               ))}
           </View>
-          <Label>Quais dias</Label>
+          <Label>{t.whichDays}</Label>
           <View style={chips}>
             {dayNames.map((day, i) => (
               <Chip
@@ -402,7 +326,7 @@ export function Wizard({ index }: { index: number }) {
               />
             ))}
           </View>
-          <Label>Duração de cada treino</Label>
+          <Label>{t.duration}</Label>
           <View style={chips}>
             {[30, 45, 60, 75, 90].map((n) => (
               <Chip
@@ -414,7 +338,7 @@ export function Wizard({ index }: { index: number }) {
             ))}
           </View>
           <Text size={12} tone="muted">
-            minutos
+            {t.minutes}
           </Text>
           <Card tone="iceSurface" style={row}>
             <Display size={38} tone="ice">
@@ -422,8 +346,7 @@ export function Wizard({ index }: { index: number }) {
               {Math.floor(draft.durationMin / 3)}
             </Display>
             <Text size={13} style={fill}>
-              séries por treino cabem em cerca de {draft.durationMin} min, com
-              aquecimento e descanso.
+              {format(t.setsFit, { minutes: draft.durationMin })}
             </Text>
           </Card>
         </>
@@ -435,31 +358,22 @@ export function Wizard({ index }: { index: number }) {
           {presets.map((id, i) => (
             <Option
               key={id}
-              title={
-                ["Academia completa", "Academia pequena", "Em casa"][i] ?? id
-              }
-              description={
-                [
-                  "Máquinas, polias, barras e halteres",
-                  "Prédio, condomínio, hotel",
-                  "Halteres, elásticos ou peso do corpo",
-                ][i]
-              }
+              title={t.presets[i] ?? id}
+              description={t.presetDetails[i]}
               icon={[House, Dumbbell, House][i]}
               selected={draft.preset === id}
               onPress={() => preset(id)}
             />
           ))}
           <Field
-            label="Nome da academia"
-            placeholder="Academia do bairro"
+            label={t.gymName}
+            placeholder={t.gymPlaceholder}
             maxLength={80}
             value={draft.gymName}
             onChangeText={(gymName) => patch({ gymName })}
           />
           <Text tone="muted" size={13}>
-            Treina em mais de um lugar? Você adiciona outras academias depois,
-            cada uma com seus equipamentos e recordes.
+            {t.moreGyms}
           </Text>
         </>
       );
@@ -470,28 +384,32 @@ export function Wizard({ index }: { index: number }) {
           <Card tone="iceSurface" style={row}>
             <Icon glyph={Camera} tone="ice" />
             <View style={fill}>
-              <Text weight="semibold">Fotografar a faixa de peso</Text>
+              <Text weight="semibold">{t.scanTitle}</Text>
               <Text size={12} tone="muted">
-                Disponível depois de criar a conta.
+                {t.scanLater}
               </Text>
             </View>
           </Card>
-          <Label>Equipamentos · {draft.equipment.length} selecionados</Label>
+          <Label>
+            {format(t.equipmentCount, { count: draft.equipment.length })}
+          </Label>
           {equipment.slice(0, more ? equipment.length : 6).map((id, i) => (
             <Option
               key={id}
               check
-              title={equipmentNames[i] ?? id}
+              title={t.equipment[i] ?? id}
               selected={draft.equipment.includes(id)}
               onPress={() => patch({ equipment: toggle(draft.equipment, id) })}
             />
           ))}
           <Button
             variant="ghost"
-            label={more ? "Mostrar menos" : `Ver todos os ${equipment.length}`}
+            label={
+              more ? t.showLess : format(t.showAll, { count: equipment.length })
+            }
             onPress={() => showMore(!more)}
           />
-          <Label>Anilhas disponíveis (kg)</Label>
+          <Label>{t.plates}</Label>
           <View style={chips}>
             {plateSizes.map((n) => (
               <Chip
@@ -510,7 +428,7 @@ export function Wizard({ index }: { index: number }) {
         <>
           <Card>
             <Toggle
-              label="Autorizo usar as restrições que indicar para adaptar meu treino."
+              label={t.injuryConsent}
               value={draft.healthConsent ?? false}
               onChange={(healthConsent) =>
                 patch({
@@ -520,7 +438,7 @@ export function Wizard({ index }: { index: number }) {
               }
             />
             <Text size={12} tone="muted">
-              Opcional. Você pode continuar sem informar lesões.
+              {t.injuryOptional}
             </Text>
           </Card>
           {draft.healthConsent && (
@@ -528,7 +446,7 @@ export function Wizard({ index }: { index: number }) {
               {regions.map((region) => (
                 <Chip
                   key={region}
-                  label={region}
+                  label={regionName(region)}
                   selected={draft.injuries.some((i) => i.region === region)}
                   onPress={() => {
                     setActiveRegion(region);
@@ -547,13 +465,13 @@ export function Wizard({ index }: { index: number }) {
           )}
           {current && (
             <Card tone="raised">
-              <Text weight="semibold">{current.region}</Text>
-              <Label>Qual lado</Label>
+              <Text weight="semibold">{regionName(current.region)}</Text>
+              <Label>{t.side}</Label>
               <View style={chips}>
                 {(["left", "right", "both"] as const).map((side, i) => (
                   <Chip
                     key={side}
-                    label={["Esquerdo", "Direito", "Ambos"][i] ?? side}
+                    label={t.sides[i] ?? side}
                     selected={current.side === side}
                     onPress={() =>
                       patch({
@@ -567,12 +485,12 @@ export function Wizard({ index }: { index: number }) {
                   />
                 ))}
               </View>
-              <Label>Dói quando</Label>
+              <Label>{t.hurtsWhen}</Label>
               <View style={chips}>
                 {triggers.map((trigger, i) => (
                   <Chip
                     key={trigger}
-                    label={injuryNames[i] ?? trigger}
+                    label={t.triggers[i] ?? trigger}
                     selected={current.triggers.includes(trigger)}
                     onPress={() =>
                       patch({
@@ -592,8 +510,7 @@ export function Wizard({ index }: { index: number }) {
             </Card>
           )}
           <Text tone="muted" size={12}>
-            A Rigor adapta o treino, mas não substitui avaliação médica. Dor
-            forte ou persistente: procure um profissional.
+            {t.medical}
           </Text>
         </>
       );
@@ -612,11 +529,11 @@ export function Wizard({ index }: { index: number }) {
           {lifts.map((lift, i) => (
             <Card key={lift} style={row}>
               <Text size={13} weight="semibold" style={fill}>
-                {liftNames[i]}
+                {t.lifts[i]}
               </Text>
               <View style={{ width: 74 }}>
                 <Field
-                  label="Carga (kg)"
+                  label={t.load}
                   keyboardType="decimal-pad"
                   maxLength={6}
                   placeholder="–"
@@ -631,7 +548,7 @@ export function Wizard({ index }: { index: number }) {
               </View>
               <View style={{ width: 63 }}>
                 <Field
-                  label="Reps"
+                  label={t.reps}
                   keyboardType="number-pad"
                   maxLength={2}
                   placeholder="–"
@@ -649,9 +566,7 @@ export function Wizard({ index }: { index: number }) {
           {bench > 0 && reps >= 1 && reps <= 15 && (
             <Card tone="iceSurface">
               <Text>
-                Pelo supino, sua carga máxima estimada é de{" "}
-                {kg(e1rm(bench, reps))} kg. Começamos um pouco abaixo e subimos
-                a partir do que você fizer.
+                {format(t.benchEstimate, { kg: kg(e1rm(bench, reps)) })}
               </Text>
             </Card>
           )}
@@ -662,33 +577,25 @@ export function Wizard({ index }: { index: number }) {
     default:
       content = (
         <>
-          {[
-            [
-              Heart,
-              "Saúde no aparelho",
-              "Sono, variabilidade cardíaca e frequência em repouso.",
-            ],
-            [Watch, "Apple Watch", "Registre séries e descanso pelo relógio."],
-            [Bell, "Lembretes de treino", "No dia e horário do seu treino."],
-          ].map(([icon, title, description]) => (
-            <Card key={String(title)} style={row}>
-              <Icon glyph={icon as typeof Heart} />
+          {t.integrations.map(([title, description], i) => (
+            <Card key={title} style={row}>
+              <Icon glyph={[Heart, Watch, Bell][i] ?? Heart} />
               <View style={fill}>
-                <Text weight="semibold">{String(title)}</Text>
+                <Text weight="semibold">{title}</Text>
                 <Text tone="muted" size={12}>
-                  {String(description)}
+                  {description}
                 </Text>
                 <Text size={12} tone="ice">
-                  Não disponível nesta versão.
+                  {t.unavailable}
                 </Text>
               </View>
             </Card>
           ))}
           <Card tone="raised">
-            <Label>Prontidão de hoje · exemplo</Label>
+            <Label>{t.readinessExample}</Label>
             <Display tone="success">82</Display>
             <Text size={12} tone="muted">
-              Exemplo: dormiu 7h40 e a variabilidade está acima da média.
+              {t.readinessNote}
             </Text>
           </Card>
         </>
@@ -715,15 +622,15 @@ export function Wizard({ index }: { index: number }) {
               {error}
             </Text>
           )}
-          <Button label={ptBR.continue} onPress={() => next()} />
+          <Button label={copy.continue} onPress={() => next()} />
           {index >= 6 && (
             <Button
               label={
                 index === 6
-                  ? "Nada dói"
+                  ? t.skipInjuries
                   : index === 7
-                    ? "Pular: calibrar no primeiro treino"
-                    : "Agora não"
+                    ? t.skipLifts
+                    : t.notNow
               }
               variant="ghost"
               onPress={() => next(true)}
@@ -733,9 +640,9 @@ export function Wizard({ index }: { index: number }) {
       }
       bodyStyle={{ gap: 10 }}
     >
-      <Display>{titles[index]}</Display>
+      <Display>{t.titles[index]}</Display>
       <Text tone="muted" style={{ marginBottom: 8 }}>
-        {descriptions[index]}
+        {t.descriptions[index]}
       </Text>
       {content}
     </Screen>

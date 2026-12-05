@@ -1,5 +1,9 @@
+import { and, eq, gt } from "drizzle-orm";
 import { z } from "zod";
+import type { Db } from "../../platform/db";
 import { AppError } from "../../platform/http";
+import { foodTable } from "./food-schema";
+import { normalizeFoodName } from "./foods";
 
 const productSchema = z.object({
   status: z.literal(1),
@@ -20,10 +24,30 @@ type Food = {
   carbs: number;
   fat: number;
 };
-const cache = new Map<string, { item: Food; expiresAt: number }>();
-export async function barcodeLookup(code: string): Promise<Food> {
-  const saved = cache.get(code);
-  if (saved && saved.expiresAt > Date.now()) return saved.item;
+const cacheTtlMs = 3_600_000;
+export async function barcodeLookup(
+  db: Db,
+  code: string,
+  request: (url: string, options?: RequestInit) => Promise<Response> = fetch,
+): Promise<Food> {
+  const id = `off:${code}`;
+  const [saved] = await db
+    .select({
+      name: foodTable.name,
+      kcal: foodTable.kcal,
+      protein: foodTable.protein,
+      carbs: foodTable.carbs,
+      fat: foodTable.fat,
+    })
+    .from(foodTable)
+    .where(
+      and(
+        eq(foodTable.id, id),
+        eq(foodTable.source, "off"),
+        gt(foodTable.barcodeCachedAt, new Date(Date.now() - cacheTtlMs)),
+      ),
+    );
+  if (saved) return saved;
   const missing = () =>
     new AppError(
       404,
@@ -32,7 +56,7 @@ export async function barcodeLookup(code: string): Promise<Food> {
     );
   let response: Response;
   try {
-    response = await fetch(
+    response = await request(
       `https://world.openfoodfacts.org/api/v2/product/${encodeURIComponent(code)}.json?fields=product_name,nutriments`,
       {
         headers: { "User-Agent": "Rigor/0.1 (https://rigor.app)" },
@@ -66,10 +90,21 @@ export async function barcodeLookup(code: string): Promise<Food> {
     carbs: facts.carbohydrates_100g,
     fat: facts.fat_100g,
   };
-  if (cache.size >= 500) {
-    const oldest = cache.keys().next().value;
-    if (oldest) cache.delete(oldest);
-  }
-  cache.set(code, { item, expiresAt: Date.now() + 3_600_000 });
-  return item;
+  const values = {
+    ...item,
+    search: normalizeFoodName(item.name),
+    barcodeCachedAt: new Date(),
+  };
+  const [stored] = await db
+    .insert(foodTable)
+    .values({ id, source: "off", category: "Industrializados", ...values })
+    .onConflictDoUpdate({ target: foodTable.id, set: values })
+    .returning({
+      name: foodTable.name,
+      kcal: foodTable.kcal,
+      protein: foodTable.protein,
+      carbs: foodTable.carbs,
+      fat: foodTable.fat,
+    });
+  return stored ?? item;
 }

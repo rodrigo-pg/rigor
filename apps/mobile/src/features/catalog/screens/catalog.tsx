@@ -1,8 +1,17 @@
-import { canUse, e1rm, exercises, kg } from "@rigor/domain";
+import { e1rm, exercises, kg } from "@rigor/domain";
+import { muscleGroups, searchExercises } from "@rigor/domain/catalog";
+import {
+  exerciseName,
+  exerciseStep,
+  format,
+  muscleName,
+  planName,
+} from "@rigor/i18n";
 import { router, useLocalSearchParams } from "expo-router";
 import { Dumbbell, Play, Sparkles } from "lucide-react-native";
 import { useState } from "react";
 import { View } from "react-native";
+import { copy, locale } from "../../../lib/i18n";
 import {
   Button,
   Card,
@@ -20,65 +29,66 @@ import {
 } from "../../../ui";
 import { onboarding } from "../../onboarding";
 import { workouts } from "../../workout";
+import { CreatorPlanList } from "../creator";
 
-const normalize = (value: string) =>
-  value.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
+const t = copy.catalog;
+const all = "all";
+
 export function Library() {
   const [query, setQuery] = useState("");
-  const [muscle, setMuscle] = useState("Todos");
+  const [muscle, setMuscle] = useState<string>(all);
   const [only, setOnly] = useState(false);
   const profile = onboarding((s) => s.profile);
-  const result = exercises.filter(
-    (ex) =>
-      (muscle === "Todos" || ex.muscle === muscle) &&
-      normalize(ex.name).includes(normalize(query.trim())) &&
-      (!only || Boolean(profile && canUse(ex, profile))),
-  );
+  const result = searchExercises(
+    {
+      q: query,
+      muscle: muscle === all ? undefined : muscle,
+      limit: exercises.length,
+    },
+    only ? profile : undefined,
+    locale === "pt-BR"
+      ? undefined
+      : (exercise) => exerciseName(locale, exercise),
+  ).items;
   return (
     <Screen tab>
-      <Display>Treinos</Display>
+      <Display>{t.title}</Display>
       <View style={row}>
         <Chip
-          label="Exercícios"
+          label={t.exercises}
           selected
           onPress={() => router.replace("/treinos")}
         />
         <Chip
-          label="Planos"
+          label={t.plans}
           selected={false}
           onPress={() => router.push("/treinos/planos")}
         />
       </View>
       <Field
-        label="Buscar exercícios"
-        placeholder="Ex.: agachamento"
+        label={t.search}
+        placeholder={t.searchExample}
         value={query}
         onChangeText={setQuery}
       />
       <View style={{ ...row, flexWrap: "wrap", gap: 6 }}>
-        {[
-          "Todos",
-          "Pernas",
-          "Costas",
-          "Peito",
-          "Ombros",
-          "Braços",
-          "Posterior",
-        ].map((name) => (
+        {[all, ...muscleGroups].map((name) => (
           <Chip
             key={name}
-            label={name}
+            label={name === all ? t.all : muscleName(locale, name)}
             selected={muscle === name}
             onPress={() => setMuscle(name)}
           />
         ))}
       </View>
       {profile && (
-        <Chip
-          label="Só da minha academia"
-          selected={only}
-          onPress={() => setOnly(!only)}
-        />
+        <View style={{ ...row, alignSelf: "flex-start" }}>
+          <Chip
+            label={t.myGym}
+            selected={only}
+            onPress={() => setOnly(!only)}
+          />
+        </View>
       )}
       <View>
         {result.length ? (
@@ -86,13 +96,13 @@ export function Library() {
             <ListLink
               key={ex.id}
               glyph={Play}
-              title={ex.name}
-              subtitle={`${ex.muscle} · ${ex.loadKind === "body" ? "Peso do corpo" : ex.loadKind === "bar" ? "Barra" : ex.loadKind === "stack" ? "Máquina" : "Halteres"}`}
+              title={exerciseName(locale, ex)}
+              subtitle={`${muscleName(locale, ex.muscle)} · ${ex.loadKind === "body" ? t.loadKinds.body : ex.loadKind === "bar" ? t.loadKinds.bar : ex.loadKind === "stack" ? t.loadKinds.stack : t.loadKinds.dumbbell}`}
               onPress={() => router.push(`/treinos/exercicio/${ex.id}`)}
             />
           ))
         ) : (
-          <Text tone="muted">Nenhum exercício com esses filtros.</Text>
+          <Text tone="muted">{t.empty}</Text>
         )}
       </View>
     </Screen>
@@ -101,53 +111,54 @@ export function Library() {
 export function ExerciseScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const ex = exercises.find((item) => item.id === id);
-  const [tab, setTab] = useState("Execução");
+  const [tab, setTab] = useState<"form" | "history" | "variations">("form");
   const history = workouts((s) => s.history);
   const entries = history.flatMap((session) =>
     session.entries.filter((entry) => entry.exerciseId === id),
   );
   return (
-    <Screen header={<Header back={() => router.back()} />}>
+    <Screen
+      header={
+        <Header back={() => router.back()} backLabel={copy.groups.back} />
+      }
+    >
       {ex ? (
         <>
-          <Placeholder label="Vídeo não disponível" height={206} />
-          <Display>{ex.name}</Display>
-          <Text tone="muted">{ex.muscle}</Text>
+          <Placeholder label={t.noVideo} height={206} />
+          <Display>{exerciseName(locale, ex)}</Display>
+          <Text tone="muted">{muscleName(locale, ex.muscle)}</Text>
           <View style={{ ...row, flexWrap: "wrap" }}>
-            {["Execução", "Seu histórico", "Variações"].map((label) => (
+            {(["form", "history", "variations"] as const).map((key, i) => (
               <Chip
-                key={label}
-                label={label}
-                selected={label === tab}
-                onPress={() => setTab(label)}
+                key={key}
+                label={t.tabs[i] ?? key}
+                selected={key === tab}
+                onPress={() => setTab(key)}
               />
             ))}
           </View>
-          {tab === "Execução" ? (
+          {tab === "form" ? (
             <>
               {ex.steps.map((step, i) => (
                 <View key={step} style={row}>
                   <Display size={25} tone="accent">
                     {i + 1}
                   </Display>
-                  <Text style={{ flex: 1 }}>{step}</Text>
+                  <Text style={{ flex: 1 }}>{exerciseStep(locale, step)}</Text>
                 </View>
               ))}
               <Card tone="iceSurface" style={row}>
                 <Sparkles size={18} />
-                <Text>
-                  O vídeo instrutivo e a análise por câmera ainda não estão
-                  disponíveis.
-                </Text>
+                <Text>{t.noAnalysis}</Text>
               </Card>
             </>
-          ) : tab === "Variações" ? (
+          ) : tab === "variations" ? (
             exercises
               .filter((x) => x.id !== id && x.pattern === ex.pattern)
               .map((x) => (
                 <ListLink
                   key={x.id}
-                  title={x.name}
+                  title={exerciseName(locale, x)}
                   onPress={() => router.push(`/treinos/exercicio/${x.id}`)}
                 />
               ))
@@ -158,14 +169,14 @@ export function ExerciseScreen() {
                   ...entries.map((entry) => e1rm(entry.loadKg, entry.reps)),
                 ),
               )}
-              unit="kg · carga estimada"
+              unit={t.estimated}
             />
           ) : (
-            <Text tone="muted">Nenhuma série registrada neste exercício.</Text>
+            <Text tone="muted">{t.noSets}</Text>
           )}
         </>
       ) : (
-        <Text tone="muted">Exercício não encontrado.</Text>
+        <Text tone="muted">{t.notFound}</Text>
       )}
     </Screen>
   );
@@ -175,44 +186,42 @@ export function Plans() {
   const profile = onboarding((s) => s.profile);
   return (
     <Screen tab>
-      <Display>Treinos</Display>
+      <Display>{t.title}</Display>
       <View style={row}>
         <Chip
-          label="Exercícios"
+          label={t.exercises}
           selected={false}
           onPress={() => router.replace("/treinos")}
         />
         <Chip
-          label="Planos"
+          label={t.plans}
           selected
           onPress={() => router.replace("/treinos/planos")}
         />
       </View>
-      <Label>Recomendado para você</Label>
+      <Label>{t.recommended}</Label>
       {program ? (
         <Card>
-          <Label tone="success">Seu plano atual</Label>
-          <Display size={28}>{program.name}</Display>
+          <Label tone="success">{t.currentPlan}</Label>
+          <Display size={28}>{planName(locale, program.name)}</Display>
           <Text tone="muted">
-            {program.days.length} dias · {profile?.durationMin} min ·{" "}
-            {program.weeks} semanas
+            {format(t.planSummary, {
+              days: program.days.length,
+              minutes: profile?.durationMin ?? "–",
+              weeks: program.weeks,
+            })}
           </Text>
           <ListLink
             glyph={Dumbbell}
-            title="Ver treino atual"
+            title={t.viewWorkout}
             onPress={() => router.push("/hoje")}
           />
         </Card>
       ) : (
-        <Button
-          label="Montar meu plano"
-          onPress={() => router.push("/objetivo")}
-        />
+        <Button label={t.buildPlan} onPress={() => router.push("/objetivo")} />
       )}
-      <Label>De criadores</Label>
-      <Card>
-        <Text tone="muted">Ainda não há planos de criadores disponíveis.</Text>
-      </Card>
+      <Label>{t.creators}</Label>
+      <CreatorPlanList />
     </Screen>
   );
 }

@@ -1,6 +1,12 @@
 import { and, count, desc, eq, lt } from "drizzle-orm";
 import type { Db, Tx } from "../../platform/db";
 import { AppError } from "../../platform/http";
+import { type ObjectStorage, supabaseStorage } from "../../platform/storage";
+
+export type PhotoStorage = ObjectStorage;
+export const supabasePhotoStorage = (url: string, key: string) =>
+  supabaseStorage(url, key, "progress-photos");
+
 import { isDeleting, lockUser } from "../identity";
 import { photos } from "./photo-schema";
 
@@ -10,11 +16,6 @@ type Input = {
   jpeg: string;
   consent: "v1";
 };
-export type PhotoStorage = {
-  put: (path: string, bytes: Uint8Array<ArrayBuffer>) => Promise<void>;
-  sign: (path: string) => Promise<string>;
-  remove: (path: string) => Promise<void>;
-};
 const path = (userId: string, id: string) => `${userId}/${id}.jpg`;
 const unavailable = () =>
   new AppError(
@@ -22,63 +23,6 @@ const unavailable = () =>
     "PHOTO_STORAGE_UNAVAILABLE",
     "O armazenamento privado de fotos está indisponível.",
   );
-export function supabasePhotoStorage(url: string, key: string): PhotoStorage {
-  const root = `${url.replace(/\/$/, "")}/storage/v1`;
-  const request = async (
-    endpoint: string,
-    method: string,
-    body?: string | Uint8Array<ArrayBuffer>,
-    type = "application/json",
-  ) => {
-    const response = await fetch(`${root}${endpoint}`, {
-      method,
-      headers: {
-        authorization: `Bearer ${key}`,
-        apikey: key,
-        "content-type": type,
-        "cache-control": "no-store",
-      },
-      body,
-      signal: AbortSignal.timeout(8000),
-    }).catch(() => null);
-    if (!response?.ok) throw unavailable();
-    return response;
-  };
-  return {
-    async put(path, bytes) {
-      await request(
-        `/object/progress-photos/${path}`,
-        "POST",
-        bytes,
-        "image/jpeg",
-      );
-    },
-    async sign(path) {
-      const response = await request(
-        `/object/sign/progress-photos/${path}`,
-        "POST",
-        JSON.stringify({ expiresIn: 300 }),
-      );
-      const json: unknown = await response.json().catch(() => null);
-      if (
-        !json ||
-        typeof json !== "object" ||
-        !("signedURL" in json) ||
-        typeof json.signedURL !== "string" ||
-        !json.signedURL.startsWith("/object/sign/progress-photos/")
-      )
-        throw unavailable();
-      return `${root}${json.signedURL}`;
-    },
-    async remove(path) {
-      await request(
-        "/object/progress-photos",
-        "DELETE",
-        JSON.stringify({ prefixes: [path] }),
-      );
-    },
-  };
-}
 export async function photoMetadata(db: Db | Tx, userId: string) {
   return db
     .select({ id: photos.id, pose: photos.pose, takenOn: photos.takenOn })
@@ -239,4 +183,5 @@ export async function deleteUserPhotos(
       await Promise.all(
         rows.slice(i, i + 6).map(({ id }) => storage.remove(path(userId, id))),
       );
+  await tx.delete(photos).where(eq(photos.userId, userId));
 }

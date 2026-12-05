@@ -1,0 +1,1 @@
+ALTER TABLE "gyms" ADD COLUMN "stacks" jsonb DEFAULT '{}'::jsonb NOT NULL;

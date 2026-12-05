@@ -1,10 +1,12 @@
-import { kg } from "@rigor/domain";
 import { mealPlan } from "@rigor/domain/meal-plan";
 import { offsetDate } from "@rigor/domain/nutrition-review";
+import { format } from "@rigor/i18n";
 import { router } from "expo-router";
 import { ListChecks, Share2 } from "lucide-react-native";
 import { useState } from "react";
 import { Share, View } from "react-native";
+import { copy, locale } from "../../../lib/i18n";
+import { backendEnabled } from "../../../lib/supabase";
 import {
   Button,
   Card,
@@ -22,23 +24,31 @@ import {
 } from "../../../ui";
 import { todayDate } from "..";
 import { useMealPlan } from "../plan";
+import { mealSlotLabel, nutritionNumber } from "../presentation";
 import { mondayOf, useShopping } from "../shopping";
 
 const back = () =>
   router.canGoBack() ? router.back() : router.replace("/hoje/alimentacao");
+const t = copy.menu;
+const diary = copy.foodDiary;
 const shortDate = (date: string) =>
-  new Date(`${date}T12:00:00Z`)
-    .toLocaleDateString("pt-BR", {
-      day: "numeric",
-      month: "short",
-      timeZone: "UTC",
-    })
-    .replace(/ de /g, " ")
-    .replace(".", "");
+  new Date(`${date}T12:00:00Z`).toLocaleDateString(locale, {
+    day: "numeric",
+    month: "short",
+    timeZone: "UTC",
+  });
+const ingredient = (item: { id: string; name: string }) =>
+  Object.hasOwn(t.ingredients, item.id)
+    ? t.ingredients[item.id as keyof typeof t.ingredients]
+    : item.name;
+const categoryLabel = (category: string) =>
+  Object.hasOwn(t.categories, category)
+    ? t.categories[category as keyof typeof t.categories]
+    : category;
 export function Menu() {
   const today = todayDate();
   const [date, setDate] = useState(today);
-  const { nutrition, target, save, saved } = useMealPlan(date);
+  const { nutrition, target, save, saved, suggest } = useMealPlan(date);
   const [savedDate, setSavedDate] = useState<string>();
   const [draft, setDraft] = useState<{
     training: boolean;
@@ -69,17 +79,18 @@ export function Menu() {
       header={
         <Header
           back={back}
+          backLabel={copy.groups.back}
           right={
             <IconButton
               icon={ListChecks}
-              label="Lista de compras"
+              label={t.shopping}
               onPress={() => router.push("/nutricao/compras")}
             />
           }
         >
           {date === today
-            ? "Cardápio de hoje"
-            : `Cardápio · ${shortDate(date)}`}
+            ? t.today
+            : format(t.dated, { date: shortDate(date) })}
         </Header>
       }
       footer={
@@ -87,32 +98,62 @@ export function Menu() {
           <>
             {save.isError && (
               <Text accessibilityRole="alert" tone="warning">
-                Não deu para salvar o cardápio.
+                {save.error?.message === "PREMIUM" ? t.premium : t.failed}
               </Text>
             )}
             <Button
-              label={save.isPending ? "Salvando…" : "Usar este cardápio"}
+              label={save.isPending ? copy.foodSetup.saving : t.use}
               disabled={save.isPending}
               onPress={() =>
                 save.mutate(
                   { training: result.training, variants: result.variants },
-                  { onSuccess: () => setSavedDate(date) },
+                  {
+                    onSuccess: () => setSavedDate(date),
+                    onError: (error) => {
+                      if (error.message === "PREMIUM") router.push("/paywall");
+                    },
+                  },
                 )
               }
             />
             <Button
-              label="Gerar outra opção"
+              label={t.alternate}
               variant="outline"
               disabled={save.isPending}
               onPress={() => shift()}
             />
+            {backendEnabled && (
+              <>
+                <Button
+                  label={suggest.isPending ? t.suggesting : t.suggest}
+                  variant="ghost"
+                  disabled={save.isPending || suggest.isPending}
+                  onPress={() =>
+                    suggest.mutate(selected.training, {
+                      onSuccess: (value) =>
+                        setDraft({
+                          training: value.training,
+                          variants: value.variants,
+                        }),
+                      onError: (error) => {
+                        if (error.message === "PREMIUM")
+                          router.push("/paywall");
+                      },
+                    })
+                  }
+                />
+                <Text size={12} tone="muted">
+                  {t.ai}
+                </Text>
+              </>
+            )}
           </>
         ) : undefined
       }
     >
       <View style={{ ...row, justifyContent: "space-between" }}>
         <Button
-          label="Dia anterior"
+          label={t.previous}
           variant="ghost"
           disabled={save.isPending}
           onPress={() => {
@@ -121,7 +162,7 @@ export function Menu() {
           }}
         />
         <Button
-          label="Próximo dia"
+          label={t.next}
           variant="ghost"
           disabled={save.isPending}
           onPress={() => {
@@ -132,64 +173,56 @@ export function Menu() {
       </View>
       {savedDate === date && (
         <Text tone="success" accessibilityRole="alert">
-          Cardápio salvo.
+          {t.saved}
         </Text>
       )}
       {result ? (
         <>
           <View style={row}>
             <Chip
-              label="Dia de treino"
+              label={diary.training}
               selected={selected.training}
               onPress={() => setDraft({ ...selected, training: true })}
             />
             <Chip
-              label="Descanso"
+              label={diary.rest}
               selected={!selected.training}
               onPress={() => setDraft({ ...selected, training: false })}
             />
           </View>
-          <Display>
-            {selected.training ? "Dia de treino" : "Dia de descanso"}
-          </Display>
+          <Display>{selected.training ? diary.training : diary.rest}</Display>
           <Text tone="muted">
-            {kg(result.totals.kcal)} kcal · {kg(result.totals.protein)} g de
-            proteína
+            {format(diary.preview, {
+              kcal: nutritionNumber(result.totals.kcal),
+              protein: nutritionNumber(result.totals.protein),
+            })}
           </Text>
           {result.meals.map((meal, i) => (
             <ListLink
               key={meal.slot}
-              title={`${meal.slot} · ${kg(meal.kcal)} kcal`}
+              title={`${mealSlotLabel(meal.slot)} · ${nutritionNumber(meal.kcal)} kcal`}
               subtitle={meal.items
-                .map((item) => `${item.name} ${item.grams} g`)
+                .map(
+                  (item) =>
+                    `${ingredient(item)} ${nutritionNumber(item.grams)} g`,
+                )
                 .join(" · ")}
               onPress={() => shift(i)}
             />
           ))}
           <Card tone="iceSurface">
-            <Text>
-              Toque numa refeição para testar outra combinação. Pesos dos
-              alimentos prontos para consumo.
-            </Text>
-            {!result.closeToTarget && (
-              <Text tone="warning">
-                Esta combinação ficou fora da faixa da meta. Experimente outra
-                opção.
-              </Text>
-            )}
+            <Text>{t.swap}</Text>
+            {!result.closeToTarget && <Text tone="warning">{t.offTarget}</Text>}
             <Text size={12} tone="muted">
-              Sugestões estimadas, não substituem orientação profissional.
-              Confira ingredientes e risco de alergênicos.
+              {t.disclaimer}
             </Text>
           </Card>
         </>
       ) : (
         <Card>
-          <Text>
-            Configure suas metas e preferências antes de montar o cardápio.
-          </Text>
+          <Text>{t.setup}</Text>
           <Button
-            label="Configurar alimentação"
+            label={diary.setup}
             onPress={() => router.push("/nutricao/meta")}
           />
         </Card>
@@ -203,13 +236,15 @@ export function Shopping() {
   const range = `${shortDate(week)} – ${shortDate(end)}`;
   const [failed, setFailed] = useState(false);
   const amount = (grams: number) =>
-    grams >= 1000 ? `${kg(grams / 1000)} kg` : `${grams} g`;
+    grams >= 1000
+      ? `${nutritionNumber(grams / 1000)} kg`
+      : `${nutritionNumber(grams)} g`;
   const share = () => {
     const message = [
-      `Rigor · lista de compras · ${range}`,
+      format(t.shareTitle, { range }),
       ...items
         .filter((item) => !item.checked)
-        .map((item) => `${item.name} · ${amount(item.grams)}`),
+        .map((item) => `${ingredient(item)} · ${amount(item.grams)}`),
     ].join("\n");
     void Share.share({ message }).catch(() => setFailed(true));
   };
@@ -218,80 +253,64 @@ export function Shopping() {
       header={
         <Header
           back={back}
+          backLabel={copy.groups.back}
           right={
             items.length ? (
-              <IconButton
-                icon={Share2}
-                label="Compartilhar lista"
-                onPress={share}
-              />
+              <IconButton icon={Share2} label={t.share} onPress={share} />
             ) : undefined
           }
         >
-          Lista de compras
+          {t.shopping}
         </Header>
       }
       footer={
         items.length ? (
           <>
-            <Button
-              label="Compartilhar lista"
-              variant="outline"
-              onPress={share}
-            />
-            {failed && (
-              <Text tone="warning">
-                Compartilhamento indisponível neste aparelho.
-              </Text>
-            )}
+            <Button label={t.share} variant="outline" onPress={share} />
+            {failed && <Text tone="warning">{t.shareFailed}</Text>}
           </>
         ) : undefined
       }
     >
-      <Display size={32}>Semana {range}</Display>
+      <Display size={32}>{format(t.week, { range })}</Display>
       <View style={{ ...row, justifyContent: "space-between" }}>
         <Button
-          label="Semana anterior"
+          label={t.lastWeek}
           variant="ghost"
           disabled={mark.isPending}
           onPress={() => setWeek(offsetDate(week, -7))}
         />
         <Button
-          label="Próxima semana"
+          label={t.nextWeek}
           variant="ghost"
           disabled={mark.isPending}
           onPress={() => setWeek(offsetDate(week, 7))}
         />
       </View>
-      <Text tone="muted">
-        {days} de 7 dias com cardápio salvo. Quantidades em peso preparado.
-      </Text>
+      <Text tone="muted">{format(t.coverage, { days })}</Text>
       {mark.isError && (
         <Text tone="warning" accessibilityRole="alert">
-          Não deu para marcar o item. Tente novamente.
+          {t.markFailed}
         </Text>
       )}
       {query.isError ? (
         <>
-          <Text tone="warning">Não deu para carregar a lista.</Text>
-          <Button
-            label="Tentar novamente"
-            onPress={() => void query.refetch()}
-          />
+          <Text tone="warning">{t.loadFailed}</Text>
+          <Button label={copy.retry} onPress={() => void query.refetch()} />
         </>
       ) : query.isFetching && !query.data ? (
-        <Text tone="muted">Carregando lista…</Text>
+        <Text tone="muted">{t.loading}</Text>
       ) : items.length ? (
         [...new Set(items.map((item) => item.category))].map((category) => (
           <View key={category} style={{ gap: 8 }}>
-            <Label>{category}</Label>
+            <Label>{categoryLabel(category)}</Label>
             {items
               .filter((item) => item.category === category)
               .map((item) => (
                 <Option
                   key={item.id}
                   check
-                  title={item.name}
+                  title={ingredient(item)}
                   description={amount(item.grams)}
                   selected={item.checked}
                   onPress={() => {
@@ -304,10 +323,10 @@ export function Shopping() {
         ))
       ) : (
         <Card>
-          <Text>Salve um cardápio para montar a lista de compras.</Text>
+          <Text>{t.empty}</Text>
           <View style={fill}>
             <Button
-              label="Ver cardápio"
+              label={diary.menu}
               onPress={() => router.push("/nutricao/cardapio")}
             />
           </View>

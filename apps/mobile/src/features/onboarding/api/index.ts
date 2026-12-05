@@ -1,6 +1,7 @@
 import { makeProgram } from "@rigor/domain";
 import type { OnboardingInput } from "@rigor/shared-types";
 import { useMutation } from "@tanstack/react-query";
+import { track } from "../../../lib/analytics";
 import { backendEnabled, supabase } from "../../../lib/supabase";
 
 export function useStartOnboarding() {
@@ -24,9 +25,11 @@ export function useGenerateProgram() {
       profile: OnboardingInput;
       consent?: "v1";
     }) => {
-      if (!backendEnabled) return makeProgram(profile);
-      const { submitOnboarding } = await import("./remote");
-      return submitOnboarding(profile, consent);
+      const program = backendEnabled
+        ? await (await import("./remote")).submitOnboarding(profile, consent)
+        : makeProgram(profile);
+      track("program_generated", { days: profile.days.length });
+      return program;
     },
   });
 }

@@ -1,0 +1,35 @@
+[
+  {
+    "name": "manutenção, caseira, treino",
+    "profile": {
+      "mode": "maintain",
+      "meals": 4,
+      "restrictions": [],
+      "styles": ["Cozinho em casa"]
+    },
+    "target": { "kcal": 2400, "protein": 160, "carbs": 280, "fat": 70 },
+    "training": true
+  },
+  {
+    "name": "déficit, vegetariano, descanso",
+    "profile": {
+      "mode": "deficit",
+      "meals": 3,
+      "restrictions": ["Vegetariano"],
+      "styles": ["Marmita"]
+    },
+    "target": { "kcal": 1800, "protein": 130, "carbs": 190, "fat": 55 },
+    "training": false
+  },
+  {
+    "name": "superávit, 6 refeições",
+    "profile": {
+      "mode": "surplus",
+      "meals": 6,
+      "restrictions": ["Sem lactose"],
+      "styles": ["Restaurante por quilo", "Delivery"]
+    },
+    "target": { "kcal": 3100, "protein": 180, "carbs": 390, "fat": 85 },
+    "training": true
+  }
+]

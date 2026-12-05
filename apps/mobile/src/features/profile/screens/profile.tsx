@@ -1,7 +1,10 @@
 import { kg } from "@rigor/domain";
+import { format } from "@rigor/i18n";
+import { equipment, regions } from "@rigor/shared-types";
 import { router } from "expo-router";
 import { BookOpen, Dumbbell, Heart, House, Shield } from "lucide-react-native";
 import { View } from "react-native";
+import { copy } from "../../../lib/i18n";
 import {
   Avatar,
   Card,
@@ -16,61 +19,63 @@ import {
 } from "../../../ui";
 import { onboarding } from "../../onboarding";
 
+const t = copy.profile;
+
 export function Profile() {
   const profile = onboarding((s) => s.profile);
   const program = onboarding((s) => s.program);
   return (
     <Screen tab>
       <View style={row}>
-        <Avatar name="Meu perfil" />
+        <Avatar name={t.title} />
         <View style={fill}>
-          <Display>Meu perfil</Display>
+          <Display>{t.title}</Display>
           <Text size={12} tone="muted">
-            Rigor · seu diário de treino
+            {t.tagline}
           </Text>
         </View>
       </View>
       <Card>
         <ListLink
-          title="Minha conta"
+          title={t.account}
           onPress={() => router.push("/perfil/conta")}
         />
         <ListLink
-          title="Assinatura"
+          title={t.subscription}
           onPress={() => router.push("/assinatura-ativa")}
         />
         <ListLink
           glyph={Dumbbell}
-          title="Plano e metas"
+          title={t.plan}
           subtitle={program?.name}
           onPress={() => router.push("/treinos/planos")}
         />
         <ListLink
           glyph={House}
-          title="Academias e equipamentos"
+          title={t.gyms}
           subtitle={profile?.gymName}
           onPress={() => router.push("/perfil/academias")}
         />
         <ListLink
           glyph={Heart}
-          title="Saúde e dispositivos"
+          title={t.health}
           onPress={() => router.push("/progresso/prontidao")}
         />
         <ListLink
           glyph={BookOpen}
-          title="Nossa metodologia"
-          subtitle="6 estudos"
+          title={t.methodology}
+          subtitle={t.studies}
           onPress={() => router.push("/ciencia")}
         />
       </Card>
       {Boolean(profile?.injuries.length) && (
         <Card>
-          <Label>Lesões e restrições</Label>
+          <Label>{t.injuries}</Label>
           {profile?.injuries.map((item) => (
             <ListLink
               key={item.region}
-              title={item.region}
-              subtitle="Check-in de lesão"
+              title={regionName(item.region)}
+              subtitle={t.injuryCheckIn}
               onPress={() =>
                 router.push({
                   pathname: "/check-in-lesao",
@@ -84,7 +89,7 @@ export function Profile() {
       <Card style={row}>
         <Shield size={18} />
         <Text style={fill} tone="muted">
-          Unidade de carga: kg.
+          {t.units}
         </Text>
       </Card>
     </Screen>
@@ -93,63 +98,52 @@ export function Profile() {
 export function Gyms() {
   const profile = onboarding((s) => s.profile);
   return (
-    <Screen header={<Header back={() => router.back()}>Academias</Header>}>
-      <Display>Onde você treina</Display>
-      <Text tone="muted">O treino usa os equipamentos da academia ativa.</Text>
+    <Screen header={<Header back={() => router.back()}>{t.gymsTitle}</Header>}>
+      <Display>{t.whereYouTrain}</Display>
+      <Text tone="muted">{t.activeGymHint}</Text>
       {profile ? (
         <Card>
           <ListLink
             glyph={House}
             title={profile.gymName}
-            subtitle={`${profile.equipment.length} equipamentos · ativa`}
+            subtitle={format(t.gymSummary, { count: profile.equipment.length })}
             onPress={() => router.push("/perfil/academias/ativa")}
           />
         </Card>
       ) : (
-        <Text tone="muted">Nenhuma academia cadastrada.</Text>
+        <Text tone="muted">{t.noGym}</Text>
       )}
     </Screen>
   );
 }
-const equipmentNames: Record<string, string> = {
-  barbell: "Barra olímpica",
-  dumbbells: "Halteres",
-  bench: "Banco",
-  bands: "Elásticos",
-  rack: "Rack",
-  leg_press: "Leg press 45°",
-  pulldown: "Puxador alto",
-  cable: "Polia",
-  leg_curl: "Cadeira flexora",
-  leg_extension: "Cadeira extensora",
-  smith: "Smith",
-};
+const equipmentName = (id: (typeof equipment)[number]) =>
+  copy.onboarding.equipment[equipment.indexOf(id)] ?? id;
+const regionName = (region: (typeof regions)[number]) =>
+  copy.onboarding.regions[regions.indexOf(region)] ?? region;
 export function Gym() {
   const profile = onboarding((s) => s.profile);
   return (
     <Screen
       header={
-        <Header back={() => router.back()}>
-          {profile?.gymName ?? "Academia"}
-        </Header>
+        <Header back={() => router.back()}>{profile?.gymName ?? t.gym}</Header>
       }
     >
-      <Label>Equipamentos</Label>
+      <Label>{t.equipment}</Label>
       <Card>
         {profile?.equipment.length ? (
           profile.equipment.map((id) => (
-            <Text key={id}>{equipmentNames[id] ?? id}</Text>
+            <Text key={id}>{equipmentName(id)}</Text>
           ))
         ) : (
-          <Text tone="muted">Nenhum equipamento selecionado.</Text>
+          <Text tone="muted">{t.noEquipment}</Text>
         )}
       </Card>
-      <Label>Anilhas</Label>
+      <Label>{t.plates}</Label>
       <Card>
         <Text>
           {profile?.plates.length
             ? `${profile.plates.map(kg).join(" · ")} kg`
-            : "Nenhuma anilha cadastrada."}
+            : t.noPlates}
         </Text>
       </Card>
     </Screen>
@@ -158,13 +152,10 @@ export function Gym() {
 export function Methodology() {
   return (
     <Screen
-      header={<Header back={() => router.back()}>Nossa metodologia</Header>}
+      header={<Header back={() => router.back()}>{t.methodology}</Header>}
     >
-      <Display>Ciência, não achismo</Display>
-      <ListLink
-        title="Veja os seis estudos"
-        onPress={() => router.push("/ciencia")}
-      />
+      <Display>{t.science}</Display>
+      <ListLink title={t.seeStudies} onPress={() => router.push("/ciencia")} />
     </Screen>
   );
 }

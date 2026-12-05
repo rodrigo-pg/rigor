@@ -1,9 +1,11 @@
 import { timingSafeEqual } from "node:crypto";
 import { freeQuota, normalizeCountry } from "@rigor/domain/billing";
-import { and, eq, isNull, lt, or } from "drizzle-orm";
+import { and, eq, gt, isNull, lt, or } from "drizzle-orm";
 import { z } from "zod";
 import type { Db, Tx } from "../../platform/db";
 import { AppError } from "../../platform/http";
+import { enqueue, publish } from "../../platform/work";
+import { lockUser } from "../identity";
 import { billingCustomers, billingEvents } from "./schema";
 
 export type Subscriber = {
@@ -114,6 +116,17 @@ export async function lockRegion(db: Db, userId: string, input: string) {
     );
   return { country: (await customer(db, userId))?.region ?? region };
 }
+export async function premiumAudience(db: Db, now: Date) {
+  return db
+    .select({ userId: billingCustomers.userId })
+    .from(billingCustomers)
+    .where(
+      or(
+        eq(billingCustomers.lifetime, true),
+        gt(billingCustomers.expiresAt, now),
+      ),
+    );
+}
 export async function status(
   db: Db | Tx,
   id: string,
@@ -208,7 +221,86 @@ export function requireWebhook(header: string | null, secret?: string) {
       "Webhook não autorizado.",
     );
 }
-export async function recordEvent(tx: Tx, id: string) {
+const jobType = "billing.process_event";
+const userIdSchema = z.uuid();
+type WebhookEvent = {
+  id: string;
+  type: string;
+  app_user_id?: string;
+  aliases?: string[];
+  transferred_from?: string[];
+  transferred_to?: string[];
+};
+export async function queueWebhook(db: Db, event: WebhookEvent) {
+  await db.transaction(async (tx) => {
+    if (!(await recordEvent(tx, event.id)) || event.type === "TEST") return;
+    const candidates =
+      event.type === "TRANSFER"
+        ? [...(event.transferred_from ?? []), ...(event.transferred_to ?? [])]
+        : [event.app_user_id, ...(event.aliases ?? [])];
+    const ids = new Set(
+      candidates
+        .filter(
+          (id): id is string =>
+            typeof id === "string" && userIdSchema.safeParse(id).success,
+        )
+        .map((id) => id.toLowerCase()),
+    );
+    for (const userId of ids)
+      await enqueue(tx, { type: jobType, payload: { userId } });
+  });
+}
+export function billingJobs(options: BillingOptions) {
+  return new Map([
+    [
+      jobType,
+      async (tx: Tx, job: { payload: unknown }) => {
+        const { userId } = z
+          .object({ userId: userIdSchema })
+          .parse(job.payload);
+        const user = await lockUser(tx, userId);
+        if (!user || user.isAnonymous) return;
+        const read = async () => {
+          const [row] = await tx
+            .select()
+            .from(billingCustomers)
+            .where(eq(billingCustomers.userId, userId));
+          if (!row?.productId) return null;
+          const {
+            productId,
+            store,
+            expiresAt,
+            lifetime,
+            trial,
+            willRenew,
+            billingIssue,
+          } = row;
+          return {
+            productId,
+            store,
+            expiresAt,
+            lifetime,
+            trial,
+            willRenew,
+            billingIssue,
+          };
+        };
+        const before = await read();
+        await refresh(tx, userId, options);
+        const after = await read();
+        if (JSON.stringify(before) !== JSON.stringify(after))
+          await publish(tx, {
+            id: crypto.randomUUID(),
+            type: "billing.entitlement_changed",
+            userId,
+            payload: { previous: before, current: after },
+            occurredAt: new Date(),
+          });
+      },
+    ],
+  ]);
+}
+async function recordEvent(tx: Tx, id: string) {
   return (
     (
       await tx

@@ -27,7 +27,8 @@ export function useFeed() {
   });
   const publish = useMutation({
     mutationFn: async (input: {
-      groupId: string;
+      groupId?: string;
+      jpeg?: string;
       body: string;
       sessionId?: string;
     }) => unwrap(await api.v1.social.posts.post(input)),
@@ -50,6 +51,7 @@ export function usePost(id: string, expanded: boolean) {
         | { type: "comment"; body: string }
         | { type: "reaction"; active: boolean }
         | { type: "report"; commentId?: string }
+        | { type: "block"; commentId?: string }
         | { type: "delete" },
     ) => {
       const post = api.v1.social.posts({ id });
@@ -65,10 +67,17 @@ export function usePost(id: string, expanded: boolean) {
         unwrap(await post.reaction.post({ active: input.active }));
         return;
       }
+      if (input.type === "block") {
+        unwrap(await post["block-author"].post({ commentId: input.commentId }));
+        return;
+      }
       unwrap(await post.report.post({ commentId: input.commentId }));
     },
     onSuccess: async () => {
-      await cache.invalidateQueries({ queryKey: key });
+      await Promise.all([
+        cache.invalidateQueries({ queryKey: key }),
+        cache.invalidateQueries({ queryKey: ["social", "blocks"] }),
+      ]);
     },
   });
   return { comments, action };

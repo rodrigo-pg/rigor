@@ -277,10 +277,12 @@ export function Screen({
 }
 export function Header({
   back,
+  backLabel = "Voltar",
   children,
   right,
 }: {
   back: () => void;
+  backLabel?: string;
   children?: ReactNode;
   right?: ReactNode;
 }) {
@@ -288,7 +290,7 @@ export function Header({
     <View
       style={{ ...row, marginHorizontal: 8, justifyContent: "space-between" }}
     >
-      <IconButton label="Voltar" icon={ArrowLeft} onPress={back} />
+      <IconButton label={backLabel} icon={ArrowLeft} onPress={back} />
       <View style={fill}>
         {typeof children === "string" ? (
           <Text weight="semibold" style={{ textAlign: "center" }}>
@@ -349,7 +351,7 @@ export function Option({
   return (
     <Pressable
       accessibilityRole={check ? "checkbox" : "radio"}
-      accessibilityState={{ checked: selected }}
+      aria-checked={selected}
       onPress={onPress}
       style={({ pressed }) => ({
         ...row,

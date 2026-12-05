@@ -17,7 +17,7 @@ import {
   sessionVolume,
   warmupSets,
 } from "./index";
-import { prescribeDay } from "./progression";
+import { adjustForRecovery, prescribeDay } from "./progression";
 import { recordMetrics } from "./records";
 
 test("warmup uses available loads and adds time without changing working sets", () => {
@@ -185,12 +185,69 @@ describe("motor de treino", () => {
       reps: 7,
       ruleId: "jump_too_large",
     });
-    const after = prescribeDay(
+    const bridge = prescribeDay(
       day,
       [session(large, [7, 7, 7, 7])],
       [2.5, 5, 10, 20, 25],
     ).exercises[0];
+    expect(bridge).toMatchObject({
+      loadKg: 90,
+      reps: 8,
+      ruleId: "jump_too_large",
+    });
+    const after = prescribeDay(
+      day,
+      [session(bridge, [8, 8, 8, 8])],
+      [2.5, 5, 10, 20, 25],
+    ).exercises[0];
     expect(after).toMatchObject({ loadKg: 95, reps: 6 });
+  });
+  test("ranged progression increases reps before increasing load and resets to the lower bound", () => {
+    const exercise = { ...base, role: "secondary" as const };
+    const rangedDay = { ...day, exercises: [exercise] };
+    expect(
+      prescribeDay(rangedDay, [session(exercise, [6, 6, 6, 6])], profile.plates)
+        .exercises[0],
+    ).toMatchObject({ loadKg: 90, reps: 7, ruleId: "progressing_reps" });
+    expect(
+      prescribeDay(
+        rangedDay,
+        [session({ ...exercise, reps: 10 }, [10, 10, 10, 10])],
+        profile.plates,
+      ).exercises[0],
+    ).toMatchObject({ loadKg: 92.5, reps: 6, ruleId: "hit_target_ideal" });
+  });
+  test("rebuilds after three stable load transitions, without lowering twice in a row", () => {
+    const history = Array.from({ length: 4 }, (_, i) => ({
+      ...session(),
+      id: `stable-${i}`,
+      efforts: { squat: "hard" as const },
+    }));
+    const rebuilt = prescribeDay(day, history, profile.plates).exercises[0];
+    expect(rebuilt).toMatchObject({ loadKg: 80, ruleId: "stalled" });
+    expect(
+      prescribeDay(day, [session(rebuilt), ...history], profile.plates)
+        .exercises[0]?.ruleId,
+    ).not.toBe("stalled");
+  });
+  test("reduces only one set per muscle after six hard sets within 48 hours", () => {
+    const now = Date.parse("2026-02-21T00:00:00Z");
+    const hard = {
+      ...session(base, [6, 6, 6]),
+      completedAt: stamp,
+      efforts: { squat: "hard" as const },
+    };
+    const target = { ...day, exercises: [base, base] };
+    const history = [hard, { ...hard, id: "second" }];
+    expect(
+      adjustForRecovery(target, history, now).exercises.map(
+        (item) => item.sets,
+      ),
+    ).toEqual([3, 4]);
+    expect(adjustForRecovery(target, [hard, hard], now)).toEqual(target);
+    expect(adjustForRecovery(target, history, now + 86_400_000)).toEqual(
+      target,
+    );
   });
   test("misfires once then reduces; pain suppresses the exercise", () => {
     const miss = prescribeDay(
@@ -213,6 +270,54 @@ describe("motor de treino", () => {
       prescribeDay(day, [session()], profile.plates, true).exercises[0],
     ).toMatchObject({ sets: 2, ruleId: "deload_week" });
   });
+  test("extra sets require completing the plan and do not change progression targets", () => {
+    const key = { clientId: "extra", occurredAt: stamp };
+    const add = { ...key, type: "add_set" as const, exerciseId: "squat" };
+    const original = { ...session(), efforts: {} };
+    expect(() =>
+      applyCommand(
+        { ...original, entries: original.entries.slice(0, 3) },
+        add,
+        profile,
+      ),
+    ).toThrow("Série extra indisponível");
+    const reserved = applyCommand(original, add, profile);
+    expect(reserved.extraSets).toEqual({ squat: 1 });
+    expect(reserved.day).toEqual(original.day);
+    expect(() => applyCommand(reserved, add, profile)).toThrow(
+      "Série extra indisponível",
+    );
+    const logged = applyCommand(
+      reserved,
+      {
+        ...key,
+        type: "log_set",
+        entry: { exerciseId: "squat", set: 5, loadKg: 40, reps: 1 },
+      },
+      profile,
+    );
+    expect(logged.entries).toHaveLength(5);
+    expect(
+      prescribeDay(
+        day,
+        [{ ...logged, efforts: { squat: "ideal" } }],
+        profile.plates,
+      ).exercises[0]?.loadKg,
+    ).toBe(92.5);
+    const second = applyCommand(logged, add, profile);
+    const done = applyCommand(
+      second,
+      {
+        ...key,
+        type: "log_set",
+        entry: { exerciseId: "squat", set: 6, loadKg: 40, reps: 1 },
+      },
+      profile,
+    );
+    expect(() => applyCommand(done, add, profile)).toThrow(
+      "Série extra indisponível",
+    );
+  });
   test("commands update series and prevent edits to a finished session", () => {
     const open = { ...session(), entries: [], efforts: {} };
     const key = { clientId: "command", occurredAt: stamp };
@@ -232,13 +337,59 @@ describe("motor de treino", () => {
       first,
       {
         ...key,
-        type: "log_set",
+        type: "update_set",
         entry: { exerciseId: "squat", set: 1, loadKg: 90, reps: 7 },
       },
       profile,
     );
     expect(sessionVolume(changed)).toBe(630);
     expect(open.entries).toEqual([]);
+    expect(() =>
+      applyCommand(
+        open,
+        {
+          ...key,
+          type: "update_set",
+          entry: first.entries[0] ?? {
+            exerciseId: "squat",
+            set: 1,
+            loadKg: 90,
+            reps: 6,
+          },
+        },
+        profile,
+      ),
+    ).toThrow("Série não encontrada.");
+    const removed = applyCommand(
+      session(),
+      { ...key, type: "delete_set", exerciseId: "squat", set: 2 },
+      profile,
+    );
+    expect(removed.entries.map(({ set, reps }) => [set, reps])).toEqual([
+      [1, 6],
+      [2, 6],
+      [3, 7],
+    ]);
+    expect(removed.efforts.squat).toBeUndefined();
+    const skipped = applyCommand(
+      changed,
+      { ...key, type: "skip_exercise", exerciseId: "squat" },
+      profile,
+    );
+    expect(skipped.skipped).toEqual(["squat"]);
+    expect(skipped.entries).toEqual(changed.entries);
+    expect(skipped.pain).toEqual([]);
+    expect(() =>
+      applyCommand(
+        skipped,
+        {
+          ...key,
+          type: "log_set",
+          entry: { exerciseId: "squat", set: 2, loadKg: 90, reps: 6 },
+        },
+        profile,
+      ),
+    ).toThrow("Série inválida.");
     const done = applyCommand(changed, { ...key, type: "complete" }, profile);
     expect(done.completedAt).toBe(stamp);
     expect(() =>
