@@ -42,7 +42,13 @@ export function withErrorReporting(component: () => ReactNode) {
 export function failureCode(error: unknown) {
   if (typeof error !== "object" || !error) return "unknown";
   const fields = error as Record<string, unknown>;
-  const code = fields.code ?? fields.error_code ?? fields.status ?? fields.name;
+  // RevenueCat errors carry a readable code (e.g. CONFIGURATION_ERROR).
+  const code =
+    fields.readableErrorCode ??
+    fields.code ??
+    fields.error_code ??
+    fields.status ??
+    fields.name;
   return typeof code === "string" || typeof code === "number"
     ? String(code).slice(0, 40)
     : "unknown";

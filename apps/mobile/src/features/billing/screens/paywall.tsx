@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 import { Linking, View } from "react-native";
 import { track } from "../../../lib/analytics";
 import { copy, locale } from "../../../lib/i18n";
+import { failureCode } from "../../../lib/sentry";
 import {
   Bars,
   Button,
@@ -152,13 +153,16 @@ export function Paywall() {
           {b.loadingPrices}
         </Text>
       ) : offers.isError ? (
-        <Button
-          label={b.retryPlans}
-          variant="outline"
-          onPress={() => {
-            void offers.refetch();
-          }}
-        />
+        <>
+          <Button
+            label={b.retryPlans}
+            variant="outline"
+            onPress={() => void offers.refetch()}
+          />
+          <Text size={12} tone="muted" style={{ textAlign: "center" }}>
+            {failureCode(offers.error)}
+          </Text>
+        </>
       ) : !available.length ? (
         <Text tone="muted">{b.noPlans}</Text>
       ) : null}

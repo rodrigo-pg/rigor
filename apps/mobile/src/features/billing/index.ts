@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { track } from "../../lib/analytics";
 import { api } from "../../lib/api";
+import { reportFailure } from "../../lib/sentry";
 import { backendEnabled } from "../../lib/supabase";
 import {
   billingCountry,
@@ -41,7 +42,11 @@ export function useOfferings() {
     enabled: purchasesAvailable && backendEnabled,
     queryFn: async () => {
       const sdk = await preparePurchases({ browseOnly: true });
-      const items = (await sdk.getOfferings()).current?.availablePackages ?? [];
+      const offerings = await sdk.getOfferings().catch((cause: unknown) => {
+        reportFailure("billing_offerings", cause);
+        throw cause;
+      });
+      const items = offerings.current?.availablePackages ?? [];
       return items.filter(
         (p) =>
           p.packageType === sdk.PACKAGE_TYPE.ANNUAL ||
