@@ -44,3 +44,17 @@ export function reportError(
   console.error(JSON.stringify({ event: "internal_error", ...data }));
   if (enabled) Sentry.captureException(error, { extra: data });
 }
+
+/** Access log line; fields are opaque ids, route templates and numbers only. */
+export function logRequest(entry: {
+  requestId?: string;
+  method: string;
+  route: string;
+  status: number;
+  ms?: number;
+  code?: string;
+}) {
+  const line = JSON.stringify({ event: "request", ...entry });
+  if (entry.status >= 500) console.error(line);
+  else console.log(line);
+}

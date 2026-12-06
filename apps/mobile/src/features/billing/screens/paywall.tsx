@@ -178,6 +178,29 @@ export function Paywall() {
           />
         </>
       )}
+      <Text size={12} tone="muted">
+        {b.renewal}
+      </Text>
+      <View style={{ ...row, justifyContent: "center", flexWrap: "wrap" }}>
+        {(
+          [
+            [b.terms, process.env.EXPO_PUBLIC_TERMS_URL],
+            [b.privacy, process.env.EXPO_PUBLIC_PRIVACY_URL],
+          ] as const
+        ).map(([label, url]) =>
+          url ? (
+            <Text
+              key={label}
+              size={12}
+              tone="accent"
+              accessibilityRole="link"
+              onPress={() => void Linking.openURL(url).catch(() => undefined)}
+            >
+              {label}
+            </Text>
+          ) : null,
+        )}
+      </View>
     </Screen>
   );
 }

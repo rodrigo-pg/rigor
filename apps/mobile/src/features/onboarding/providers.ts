@@ -57,8 +57,14 @@ export async function signInNative(provider: "apple" | "google") {
         authorizationCode: result.authorizationCode,
         fullName: name || undefined,
       });
-      if (registered.error)
-        throw new Error("Não deu para registrar a credencial Apple.");
+      if (registered.error) {
+        const body = registered.error.value as
+          | { error?: { code?: unknown } }
+          | undefined;
+        const failure = new Error("Apple credential not stored");
+        failure.name = `api_${registered.error.status}_${String(body?.error?.code ?? "")}`;
+        throw failure;
+      }
     }
     return true;
   }

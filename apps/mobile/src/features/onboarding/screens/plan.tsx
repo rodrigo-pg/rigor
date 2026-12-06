@@ -8,6 +8,7 @@ import { useEffect, useRef, useState } from "react";
 import { Linking, View } from "react-native";
 import { track } from "../../../lib/analytics";
 import { copy, locale } from "../../../lib/i18n";
+import { reportFailure } from "../../../lib/sentry";
 import { backendEnabled, supabase } from "../../../lib/supabase";
 import {
   Button,
@@ -372,8 +373,10 @@ export function Account({ login = false }: { login?: boolean }) {
       if (existing.data.session?.user.is_anonymous)
         anonymousToken.current = existing.data.session.access_token;
       if (await signInNative(provider)) await continueAccount();
-    } catch {
-      setError(a.signInFailed);
+    } catch (cause) {
+      setError(
+        `${a.signInFailed} (${reportFailure(`sign_in_${provider}`, cause)})`,
+      );
     } finally {
       setPending(false);
     }

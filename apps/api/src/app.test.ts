@@ -115,6 +115,51 @@ test("health is public and invalid access tokens are rejected", async () => {
   });
 });
 
+test("each request writes one access log line without query or token", async () => {
+  const lines: string[] = [];
+  let healthId = "";
+  let deniedId = "";
+  const log = console.log;
+  console.log = (line: unknown) => {
+    lines.push(String(line));
+  };
+  try {
+    const call = browser(makeApp({ db: {} as Db, verify, production: true }));
+    const health = await call("/health");
+    healthId = health.headers.get("x-request-id") ?? "";
+    const denied = await call(
+      "/v1/me?email=pessoa@example.com",
+      "secret-token",
+    );
+    deniedId = denied.headers.get("x-request-id") ?? "";
+    await Bun.sleep(20);
+  } finally {
+    console.log = log;
+  }
+  const entries = lines
+    .filter((line) => line.includes('"event":"request"'))
+    .map((line) => JSON.parse(line) as Record<string, unknown>);
+  expect(entries.some((entry) => entry.requestId === healthId)).toBe(false);
+  expect(entries.filter((entry) => entry.requestId === deniedId)).toHaveLength(
+    1,
+  );
+  entries.splice(
+    0,
+    entries.length,
+    ...entries.filter((entry) => entry.requestId === deniedId),
+  );
+  expect(entries[0]).toMatchObject({
+    method: "GET",
+    route: "/v1/me",
+    status: 401,
+    code: "AUTH_INVALID",
+  });
+  expect(typeof entries[0]?.ms).toBe("number");
+  expect(typeof entries[0]?.requestId).toBe("string");
+  expect(lines.join()).not.toContain("example.com");
+  expect(lines.join()).not.toContain("secret-token");
+});
+
 test("common API errors negotiate language without changing status or code", async () => {
   const app = makeApp({ db: {} as Db, verify, production: true });
   const cases = [
@@ -1752,8 +1797,9 @@ describe.skipIf(!url)("Postgres: onboarding and sync", () => {
         })
       ).status,
     ).toBe(400);
-    await db.$client`update programs set health_consent_at = now() - interval '20 days' where user_id = ${userId}`;
     const nine = new Date("2026-11-25T09:15:00Z");
+    // Relative to the fixed clock, not now(): the test must not age.
+    await db.$client`update programs set health_consent_at = ${new Date(nine.getTime() - 20 * 86_400_000).toISOString()} where user_id = ${userId}`;
     await scheduleReminders(db, nine);
     await scheduleReminders(db, nine);
     const sent: string[][] = [];

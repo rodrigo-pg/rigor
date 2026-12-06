@@ -152,7 +152,7 @@ import {
   preferredLanguage,
 } from "./platform/error-copy";
 import { AppError, requireRegistered, type Verify } from "./platform/http";
-import { reportError } from "./platform/observability";
+import { logRequest, reportError } from "./platform/observability";
 import type { SummaryWriter } from "./platform/openai";
 
 const stackNumbers = t.Optional(
@@ -232,6 +232,8 @@ export function makeApp({
   exportStorage?: PhotoStorage;
 }) {
   const ids = new WeakMap<Request, string>();
+  const started = new WeakMap<Request, number>();
+  const failures = new WeakMap<Request, string>();
   const requirePremium = async (userId: string) => {
     if (!(await status(db, userId, 0, billing)).premium)
       throw new AppError(402, "BILLING_PREMIUM_REQUIRED", "Recurso Premium.");
@@ -241,7 +243,25 @@ export function makeApp({
     .onRequest(({ request, set }) => {
       const id = Bun.randomUUIDv7();
       ids.set(request, id);
+      started.set(request, performance.now());
       set.headers["x-request-id"] = id;
+    })
+    // One JSON line per request (docs/11): route template, status, latency and
+    // error code only. Never query strings, bodies, tokens or personal data.
+    .onAfterResponse(({ request, set, route }) => {
+      if (route === "/health") return;
+      const begin = started.get(request);
+      logRequest({
+        requestId: ids.get(request),
+        method: request.method,
+        route: route || "unmatched",
+        status: typeof set.status === "number" ? set.status : 200,
+        ms:
+          begin === undefined
+            ? undefined
+            : Math.round(performance.now() - begin),
+        code: failures.get(request),
+      });
     })
     .onError(({ error, code, set, request }) => {
       const respond = (status: number, key: ErrorCode, fallback: string) => {
@@ -251,6 +271,7 @@ export function makeApp({
           fallback,
         );
         set.status = status;
+        failures.set(request, key);
         set.headers["content-language"] = language;
         set.headers["cache-control"] = "no-store";
         return { error: { code: key, message } };

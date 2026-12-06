@@ -34,3 +34,22 @@ export function identifyForErrors(userId?: string) {
 export function withErrorReporting(component: () => ReactNode) {
   return dsn ? Sentry.wrap(component) : component;
 }
+
+/**
+ * Short, non-personal reason for a failure (provider code, HTTP status or
+ * error name), shown next to the generic message and sent to Sentry.
+ */
+export function failureCode(error: unknown) {
+  if (typeof error !== "object" || !error) return "unknown";
+  const fields = error as Record<string, unknown>;
+  const code = fields.code ?? fields.error_code ?? fields.status ?? fields.name;
+  return typeof code === "string" || typeof code === "number"
+    ? String(code).slice(0, 40)
+    : "unknown";
+}
+export function reportFailure(scope: string, error: unknown) {
+  const code = failureCode(error);
+  console.warn(`[${scope}] ${code}`);
+  if (dsn) Sentry.captureException(error, { tags: { scope, code } });
+  return code;
+}

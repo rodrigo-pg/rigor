@@ -762,6 +762,10 @@ export const ptBR = {
     retryPlans: "Tentar carregar planos",
     noPlans: "Nenhum plano disponível na loja.",
     restore: "Restaurar compras",
+    renewal:
+      "A assinatura renova automaticamente pelo mesmo valor e período, a menos que seja cancelada até 24 horas antes do fim do período atual. A cobrança é feita na conta da loja. Gerencie ou cancele nos ajustes da conta da App Store ou do Google Play.",
+    terms: "Termos de uso",
+    privacy: "Política de privacidade",
     verify: "Verificar assinatura",
     backToWorkout: "Voltar ao treino",
     welcome: "Bem-vindo ao\nPremium.",
@@ -2037,6 +2041,10 @@ export const en: Copy = {
     retryPlans: "Try loading plans",
     noPlans: "No plans available in the store.",
     restore: "Restore purchases",
+    renewal:
+      "The subscription renews automatically at the same price and period unless canceled at least 24 hours before the current period ends. Payment is charged to your store account. Manage or cancel it in your App Store or Google Play account settings.",
+    terms: "Terms of use",
+    privacy: "Privacy policy",
     verify: "Verify subscription",
     backToWorkout: "Back to workout",
     welcome: "Welcome to\nPremium.",
@@ -3316,6 +3324,10 @@ export const es: Copy = {
     retryPlans: "Intentar cargar los planes",
     noPlans: "No hay planes disponibles en la tienda.",
     restore: "Restaurar compras",
+    renewal:
+      "La suscripción se renueva automáticamente por el mismo precio y período, salvo que se cancele al menos 24 horas antes del fin del período actual. El cobro se realiza en la cuenta de la tienda. Gestiónala o cancélala en los ajustes de tu cuenta de App Store o Google Play.",
+    terms: "Términos de uso",
+    privacy: "Política de privacidad",
     verify: "Verificar suscripción",
     backToWorkout: "Volver al entreno",
     welcome: "Bienvenido a\nPremium.",
