@@ -34,6 +34,7 @@ import {
 } from "./platform/ai-usage";
 import { connect, type Db } from "./platform/db";
 import { verifier } from "./platform/http";
+import { configureLogger, createLogger } from "./platform/logger";
 import { sessions, users } from "./platform/schema";
 import { dispatchEvent, publish, runJob } from "./platform/work";
 import { recapJobs } from "./recap-jobs";
@@ -119,10 +120,13 @@ test("each request writes one access log line without query or token", async () 
   const lines: string[] = [];
   let healthId = "";
   let deniedId = "";
-  const log = console.log;
-  console.log = (line: unknown) => {
+  const capture = (line: unknown) => {
     lines.push(String(line));
   };
+  const original = { log: console.log, error: console.error };
+  configureLogger({ format: "json", level: "log" });
+  console.log = capture;
+  console.error = capture;
   try {
     const call = browser(makeApp({ db: {} as Db, verify, production: true }));
     const health = await call("/health");
@@ -134,30 +138,40 @@ test("each request writes one access log line without query or token", async () 
     deniedId = denied.headers.get("x-request-id") ?? "";
     await Bun.sleep(20);
   } finally {
-    console.log = log;
+    console.log = original.log;
+    console.error = original.error;
+    configureLogger({ format: "pretty" });
   }
   const entries = lines
-    .filter((line) => line.includes('"event":"request"'))
-    .map((line) => JSON.parse(line) as Record<string, unknown>);
-  expect(entries.some((entry) => entry.requestId === healthId)).toBe(false);
-  expect(entries.filter((entry) => entry.requestId === deniedId)).toHaveLength(
-    1,
-  );
-  entries.splice(
-    0,
-    entries.length,
-    ...entries.filter((entry) => entry.requestId === deniedId),
-  );
-  expect(entries[0]).toMatchObject({
-    method: "GET",
-    route: "/v1/me",
-    status: 401,
-    code: "AUTH_INVALID",
-  });
-  expect(typeof entries[0]?.ms).toBe("number");
-  expect(typeof entries[0]?.requestId).toBe("string");
+    .filter((line) => line.startsWith("{"))
+    .map((line) => JSON.parse(line) as Record<string, unknown>)
+    .filter((entry) => entry.context === "HTTP");
+  expect(entries.some((entry) => entry.req === healthId)).toBe(false);
+  const mine = entries.filter((entry) => entry.req === deniedId);
+  expect(mine).toHaveLength(1);
+  expect(mine[0]).toMatchObject({ level: "warn", code: "AUTH_INVALID" });
+  expect(String(mine[0]?.message)).toMatch(/^GET \/v1\/me 401 \d+ms$/);
   expect(lines.join()).not.toContain("example.com");
   expect(lines.join()).not.toContain("secret-token");
+});
+
+test("pretty logs read like Nest.js lines", () => {
+  const lines: string[] = [];
+  const original = console.log;
+  configureLogger({ format: "pretty", colors: false, level: "log" });
+  console.log = (line: unknown) => {
+    lines.push(String(line));
+  };
+  try {
+    createLogger("HTTP").log("GET /v1/me 200 12ms", { user: "u1", req: "r1" });
+    createLogger("HTTP").debug("hidden at log level");
+  } finally {
+    console.log = original;
+  }
+  expect(lines).toHaveLength(1);
+  expect(lines[0]).toMatch(
+    /^\[Rigor\] \d+ {2}- .+ {5}LOG \[HTTP\] GET \/v1\/me 200 12ms user=u1 req=r1 \+\d+ms$/,
+  );
 });
 
 test("common API errors negotiate language without changing status or code", async () => {

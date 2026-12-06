@@ -234,6 +234,7 @@ export function makeApp({
   const ids = new WeakMap<Request, string>();
   const started = new WeakMap<Request, number>();
   const failures = new WeakMap<Request, string>();
+  const users = new WeakMap<Request, string>();
   const requirePremium = async (userId: string) => {
     if (!(await status(db, userId, 0, billing)).premium)
       throw new AppError(402, "BILLING_PREMIUM_REQUIRED", "Recurso Premium.");
@@ -261,6 +262,7 @@ export function makeApp({
             ? undefined
             : Math.round(performance.now() - begin),
         code: failures.get(request),
+        userId: users.get(request),
       });
     })
     .onError(({ error, code, set, request }) => {
@@ -330,6 +332,7 @@ export function makeApp({
       v1
         .derive(async ({ request }) => {
           const auth = await verify(request.headers.get("authorization"));
+          users.set(request, auth.userId);
           const now = Date.now();
           if (limits.size >= 10_000)
             for (const [key, bucket] of limits)

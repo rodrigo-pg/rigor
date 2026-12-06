@@ -1,4 +1,8 @@
 import * as Sentry from "@sentry/bun";
+import { createLogger } from "./logger";
+
+const alerts = createLogger("Alert");
+const http = createLogger("HTTP");
 
 let enabled = false;
 /** Sentry for API and worker; a no-op without SENTRY_DSN. */
@@ -23,12 +27,12 @@ export function initErrorReporting(
   enabled = true;
 }
 
-/** Structured log line plus a Sentry message for operational alerts (no personal data). */
+/** Operational alert: log line plus a Sentry message (no personal data). */
 export function reportEvent(
   event: string,
   data: Record<string, string | number | undefined> = {},
 ) {
-  console.error(JSON.stringify({ event, ...data }));
+  alerts.error(event, undefined, data);
   if (enabled)
     Sentry.captureMessage(event, {
       level: "error",
@@ -41,11 +45,11 @@ export function reportError(
   error: unknown,
   data: Record<string, string | number | undefined> = {},
 ) {
-  console.error(JSON.stringify({ event: "internal_error", ...data }));
+  alerts.error(String(data.task ?? "internal_error"), error, data);
   if (enabled) Sentry.captureException(error, { extra: data });
 }
 
-/** Access log line; fields are opaque ids, route templates and numbers only. */
+/** One line per request: route template, status, latency, error code, ids. */
 export function logRequest(entry: {
   requestId?: string;
   method: string;
@@ -53,8 +57,16 @@ export function logRequest(entry: {
   status: number;
   ms?: number;
   code?: string;
+  userId?: string;
 }) {
-  const line = JSON.stringify({ event: "request", ...entry });
-  if (entry.status >= 500) console.error(line);
-  else console.log(line);
+  const message = `${entry.method} ${entry.route} ${entry.status}${entry.ms === undefined ? "" : ` ${entry.ms}ms`}`;
+  const fields = {
+    code: entry.code,
+    user: entry.userId,
+    req: entry.requestId,
+  };
+  if (entry.status >= 500) http.error(message, undefined, fields);
+  else if (entry.status >= 400 || (entry.ms ?? 0) >= 1000)
+    http.warn(message, fields);
+  else http.log(message, fields);
 }

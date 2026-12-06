@@ -29,6 +29,9 @@ Casos obrigatórios do motor (exemplos que devem existir como testes):
 
 - Sentry: app (com release e source maps do EAS) e API (server e worker). Alertas: taxa de erro > 2%, jobs `dead`, eventos `dead`, falhas de webhook, custo de IA acima do orçamento.
 - Logs JSON com `requestId`, `userId` (UUID), `module`, `route`, latência. Sem dados pessoais nem conteúdo de saúde em log.
+  - Implementado em `apps/api/src/platform/logger.ts`: linhas no estilo Nest.js (`[Rigor] pid - data NÍVEL [Contexto] mensagem campos +Δms`) ou JSON (`LOG_FORMAT=json`), com `LOG_LEVEL` (`error`, `warn`, `log`, `debug`, `verbose`) e cores com `LOG_COLORS=true`.
+  - Contextos: `Bootstrap` (integrações ativas/desligadas), `RoutesResolver` (rotas por módulo; cada rota em `debug`), `HTTP` (método, rota-modelo, status, latência, código de erro, `user`, `req`; 4xx e lentas ≥ 1 s em `warn`, 5xx em `error`), `Jobs` e `Events` (tipo, duração, tentativa, falha com nome e mensagem do erro, próxima tentativa, dead), `Worker` (início, tarefas periódicas, encerramento) e `Alert` (eventos operacionais também enviados ao Sentry).
+  - Nunca entram query string, corpo, tokens, e-mail ou dados de saúde.
 - PostHog (eventos de produto): `onboarding_step_completed`, `program_generated`, `account_created`, `workout_started`, `set_logged`, `workout_completed`, `paywall_viewed`, `purchase_completed`, `meal_photo_analyzed`, `form_analysis_completed`, `share_created`, `invite_accepted`. Sem propriedades com dado de saúde. Opt-out em Perfil.
 - Métricas de negócio: ativação (1º treino em 72 h), retenção semanal, conversão de cota→assinatura, % de séries registradas offline.
 

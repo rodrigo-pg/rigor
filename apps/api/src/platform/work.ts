@@ -1,5 +1,6 @@
 import { and, asc, eq, lte } from "drizzle-orm";
 import type { Db, Tx } from "./db";
+import { createLogger, errorDetails } from "./logger";
 import { reportEvent } from "./observability";
 import { jobs, outbox, processedEvents } from "./work-schema";
 
@@ -24,6 +25,12 @@ type Dead = (entry: {
   type: string;
   attempts: number;
 }) => void;
+const jobLog = createLogger("Jobs");
+const eventLog = createLogger("Events");
+const failure = (error: unknown) => {
+  const { error: name, message } = errorDetails(error);
+  return { error: name, message };
+};
 const delay = (attempts: number) => 60_000 * 2 ** Math.min(attempts - 1, 10);
 const reportDead: Dead = (entry) => reportEvent("worker_dead", entry);
 export async function publish(tx: Tx, event: NewEvent) {
@@ -53,6 +60,7 @@ export async function dispatchEvent(
       .limit(1)
       .for("update", { skipLocked: true });
     if (!event) return;
+    const begin = performance.now();
     try {
       await tx.transaction(async (work) => {
         for (const handler of handlers.get(event.type) ?? []) {
@@ -68,17 +76,34 @@ export async function dispatchEvent(
         .update(outbox)
         .set({ status: "dispatched", lastError: null })
         .where(eq(outbox.id, event.id));
+      eventLog.log(
+        `${event.type} entregue em ${Math.round(performance.now() - begin)}ms`,
+        { handlers: handlers.get(event.type)?.length ?? 0, event: event.id },
+      );
       return { event, dead: false };
-    } catch {
+    } catch (error) {
       const attempts = event.attempts + 1;
       const dead = attempts >= 8;
+      const retryAt = new Date(now.getTime() + delay(attempts));
+      const fields = { event: event.id, ...failure(error) };
+      if (dead)
+        eventLog.error(
+          `${event.type} falhou ${attempts}x e foi para dead`,
+          undefined,
+          fields,
+        );
+      else
+        eventLog.warn(
+          `${event.type} falhou (tentativa ${attempts}/8), nova tentativa ${retryAt.toISOString()}`,
+          fields,
+        );
       await tx
         .update(outbox)
         .set({
           status: dead ? "dead" : "pending",
           attempts,
           lastError: "EVENT_HANDLER_FAILED",
-          nextAttemptAt: new Date(now.getTime() + delay(attempts)),
+          nextAttemptAt: retryAt,
         })
         .where(eq(outbox.id, event.id));
       return { event: { ...event, attempts }, dead };
@@ -111,6 +136,7 @@ export async function runJob(
     if (!job) return;
     const attempts = job.attempts + 1;
     const handler = handlers.get(job.type);
+    const begin = performance.now();
     try {
       if (!handler) throw new Error("Missing handler");
       await tx.transaction(async (work) => {
@@ -120,16 +146,36 @@ export async function runJob(
         .update(jobs)
         .set({ status: "done", attempts, lastError: null })
         .where(eq(jobs.id, job.id));
+      jobLog.log(
+        `${job.type} concluído em ${Math.round(performance.now() - begin)}ms`,
+        { attempt: attempts, job: job.id },
+      );
       return { job, dead: false, attempts };
-    } catch {
+    } catch (error) {
       const dead = !handler || attempts >= job.maxAttempts;
+      const retryAt = new Date(now.getTime() + delay(attempts));
+      const fields = {
+        job: job.id,
+        ...(handler ? failure(error) : { error: "JOB_HANDLER_MISSING" }),
+      };
+      if (dead)
+        jobLog.error(
+          `${job.type} falhou ${attempts}x e foi para dead`,
+          undefined,
+          fields,
+        );
+      else
+        jobLog.warn(
+          `${job.type} falhou (tentativa ${attempts}/${job.maxAttempts}), nova tentativa ${retryAt.toISOString()}`,
+          fields,
+        );
       await tx
         .update(jobs)
         .set({
           status: dead ? "dead" : "queued",
           attempts,
           lastError: handler ? "JOB_HANDLER_FAILED" : "JOB_HANDLER_MISSING",
-          runAt: new Date(now.getTime() + delay(attempts)),
+          runAt: retryAt,
         })
         .where(eq(jobs.id, job.id));
       return { job, dead, attempts };

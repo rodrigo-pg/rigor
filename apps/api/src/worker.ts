@@ -18,6 +18,7 @@ import { configureAiPricing } from "./platform/ai-usage";
 import { aiPricing, loadConfig } from "./platform/config";
 import { connect } from "./platform/db";
 import { resendMailer } from "./platform/email";
+import { createLogger } from "./platform/logger";
 import { initErrorReporting, reportError } from "./platform/observability";
 import { openAiSummary } from "./platform/openai";
 import { expoPush } from "./platform/push";
@@ -89,17 +90,33 @@ const handlers = new Map([
 const photoStorage = env.SUPABASE_SERVICE_ROLE_KEY
   ? supabasePhotoStorage(env.SUPABASE_URL, env.SUPABASE_SERVICE_ROLE_KEY)
   : undefined;
+const log = createLogger("Worker");
 let stopped = false;
 let nextCleanup = 0;
 let nextTrainingSweep = 0;
 let reminderHour = -1;
 const events = eventHandlers();
-process.once("SIGINT", () => {
+const stop = (signal: string) => () => {
+  log.log(`${signal} recebido, encerrando após a tarefa atual`);
   stopped = true;
-});
-process.once("SIGTERM", () => {
-  stopped = true;
-});
+};
+process.once("SIGINT", stop("SIGINT"));
+process.once("SIGTERM", stop("SIGTERM"));
+for (const [name, active] of Object.entries({
+  "Push (Expo)": env.PUSH_ENABLED === "true" && Boolean(env.EXPO_ACCESS_TOKEN),
+  "OpenAI texto": Boolean(env.OPENAI_API_KEY && env.OPENAI_MODEL_TEXT),
+  "OpenAI visão": Boolean(env.OPENAI_API_KEY && env.OPENAI_MODEL_VISION),
+  "Storage (exportação e fotos)": Boolean(env.SUPABASE_SERVICE_ROLE_KEY),
+  "E-mail (Resend)": Boolean(env.RESEND_API_KEY && env.EMAIL_FROM),
+  RevenueCat: Boolean(env.REVENUECAT_SECRET_API_KEY),
+  Sentry: Boolean(env.SENTRY_DSN),
+}))
+  (active ? log.log : log.warn)(`${name}: ${active ? "ativo" : "desligado"}`);
+log.log(
+  `Worker iniciado: ${handlers.size} tipos de job, ${events.size} tipos de evento`,
+);
+log.debug(`Jobs: ${[...handlers.keys()].sort().join(", ")}`);
+log.debug(`Eventos: ${[...events.keys()].sort().join(", ")}`);
 try {
   while (!stopped) {
     try {
@@ -118,11 +135,13 @@ try {
       }
       if (now >= nextTrainingSweep) {
         const processed = await expireInactiveSessions(db, now);
+        if (processed) log.log(`${processed} treinos abandonados encerrados`);
         nextTrainingSweep = now + (processed >= 100 ? 1000 : 30 * 60 * 1000);
       }
       const hour = Math.floor(now / 3_600_000);
       if (hour !== reminderHour) {
         reminderHour = hour;
+        log.debug("Agendando lembretes da hora");
         await scheduleReminders(db, new Date(now)).catch((error) =>
           reportError(error, { task: "reminder_schedule" }),
         );
@@ -137,4 +156,5 @@ try {
   }
 } finally {
   await db.$client.end({ timeout: 5 });
+  log.log("Worker encerrado");
 }
