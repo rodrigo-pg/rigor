@@ -48,7 +48,7 @@ export function Barcode() {
   const valid = grams > 0 && grams <= 2000;
   const measured = (value: number) => Math.round((value * grams) / 10) / 10;
   const back = () =>
-    router.canGoBack() ? router.back() : router.replace("/hoje/alimentacao");
+    router.canGoBack() ? router.back() : router.replace("/alimentacao");
   return (
     <Screen
       header={

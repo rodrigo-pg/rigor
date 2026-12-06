@@ -18,6 +18,7 @@ import {
   type TextInputProps,
   type TextProps,
   View,
+  type ViewProps,
   type ViewStyle,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -151,7 +152,7 @@ export function Button({
 }: {
   label: string;
   onPress: () => void;
-  variant?: "primary" | "outline" | "ghost";
+  variant?: "primary" | "outline" | "ghost" | "danger";
   disabled?: boolean;
   icon?: LucideIcon;
   style?: StyleProp<ViewStyle>;
@@ -162,7 +163,9 @@ export function Button({
       ? "onPrimary"
       : variant === "ghost"
         ? "muted"
-        : "text";
+        : variant === "danger"
+          ? "accent"
+          : "text";
   return (
     <Pressable
       accessibilityRole="button"
@@ -177,8 +180,8 @@ export function Button({
           paddingHorizontal: 14,
           justifyContent: "center",
           borderRadius: 12,
-          borderWidth: variant === "outline" ? 1 : 0,
-          borderColor: c.border,
+          borderWidth: variant === "outline" || variant === "danger" ? 1 : 0,
+          borderColor: variant === "danger" ? c.accent : c.border,
           backgroundColor: variant === "primary" ? c.primary : "transparent",
           opacity: disabled ? 0.5 : pressed ? 0.7 : 1,
         },
@@ -311,7 +314,8 @@ export function Card({
   children,
   tone = "surface",
   style,
-}: {
+  ...rest
+}: Omit<ViewProps, "style"> & {
   children: ReactNode;
   tone?: Color;
   style?: StyleProp<ViewStyle>;
@@ -319,6 +323,7 @@ export function Card({
   const c = useColors();
   return (
     <View
+      {...rest}
       style={[
         {
           backgroundColor: c[tone],

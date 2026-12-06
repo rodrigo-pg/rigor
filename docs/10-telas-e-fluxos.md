@@ -10,8 +10,8 @@ Estados que **toda** tela com dados implementa: carregando (skeleton com as form
 - Sessão anônima com onboarding incompleto → retoma na última etapa (rascunho em MMKV).
 - Sessão anônima com programa → `(onboarding)/plano` (precisa criar conta).
 - Registrado sem programa → onboarding autenticado (a partir de Objetivo).
-- Registrado com programa → `(tabs)/hoje`. Treino em andamento → banner "Voltar ao treino" em todas as abas.
-- Abas: **Hoje**, **Treinos**, **Progresso**, **Social**, **Perfil**.
+- Registrado com programa → `(tabs)/hoje`. Treino em andamento → barra fixa acima das abas, igual em todas elas (inclusive Hoje): "Voltar ao treino" em destaque e, ao lado, cancelar (com confirmação).
+- Abas: **Hoje**, **Treinos**, **Dieta**, **Progresso**, **Social**, **Perfil**.
 
 ---
 
@@ -50,9 +50,9 @@ Imagens: [`design/telas/2-motor-de-treino/`](design/telas/2-motor-de-treino/) ·
 
 | Tela | Rota | Conteúdo e regras | Dados |
 | --- | --- | --- | --- |
-| Hoje (1) | `(tabs)/hoje` | sequência, data/semana, prontidão (toque → Prontidão), treino do dia (toque num peso → Por que), dica da IA (regra que mais mudou), card de alimentação (se ativa), aviso de cota, Começar treino | `GET /v1/training/today`, `GET /v1/gamification/summary`, `GET /v1/nutrition/days/:date` |
+| Hoje (1) | `(tabs)/hoje` | data/semana, treino do dia, "Sua semana" (iniciais dos dias com feito, não feito, previsto, hoje e descanso; dias antes do início do plano não contam como falta), resumo com "min · Ajustar" compacto, exercícios (toque → Por que), aviso de cota, Começar treino. Prontidão e dica fixa saíram por enquanto (sem integração de saúde); alimentação tem aba própria | `GET /v1/training/today`, `GET /v1/gamification/summary`, `GET /v1/nutrition/days/:date` |
 | Ajustar treino (2) | `(modals)/ajustar-treino` | duração (recalcula com `domain.fitDuration` local e mostra diff), trocar academia | `PUT /v1/training-profile` (se "sempre"), `POST /v1/gyms/:id/activate` |
-| Série em andamento (3) | `treino/[sessionId]/index` | cabeçalho com cronômetro e progresso, Trocar, Vídeo, Analisar execução, sugestão (toque → Por que), tabela de séries editável, anilhas por lado, Registrar série | `POST /v1/training/sessions` (início), `POST …/commands` (fila offline) |
+| Série em andamento (3) | `treino/[sessionId]/index` | cabeçalho com cronômetro e progresso; Pausar/Retomar (o cronômetro para durante a pausa, só no aparelho) e Cancelar (confirmação; registra abandono); Trocar, Vídeo, Analisar execução, sugestão (toque → Por que), tabela de séries editável, anilhas por lado, Registrar série | `POST /v1/training/sessions` (início), `POST …/commands` (fila offline) |
 | Por que esse peso (4) | `(modals)/porque-carga` | dados do `rationale` + botões "Usar X kg" / "Manter" + link da metodologia | `GET …/rationale` (com fallback local a partir de `prescription.rationaleInputs`) |
 | Calculadora de anilhas (5) | `(modals)/anilhas` | desenho da barra, por lado, inventário da academia, tipo de barra | local (`domain.plates`) |
 | Descanso (6) | `treino/[sessionId]/descanso` | anel, ±15 s, pular, próxima série, aviso do modo foco; notificação local quando acabar (app em background) | local |
@@ -104,7 +104,7 @@ Imagens: [`design/telas/6-gamificacao-e-social/`](design/telas/6-gamificacao-e-s
 
 | Tela | Rota | Conteúdo | Dados |
 | --- | --- | --- | --- |
-| Feed (1) | `(tabs)/social/index` | abas Feed/Grupos/Nível, posts (PR, foto), reações, comentários | `GET /v1/social/feed` |
+| Feed (1) | `(tabs)/social/index` | abas Feed/Grupos/Nível (troca sem animação de navegação); ícones no título abrem "Perfil e seguidores" e "Pessoas bloqueadas"; posts (PR, foto), reações, comentários | `GET /v1/social/feed` |
 | Grupos (2) | `social/grupos` | meus grupos, sugestão da academia, criar grupo/desafio | `GET /v1/social/groups`, `…/suggested` |
 | Desafio (3) | `social/grupo/[id]` | título, período, meu progresso, ranking | `GET /v1/social/groups/:id`, `GET /v1/social/challenges/:id` |
 | Nível e medalhas (4) | `social/nivel` | nível, XP, como ganhar, medalhas | `GET /v1/gamification/summary`, `…/badges` |
@@ -136,13 +136,13 @@ Imagens: [`design/telas/8-alimentacao/`](design/telas/8-alimentacao/) · HTML co
 | Meta (1) | `nutricao/meta` | modo, kcal e macros (treino/descanso), explicação | `GET/PUT /v1/nutrition/profile`, `GET /v1/nutrition/targets` |
 | Preferências (2) | `nutricao/preferencias` | refeições/dia, restrições, como come, horário do treino | `PUT /v1/nutrition/profile` |
 | Cardápio (3) | `nutricao/cardapio` | refeições do dia com horário, kcal, troca, gerar outra, lista de compras | `POST /v1/nutrition/meal-plans`, `GET …/:date`, `POST …/planned-meals/:id/swap` |
-| Alimentação hoje (4) | `(tabs)/hoje/alimentacao` | anel de kcal restantes, macros, refeições (feita/próxima/pendente), fotografar, buscar | `GET /v1/nutrition/days/:date` |
+| Alimentação hoje (4) | `(tabs)/alimentacao` (aba Dieta) | anel de kcal restantes, macros, refeições (feita/próxima/pendente), fotografar, buscar | `GET /v1/nutrition/days/:date` |
 | Foto da refeição (5) | `nutricao/camera` | visor com cantos e régua, etiquetas ao vivo (opcional: detecção leve no aparelho), modos foto/galeria/código de barras | upload + `POST /v1/nutrition/meal-photos/analyze` |
 | Refeição reconhecida (6) | `nutricao/refeicao/[id]` | foto com etiquetas, total, itens com ± gramas e "Confira", adicionar item, salvar, aviso de diferença para o planejado | `GET /v1/nutrition/meal-photos/:id`, `POST /v1/nutrition/meal-logs` |
 | Ajuste semanal (7) | `nutricao/semana` | tendência de peso, aderência, proteína média, decisão | `GET /v1/nutrition/weekly-reviews/latest`, `POST …/accept` |
 | Lista de compras (8) | `nutricao/compras` | semana, itens por categoria, marcar, enviar (share sheet) | `GET/PATCH /v1/nutrition/shopping-lists/:weekStart` |
 
-Pontos de entrada da alimentação: convite opcional após "Plano pronto", card em Hoje, dica de pós-treino no resumo do treino.
+Pontos de entrada da alimentação: telas de alimentação no onboarding, aba Dieta, dica de pós-treino no resumo do treino.
 
 ## Notificações push (catálogo)
 

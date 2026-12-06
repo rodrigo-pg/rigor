@@ -1,1 +1,1 @@
-export { TabStack as default } from "../../../src/navigation/layout";
+export { SocialStack as default } from "../../../src/navigation/layout";

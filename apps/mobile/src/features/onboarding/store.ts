@@ -67,6 +67,8 @@ type State = {
   started: boolean;
   /** Diet preferences waiting for an account to be saved. */
   pendingDiet?: DietDraft;
+  /** When the current plan was generated on this device (ISO). */
+  planStartedAt?: string;
   patch: (change: Partial<Draft>) => void;
   preset: (value: GymPreset) => void;
   mark: (index: number) => void;
@@ -92,7 +94,8 @@ export const onboarding = create<State>()(
           },
         })),
       mark: (step) => set({ step }),
-      finish: (program, profile) => set({ program, profile }),
+      finish: (program, profile) =>
+        set({ program, profile, planStartedAt: new Date().toISOString() }),
     }),
     {
       name: "rigor-onboarding-v1",
@@ -105,6 +108,7 @@ export const onboarding = create<State>()(
         preview,
         started,
         pendingDiet,
+        planStartedAt,
       }) => ({
         draft,
         step,
@@ -113,6 +117,7 @@ export const onboarding = create<State>()(
         preview,
         started,
         pendingDiet,
+        planStartedAt,
       }),
       onRehydrateStorage: () => () => {
         queueMicrotask(() => onboarding.setState({ ready: true }));
@@ -129,6 +134,7 @@ export function resetOnboarding() {
     program: undefined,
     profile: undefined,
     pendingDiet: undefined,
+    planStartedAt: undefined,
   });
 }
 export const decimal = (value: string) =>

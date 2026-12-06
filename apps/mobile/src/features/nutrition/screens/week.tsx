@@ -33,7 +33,7 @@ const date = new Intl.DateTimeFormat(locale, {
 export function Week() {
   const { review, query, save } = useWeeklyReview();
   const back = () =>
-    router.canGoBack() ? router.back() : router.replace("/hoje/alimentacao");
+    router.canGoBack() ? router.back() : router.replace("/alimentacao");
   return (
     <Screen
       header={

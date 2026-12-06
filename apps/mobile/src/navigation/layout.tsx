@@ -1,12 +1,14 @@
 import { palette } from "@rigor/design-tokens";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { useFonts } from "expo-font";
-import { Redirect, router, Stack, Tabs, usePathname } from "expo-router";
+import { Redirect, router, Stack, Tabs } from "expo-router";
+import { BottomTabBar } from "expo-router/tabs";
 import { StatusBar } from "expo-status-bar";
 import {
   ChartNoAxesColumn,
   Dumbbell,
   House,
+  Salad,
   UserRound,
   Users,
 } from "lucide-react-native";
@@ -14,9 +16,10 @@ import { useEffect } from "react";
 import { Platform, View } from "react-native";
 import { onboarding, steps } from "../features/onboarding";
 import { enablePush, pushDevice } from "../features/profile/push";
-import { useWorkoutSync, workouts } from "../features/workout";
+import { useWorkoutSync } from "../features/workout";
+import { ActiveWorkoutBar } from "../features/workout/screens/controls";
 import { copy } from "../lib/i18n";
-import { Button, Icon, Screen, Text, useColors } from "../ui";
+import { Icon, Screen, Text, useColors } from "../ui";
 
 const query = new QueryClient({
   defaultOptions: { queries: { retry: 1, staleTime: 30_000 } },
@@ -108,28 +111,50 @@ export function TabStack() {
     />
   );
 }
+/** Social sections (feed, groups, level) switch in place, without a push. */
+export function SocialStack() {
+  const c = useColors();
+  return (
+    <Stack
+      screenOptions={{
+        headerShown: false,
+        contentStyle: { backgroundColor: c.background },
+      }}
+    >
+      {["index", "grupos", "nivel"].map((name) => (
+        <Stack.Screen key={name} name={name} options={{ animation: "none" }} />
+      ))}
+    </Stack>
+  );
+}
 const tabs = [
   ["hoje", copy.tabs.today, House],
   ["treinos", copy.tabs.workouts, Dumbbell],
+  ["alimentacao", copy.tabs.nutrition, Salad],
   ["progresso", copy.tabs.progress, ChartNoAxesColumn],
   ["social", copy.tabs.social, Users],
   ["perfil", copy.tabs.profile, UserRound],
 ] as const;
 export function TabLayout() {
   const c = useColors();
-  const active = workouts((s) => s.active);
   const ready = onboarding((s) => s.ready);
   const canEnter = onboarding((s) => Boolean(s.program && s.preview));
-  const pathname = usePathname();
   if (!ready) return null;
   if (!canEnter) return <Redirect href="/" />;
   return (
     <View style={{ flex: 1, backgroundColor: c.background }}>
       <Tabs
+        tabBar={(props) => (
+          <>
+            <ActiveWorkoutBar />
+            <BottomTabBar {...props} />
+          </>
+        )}
         screenOptions={{
           headerShown: false,
           tabBarActiveTintColor: c.accent,
           tabBarInactiveTintColor: c.muted,
+          tabBarLabelStyle: { fontSize: 10 },
           tabBarStyle: {
             backgroundColor: c.background,
             borderTopColor: c.border,
@@ -154,17 +179,6 @@ export function TabLayout() {
           />
         ))}
       </Tabs>
-      {active &&
-        !active.session.completedAt &&
-        !active.session.abandonedAt &&
-        pathname !== "/hoje" && (
-          <View style={{ position: "absolute", bottom: 94, right: 12 }}>
-            <Button
-              label="Voltar ao treino"
-              onPress={() => router.push(`/treino/${active.session.id}`)}
-            />
-          </View>
-        )}
     </View>
   );
 }

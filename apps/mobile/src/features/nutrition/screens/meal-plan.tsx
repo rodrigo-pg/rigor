@@ -28,7 +28,7 @@ import { mealSlotLabel, nutritionNumber } from "../presentation";
 import { mondayOf, useShopping } from "../shopping";
 
 const back = () =>
-  router.canGoBack() ? router.back() : router.replace("/hoje/alimentacao");
+  router.canGoBack() ? router.back() : router.replace("/alimentacao");
 const t = copy.menu;
 const diary = copy.foodDiary;
 const shortDate = (date: string) =>

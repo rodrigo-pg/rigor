@@ -17,14 +17,15 @@ import * as Haptics from "expo-haptics";
 import { useKeepAwake } from "expo-keep-awake";
 import { router, useLocalSearchParams } from "expo-router";
 import {
+  Check,
   Dumbbell,
-  Flame,
+  Play,
   SlidersHorizontal,
-  Sparkles,
   Target,
+  X,
 } from "lucide-react-native";
 import { useEffect, useState } from "react";
-import { Platform, View } from "react-native";
+import { Platform, Pressable, View } from "react-native";
 import { copy, locale } from "../../../lib/i18n";
 import {
   Button,
@@ -46,6 +47,7 @@ import {
   Screen,
   Symbol,
   Text,
+  useColors,
 } from "../../../ui";
 import { useBillingStatus } from "../../billing";
 import { QuotaWarning } from "../../billing/screens/paywall";
@@ -54,7 +56,17 @@ import { StreakLink } from "../../social/screens/streak";
 import { useStartWorkout } from "../api";
 import { useWorkoutSummary } from "../api/summary";
 import { useRestNotification } from "../rest-notification";
-import { adjusted, command, nextExercise, workouts } from "../store";
+import {
+  adjusted,
+  command,
+  elapsed,
+  inProgress,
+  nextExercise,
+  togglePause,
+  workouts,
+} from "../store";
+import { type WeekDay, weekProgress } from "../week";
+import { SessionControls } from "./controls";
 
 const prescribeWithRecovery: typeof prescribeDay = (
   day,
@@ -69,9 +81,64 @@ const prescribeWithRecovery: typeof prescribeDay = (
   );
 
 const d = copy.today;
+const dayNames = copy.onboarding.days;
 const e = copy.series;
 const f = copy.session;
 
+function WeekDot({
+  initial,
+  status,
+}: {
+  initial: string;
+  status: WeekDay["status"];
+}) {
+  const c = useColors();
+  const done = status === "done";
+  return (
+    <View style={{ alignItems: "center", gap: 6, flex: 1 }}>
+      <Text
+        size={12}
+        weight="semibold"
+        tone={status === "today" ? "accent" : "muted"}
+      >
+        {initial}
+      </Text>
+      <View
+        style={{
+          width: 30,
+          height: 30,
+          borderRadius: 15,
+          alignItems: "center",
+          justifyContent: "center",
+          backgroundColor: done ? c.success : "transparent",
+          borderWidth: done ? 0 : status === "rest" ? 0 : 2,
+          borderStyle: status === "planned" ? "dashed" : "solid",
+          borderColor:
+            status === "today"
+              ? c.accent
+              : status === "missed"
+                ? c.border
+                : c.muted,
+        }}
+      >
+        {done ? (
+          <Icon glyph={Check} size={16} tone="onPrimary" />
+        ) : status === "rest" ? (
+          <View
+            style={{
+              width: 4,
+              height: 4,
+              borderRadius: 2,
+              backgroundColor: c.border,
+            }}
+          />
+        ) : status === "missed" ? (
+          <Icon glyph={X} size={14} tone="muted" />
+        ) : null}
+      </View>
+    </View>
+  );
+}
 export function Today() {
   const program = onboarding((s) => s.program);
   const profile = onboarding((s) => s.profile);
@@ -86,7 +153,7 @@ export function Today() {
       ? billing.data.freeQuota
       : undefined;
   const base = program?.days[history.length % program.days.length];
-  const week = program
+  const programWeek = program
     ? Math.floor(history.length / program.days.length) + 1
     : 1;
   const raw =
@@ -95,14 +162,26 @@ export function Today() {
       base,
       history,
       profile?.plates ?? [],
-      week === program?.deloadWeek,
+      programWeek === program?.deloadWeek,
     );
   const day = raw && adjusted(raw, duration, profile?.plates);
-  const [confirmAbandon, setConfirmAbandon] = useState(false);
-  const resume =
-    active && !active.session.completedAt && !active.session.abandonedAt;
+  const resume = active && inProgress(active) ? active : undefined;
+  const planStartedAt = onboarding((s) => s.planStartedAt);
+  const scheduled =
+    profile?.days ?? program?.days.map((item) => item.weekday) ?? [];
+  const completed = history.flatMap((item) =>
+    item.completedAt ? [item.completedAt] : [],
+  );
+  const earliest = completed.at(-1) ?? planStartedAt;
+  const week = weekProgress(
+    completed,
+    scheduled,
+    new Date(),
+    earliest ? new Date(earliest) : undefined,
+  );
+  const planned = scheduled.length;
   const action = () => {
-    if (resume) return router.push(`/treino/${active.session.id}`);
+    if (resume) return router.push(`/treino/${resume.session.id}`);
     if (quota?.remaining === 0) return router.push("/paywall");
     if (raw && profile)
       start.mutate(
@@ -122,40 +201,20 @@ export function Today() {
     <Screen
       tab
       footer={
-        day ? (
+        day && !resume ? (
           <Button
-            label={resume ? d.resume : start.isPending ? d.preparing : d.start}
+            label={start.isPending ? d.preparing : d.start}
             disabled={
               start.isPending ||
-              (!resume &&
-                (!day.exercises.length || Boolean(active?.queue.length)))
+              !day.exercises.length ||
+              Boolean(active?.queue.length)
             }
             onPress={action}
           />
         ) : undefined
       }
     >
-      <View style={{ ...row, justifyContent: "space-between" }}>
-        <Symbol />
-        <Card tone="raised" style={row}>
-          <Icon glyph={Flame} tone="accent" size={16} />
-          <Text size={12}>
-            {format(d.completed, { count: history.length })}
-          </Text>
-        </Card>
-      </View>
-      {resume && (
-        <Button
-          label={confirmAbandon ? d.confirmAbandon : d.abandon}
-          variant="ghost"
-          onPress={() => {
-            if (confirmAbandon) {
-              command({ type: "abandon" });
-              setConfirmAbandon(false);
-            } else setConfirmAbandon(true);
-          }}
-        />
-      )}
+      <Symbol />
       {quota && quota.remaining <= 1 && !resume && (
         <QuotaWarning quota={quota} />
       )}
@@ -182,6 +241,36 @@ export function Today() {
             })
           : d.yourWorkout}
       </Display>
+      {program && (
+        <Card
+          accessible
+          accessibilityLabel={`${d.weekTitle}: ${week
+            .map(
+              (item) =>
+                `${dayNames[item.weekday - 1] ?? ""}, ${d.dayStatus[item.status]}`,
+            )
+            .join("; ")}`}
+        >
+          <View style={{ ...row, justifyContent: "space-between" }}>
+            <Label>{d.weekTitle}</Label>
+            <Text size={12} tone="muted">
+              {format(d.weekCount, {
+                done: week.filter((item) => item.status === "done").length,
+                total: planned,
+              })}
+            </Text>
+          </View>
+          <View style={{ ...row, justifyContent: "space-between" }}>
+            {week.map((item) => (
+              <WeekDot
+                key={item.weekday}
+                initial={(dayNames[item.weekday - 1] ?? "")[0] ?? ""}
+                status={item.status}
+              />
+            ))}
+          </View>
+        </Card>
+      )}
       {!day ? (
         <>
           <Card>
@@ -193,52 +282,44 @@ export function Today() {
           />
         </>
       ) : (
-        <>
-          <Card style={row}>
-            <Ring size={42} progress={0} />
-            <View style={fill}>
-              <Text weight="semibold">{d.readiness}</Text>
-              <Text tone="muted" size={12}>
-                {d.noHealth}
-              </Text>
-            </View>
-          </Card>
-          <Card>
-            <View style={{ ...row, justifyContent: "space-between" }}>
-              <Text size={12} tone="muted">
-                {format(d.summary, {
-                  exercises: day.exercises.length,
-                  sets: day.exercises.reduce((sum, item) => sum + item.sets, 0),
-                })}
-              </Text>
-              <Button
-                variant="ghost"
-                label={format(d.adjust, { minutes: day.durationMin })}
-                icon={SlidersHorizontal}
-                onPress={() => router.push("/ajustar-treino")}
-              />
-            </View>
-            {day.exercises.map((item) => (
-              <ListLink
-                key={item.exercise.id}
-                title={exerciseName(locale, item.exercise)}
-                subtitle={`${item.sets} × ${item.reps} · ${item.loadKg ? `${kg(item.loadKg)} kg` : d.bodyweight}`}
-                onPress={() =>
-                  router.push({
-                    pathname: "/porque-carga",
-                    params: { exerciseId: item.exercise.id },
-                  })
-                }
-              />
-            ))}
-          </Card>
-          <Card tone="iceSurface" style={row}>
-            <Icon glyph={Sparkles} tone="ice" />
-            <Text size={13} style={fill}>
-              {d.logHint}
+        <Card>
+          <View style={{ ...row, justifyContent: "space-between" }}>
+            <Text size={12} tone="muted">
+              {format(d.summary, {
+                exercises: day.exercises.length,
+                sets: day.exercises.reduce((sum, item) => sum + item.sets, 0),
+              })}
             </Text>
-          </Card>
-        </>
+            <Pressable
+              accessibilityRole="button"
+              hitSlop={12}
+              onPress={() => router.push("/ajustar-treino")}
+              style={({ pressed }) => ({
+                ...row,
+                gap: 4,
+                opacity: pressed ? 0.6 : 1,
+              })}
+            >
+              <Icon glyph={SlidersHorizontal} tone="accent" size={14} />
+              <Text size={12} weight="semibold" tone="accent">
+                {format(d.adjust, { minutes: day.durationMin })}
+              </Text>
+            </Pressable>
+          </View>
+          {day.exercises.map((item) => (
+            <ListLink
+              key={item.exercise.id}
+              title={exerciseName(locale, item.exercise)}
+              subtitle={`${item.sets} × ${item.reps} · ${item.loadKg ? `${kg(item.loadKg)} kg` : d.bodyweight}`}
+              onPress={() =>
+                router.push({
+                  pathname: "/porque-carga",
+                  params: { exerciseId: item.exercise.id },
+                })
+              }
+            />
+          ))}
+        </Card>
       )}
       {!resume &&
         profile?.injuries
@@ -266,13 +347,6 @@ export function Today() {
           ))}
       {!resume && <StreakLink />}
       {syncError && <Text tone="warning">{syncError}</Text>}
-      <Card>
-        <ListLink
-          title={d.nutrition}
-          subtitle={d.nutritionHint}
-          onPress={() => router.push("/hoje/alimentacao")}
-        />
-      </Card>
       {start.error && start.error.message !== "BILLING_FREE_QUOTA_EXCEEDED" && (
         <Text tone="warning" accessibilityRole="alert">
           {d.startFailed}
@@ -486,12 +560,7 @@ export function Series() {
             })}
           </Text>
           <Text style={{ textAlign: "center" }}>
-            {clock(
-              Math.max(
-                0,
-                Math.floor((now - Date.parse(session.startedAt)) / 1000),
-              ),
-            )}
+            {clock(elapsed(active, now))}
           </Text>
         </Header>
       }
@@ -502,10 +571,18 @@ export function Series() {
               {error}
             </Text>
           )}
-          <Button
-            label={set > limit ? e.rateEffort : format(e.logSet, { set })}
-            onPress={record}
-          />
+          {active.pausedAt ? (
+            <Button
+              label={d.unpause}
+              icon={Play}
+              onPress={() => togglePause()}
+            />
+          ) : (
+            <Button
+              label={set > limit ? e.rateEffort : format(e.logSet, { set })}
+              onPress={record}
+            />
+          )}
         </>
       }
     >
@@ -513,6 +590,15 @@ export function Series() {
         step={session.day.exercises.indexOf(item) + 1}
         total={session.day.exercises.length}
       />
+      <SessionControls paused={Boolean(active.pausedAt)} />
+      {active.pausedAt ? (
+        <Card tone="raised" accessibilityLiveRegion="polite">
+          <Text weight="semibold">{d.paused}</Text>
+          <Text size={13} tone="muted">
+            {d.pausedHint}
+          </Text>
+        </Card>
+      ) : null}
       <View style={row}>
         <Display style={fill}>{exerciseName(locale, item.exercise)}</Display>
         <Button

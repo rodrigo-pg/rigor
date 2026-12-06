@@ -1,14 +1,26 @@
 import { achievements } from "@rigor/domain/gamification";
 import { format } from "@rigor/i18n";
 import { router } from "expo-router";
-import { Dumbbell, Flame, Lock, Star } from "lucide-react-native";
+import {
+  Dumbbell,
+  Flame,
+  Lock,
+  Star,
+  UserRound,
+  UserX,
+} from "lucide-react-native";
+import { useState } from "react";
 import { View } from "react-native";
 import { copy } from "../../../lib/i18n";
+import { backendEnabled } from "../../../lib/supabase";
 import {
+  Button,
   Card,
   Chip,
   Display,
+  fill,
   Icon,
+  IconButton,
   Label,
   Ring,
   row,
@@ -18,10 +30,13 @@ import {
 import { onboarding } from "../../onboarding";
 import { workouts } from "../../workout";
 import { useGamification } from "../gamification";
+import { Blocks } from "./blocks";
 import { Feed } from "./feed";
 import { GroupList } from "./groups";
+import { SocialProfile } from "./social-profile";
 
 const t = copy.social;
+const f = copy.feed;
 const sections = [
   [t.sections[0] ?? "Feed", "/social", "feed"],
   [t.sections[1] ?? "", "/social/grupos", "groups"],
@@ -48,9 +63,39 @@ export function Social({
   const { level, xpInLevel, xpToAdvance, badges, streak } =
     (!pending ? remote.data : undefined) ??
     achievements(kind === "level" ? history : [], days, new Date(), zone);
+  const [panel, setPanel] = useState<"profile" | "blocks">();
+  const toggle = (next: "profile" | "blocks") =>
+    setPanel((current) => (current === next ? undefined : next));
   return (
     <Screen tab>
-      <Display>{t.title}</Display>
+      <View style={row}>
+        <Display style={fill}>{t.title}</Display>
+        {backendEnabled && (
+          <>
+            <IconButton
+              icon={UserRound}
+              label={panel === "profile" ? f.closeProfile : f.profile}
+              onPress={() => toggle("profile")}
+            />
+            <IconButton
+              icon={UserX}
+              label={panel === "blocks" ? f.closeBlocks : f.blocked}
+              onPress={() => toggle("blocks")}
+            />
+          </>
+        )}
+      </View>
+      {panel && (
+        <Card>
+          <Label>{panel === "profile" ? f.profile : f.blocked}</Label>
+          {panel === "profile" ? <SocialProfile /> : <Blocks />}
+          <Button
+            label={panel === "profile" ? f.closeProfile : f.closeBlocks}
+            variant="ghost"
+            onPress={() => setPanel(undefined)}
+          />
+        </Card>
+      )}
       <View style={row}>
         {sections.map(([label, href, id]) => (
           <Chip

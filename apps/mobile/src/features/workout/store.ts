@@ -25,6 +25,10 @@ type LocalSession = {
   queue: Command[];
   remote: boolean;
   restUntil?: number;
+  /** Local pause: the clock stops while paused (ms epoch). */
+  pausedAt?: number;
+  /** Total paused time already closed, in ms. */
+  pausedMs?: number;
 };
 type WorkoutState = {
   active?: LocalSession;
@@ -103,4 +107,37 @@ export function nextExercise(session: Session) {
       !session.pain.includes(item.exercise.id) &&
       !session.skipped?.includes(item.exercise.id),
   );
+}
+/** True while there is a workout started and not finished or cancelled. */
+export function inProgress(active: WorkoutState["active"]) {
+  return Boolean(
+    active && !active.session.completedAt && !active.session.abandonedAt,
+  );
+}
+/** Workout time in seconds, excluding pauses. */
+export function elapsed(active: LocalSession, now = Date.now()) {
+  const paused =
+    (active.pausedMs ?? 0) + (active.pausedAt ? now - active.pausedAt : 0);
+  return Math.max(
+    0,
+    Math.floor((now - Date.parse(active.session.startedAt) - paused) / 1000),
+  );
+}
+/** Pauses or resumes the workout clock (local only). */
+export function togglePause(now = Date.now()) {
+  const active = workouts.getState().active;
+  if (!active) return;
+  workouts.setState({
+    active: active.pausedAt
+      ? {
+          ...active,
+          pausedAt: undefined,
+          pausedMs: (active.pausedMs ?? 0) + (now - active.pausedAt),
+        }
+      : { ...active, pausedAt: now },
+  });
+}
+/** Cancels the workout in progress (recorded as abandoned). */
+export function cancelWorkout() {
+  command({ type: "abandon" });
 }

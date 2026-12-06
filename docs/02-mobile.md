@@ -43,8 +43,9 @@ apps/mobile/
 │  │  ├─ gerando.tsx  plano.tsx  ciencia/index.tsx  ciencia/[principio].tsx  conta.tsx
 │  ├─ (auth)/entrar.tsx           # "Já tenho conta"
 │  ├─ (tabs)/
-│  │  ├─ _layout.tsx             # 5 abas: Hoje, Treinos, Progresso, Social, Perfil
-│  │  ├─ hoje/index.tsx  hoje/alimentacao.tsx
+│  │  ├─ _layout.tsx             # 6 abas: Hoje, Treinos, Dieta, Progresso, Social, Perfil; barra "Voltar ao treino" acima das abas
+│  │  ├─ hoje/index.tsx
+│  │  ├─ alimentacao/index.tsx
 │  │  ├─ treinos/index.tsx  treinos/planos/index.tsx  treinos/planos/[id].tsx  treinos/exercicio/[id].tsx
 │  │  ├─ progresso/index.tsx  progresso/forca.tsx  progresso/prontidao.tsx  progresso/medidas.tsx  progresso/fotos.tsx
 │  │  ├─ social/index.tsx  social/grupos.tsx  social/grupo/[id].tsx  social/nivel.tsx

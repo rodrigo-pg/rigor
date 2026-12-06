@@ -163,7 +163,7 @@ export function MealPhoto() {
   const totals = sumMeals(estimates);
   const items = estimates.filter((item) => item.grams > 0);
   const back = () =>
-    router.canGoBack() ? router.back() : router.replace("/hoje/alimentacao");
+    router.canGoBack() ? router.back() : router.replace("/alimentacao");
   return (
     <Screen
       header={
@@ -186,7 +186,7 @@ export function MealPhoto() {
                     .join(", ")
                     .slice(0, 100),
                 },
-                { onSuccess: () => router.replace("/hoje/alimentacao") },
+                { onSuccess: () => router.replace("/alimentacao") },
               )
             }
           />

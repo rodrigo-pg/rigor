@@ -24,8 +24,7 @@ import {
 import { workouts } from "../../workout";
 import { useFeed, usePost } from "../feed";
 import { useGroups } from "../groups";
-import { Blocks } from "./blocks";
-import { SocialProfile, useSocialProfile } from "./social-profile";
+import { useSocialProfile } from "./social-profile";
 
 type Post = NonNullable<
   ReturnType<typeof useFeed>["feed"]["data"]
@@ -231,8 +230,6 @@ export function Feed() {
   const { feed, publish, enabled } = useFeed();
   const { groups } = useGroups();
   const [show, setShow] = useState(Boolean(sessionId));
-  const [showBlocks, setShowBlocks] = useState(false);
-  const [showProfile, setShowProfile] = useState(false);
   const social = useSocialProfile();
   const [text, setText] = useState("");
   const [group, setGroup] = useState("");
@@ -286,18 +283,6 @@ export function Feed() {
     group || groups.data?.[0]?.id || (social.data ? followers : undefined);
   return (
     <>
-      <Button
-        label={showBlocks ? t.closeBlocks : t.blocked}
-        variant="ghost"
-        onPress={() => setShowBlocks((value) => !value)}
-      />
-      {showBlocks && <Blocks />}
-      <Button
-        label={showProfile ? t.closeProfile : t.profile}
-        variant="ghost"
-        onPress={() => setShowProfile((value) => !value)}
-      />
-      {showProfile && <SocialProfile />}
       {show ? (
         <Card>
           <Label>{t.publishTo}</Label>

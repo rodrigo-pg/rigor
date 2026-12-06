@@ -172,7 +172,7 @@ export function Preferences() {
             disabled={!consent || data.update.isPending}
             onPress={() =>
               data.update.mutate(current, {
-                onSuccess: () => router.replace("/hoje/alimentacao"),
+                onSuccess: () => router.replace("/alimentacao"),
               })
             }
           />
@@ -260,7 +260,7 @@ export function Preferences() {
                 disabled={data.disable.isPending}
                 onPress={() =>
                   data.disable.mutate(undefined, {
-                    onSuccess: () => router.replace("/hoje/alimentacao"),
+                    onSuccess: () => router.replace("/alimentacao"),
                   })
                 }
               />
