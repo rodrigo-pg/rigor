@@ -1,11 +1,17 @@
 import { kg } from "@rigor/domain";
 import { methodology } from "@rigor/domain/methodology";
+import { nutritionTargets } from "@rigor/domain/nutrition";
 import { contentText, exerciseName, format, planName } from "@rigor/i18n";
-import type { OnboardingInput } from "@rigor/shared-types";
 import { router, useLocalSearchParams } from "expo-router";
 import { CheckCircle2, Circle, Mail } from "lucide-react-native";
 import { useEffect, useRef, useState } from "react";
-import { Linking, View } from "react-native";
+import {
+  ActivityIndicator,
+  Animated,
+  Linking,
+  Pressable,
+  View,
+} from "react-native";
 import { track } from "../../../lib/analytics";
 import { copy, locale } from "../../../lib/i18n";
 import { reportFailure } from "../../../lib/sentry";
@@ -20,57 +26,77 @@ import {
   Icon,
   Label,
   ListLink,
-  ProgressSegments,
+  Option,
   row,
   Screen,
   Symbol,
   Text,
+  useColors,
 } from "../../../ui";
+import { subscribeTo, useOfferings } from "../../billing";
+import { purchasesAvailable } from "../../billing/purchases";
+import { nutritionLocal } from "../../nutrition";
+import { nutritionNumber } from "../../nutrition/presentation";
 import { useGenerateProgram } from "../api";
 import { appleAvailable, googleAvailable, signInNative } from "../providers";
-import { decimal, onboarding } from "../store";
+import { draftProfile, onboarding, steps } from "../store";
 import { dayNames } from "./wizard";
 
 const t = copy.plan;
 const a = copy.account;
+const sub = copy.subscribe;
+const b = copy.billing;
 
+const stepMs = 700;
 export function Generating() {
   const [error, setError] = useState(false);
+  const [done, setDone] = useState(0);
+  const [result, setResult] = useState<"pending" | "ok">("pending");
   const started = useRef(false);
+  const progress = useRef(new Animated.Value(0)).current;
+  const colors = useColors();
   const { mutate } = useGenerateProgram();
+  const draft = onboarding((s) => s.draft);
+  const items = [
+    format(t.stepDays, {
+      days: draft.days.length,
+      minutes: draft.durationMin,
+    }),
+    format(t.stepEquipment, { count: draft.equipment.length }),
+    t.stepLoads,
+    ...(draft.diet?.consent ? [t.stepDiet] : []),
+    t.stepWeeks,
+  ];
   const run = () => {
-    const draft = onboarding.getState().draft;
-    const {
-      goal,
-      experience,
-      sex,
-      daysPerWeek: _daysPerWeek,
-      healthConsent,
-      ...rest
-    } = draft;
-    if (!goal || !experience || !sex) {
+    const current = onboarding.getState().draft;
+    const base = draftProfile(current);
+    if (!base) {
       router.replace("/objetivo");
       return;
     }
-    const profile: OnboardingInput = {
-      ...rest,
-      goal,
-      experience,
-      sex,
-      age: decimal(draft.age),
-      heightCm: decimal(draft.heightCm),
-      weightKg: decimal(draft.weightKg),
+    const profile = {
+      ...base,
+      injuries: [],
       gymName:
-        draft.gymName.trim() ||
-        (draft.preset === "home" ? t.homeGym : t.defaultGym),
+        current.gymName.trim() ||
+        (current.preset === "home" ? t.homeGym : t.defaultGym),
     };
     setError(false);
+    setResult("pending");
     mutate(
-      { profile, consent: healthConsent ? "v1" : undefined },
+      { profile },
       {
         onSuccess: (program) => {
+          const diet = current.diet?.consent ? current.diet : undefined;
           onboarding.getState().finish(program, profile);
-          router.replace("/plano");
+          if (diet) {
+            if (backendEnabled) onboarding.setState({ pendingDiet: diet });
+            else {
+              const { consent: _consent, ...preferences } = diet;
+              nutritionLocal.setState({ profile: preferences });
+            }
+          }
+          setResult("ok");
         },
         onError: () => setError(true),
       },
@@ -82,7 +108,26 @@ export function Generating() {
       run();
     }
   });
-  const draft = onboarding((s) => s.draft);
+  // Each step is checked in turn; the last one waits for the plan itself.
+  useEffect(() => {
+    if (error) return;
+    const last = items.length - 1;
+    if (done < last || (done === last && result === "ok")) {
+      const timer = setTimeout(() => setDone((n) => n + 1), stepMs);
+      return () => clearTimeout(timer);
+    }
+    if (done > last) {
+      const timer = setTimeout(() => router.replace("/plano"), 450);
+      return () => clearTimeout(timer);
+    }
+  }, [done, result, error, items.length]);
+  useEffect(() => {
+    Animated.timing(progress, {
+      toValue: Math.min(1, done / items.length),
+      duration: stepMs - 100,
+      useNativeDriver: false,
+    }).start();
+  }, [done, items.length, progress]);
   return (
     <Screen
       bodyStyle={{ paddingTop: 56, gap: 25 }}
@@ -96,31 +141,49 @@ export function Generating() {
             <Button
               label={t.reviewAnswers}
               variant="ghost"
-              onPress={() => router.replace("/saude")}
+              onPress={() => router.replace(`/${steps[0]}`)}
             />
           </>
         ) : undefined
       }
     >
       <Symbol width={56} />
-      <Display size={52}>{t.building}</Display>
-      <ProgressSegments step={4} total={6} />
-      {[
-        format(t.stepDays, {
-          days: draft.days.length,
-          minutes: draft.durationMin,
-        }),
-        format(t.stepEquipment, { count: draft.equipment.length }),
-        draft.injuries.length ? t.stepInjuries : t.stepNoInjuries,
-        t.stepLoads,
-        t.stepWeeks,
-      ].map((text, i) => (
+      <Display size={52}>
+        {done > items.length - 1 ? t.stepReady : t.building}
+      </Display>
+      <View
+        accessible
+        accessibilityRole="progressbar"
+        accessibilityValue={{ min: 0, max: items.length, now: done }}
+        style={{
+          height: 6,
+          borderRadius: 6,
+          backgroundColor: colors.border,
+          overflow: "hidden",
+        }}
+      >
+        <Animated.View
+          style={{
+            height: 6,
+            borderRadius: 6,
+            backgroundColor: colors.primary,
+            width: progress.interpolate({
+              inputRange: [0, 1],
+              outputRange: ["0%", "100%"],
+            }),
+          }}
+        />
+      </View>
+      {items.map((text, i) => (
         <View style={row} key={text}>
-          <Icon
-            glyph={i < 3 ? CheckCircle2 : Circle}
-            tone={i < 3 ? "success" : "muted"}
-          />
-          <Text tone={i < 3 ? "text" : "muted"}>{text}</Text>
+          {i < done ? (
+            <Icon glyph={CheckCircle2} tone="success" />
+          ) : i === done && !error ? (
+            <ActivityIndicator size="small" color={colors.primary} />
+          ) : (
+            <Icon glyph={Circle} tone="muted" />
+          )}
+          <Text tone={i <= done ? "text" : "muted"}>{text}</Text>
         </View>
       ))}
     </Screen>
@@ -129,8 +192,11 @@ export function Generating() {
 export function ReadyPlan() {
   const program = onboarding((s) => s.program);
   const profile = onboarding((s) => s.profile);
-  const day = program?.days[0];
-  if (!program || !day)
+  const diet = onboarding((s) => s.pendingDiet ?? s.draft.diet ?? undefined);
+  const [weekday, setWeekday] = useState<number>();
+  const first = program?.days[0];
+  const day = program?.days.find((item) => item.weekday === weekday) ?? first;
+  if (!program || !day || !first)
     return (
       <Screen>
         <Display>{t.yourPlan}</Display>
@@ -141,14 +207,25 @@ export function ReadyPlan() {
         />
       </Screen>
     );
+  const targets =
+    diet?.consent && profile ? nutritionTargets(profile, diet.mode) : null;
+  const start = () => {
+    if (backendEnabled) router.push("/assinar");
+    else {
+      onboarding.setState({ preview: true });
+      router.replace("/hoje");
+    }
+  };
   return (
     <Screen
       footer={
         <>
-          <Text tone="muted" size={12} style={{ textAlign: "center" }}>
-            {backendEnabled ? t.saveHistory : t.localPreview}
-          </Text>
-          <Button label={t.savePlan} onPress={() => router.push("/conta")} />
+          {!backendEnabled && (
+            <Text tone="muted" size={12} style={{ textAlign: "center" }}>
+              {t.localPreview}
+            </Text>
+          )}
+          <Button label={t.start} onPress={start} />
         </>
       }
     >
@@ -163,33 +240,62 @@ export function ReadyPlan() {
         {format(t.summary, {
           days: program.days.length,
           week: program.deloadWeek,
-        })}
+        })}{" "}
+        <Text
+          size={13}
+          tone="accent"
+          accessibilityRole="link"
+          onPress={() => router.push("/ciencia")}
+        >
+          {t.whyPlan}
+        </Text>
       </Text>
-      <Button
-        label={t.whyPlan}
-        variant="ghost"
-        onPress={() => router.push("/ciencia")}
-      />
       <View style={{ ...row, justifyContent: "space-between", gap: 5 }}>
         {dayNames.map((name, i) => {
           const scheduled = program.days.find((item) => item.weekday === i + 1);
+          const selected = scheduled === day;
           return (
-            <View key={name} style={{ flex: 1, alignItems: "center", gap: 2 }}>
-              <Label>{name[0]}</Label>
+            <Pressable
+              key={name}
+              disabled={!scheduled}
+              accessibilityRole="button"
+              accessibilityState={{ selected, disabled: !scheduled }}
+              accessibilityLabel={
+                scheduled
+                  ? format(t.dayWorkout, { day: name, label: scheduled.label })
+                  : name
+              }
+              onPress={() => setWeekday(i + 1)}
+              style={{ flex: 1, alignItems: "center", gap: 2 }}
+            >
+              <Label tone={selected ? "accent" : "muted"}>{name[0]}</Label>
               <Card
-                tone={scheduled === day ? "dangerSurface" : "raised"}
-                style={{ padding: 6, width: "100%", alignItems: "center" }}
+                tone={selected ? "dangerSurface" : "raised"}
+                style={{
+                  padding: 6,
+                  width: "100%",
+                  minHeight: 44,
+                  alignItems: "center",
+                  justifyContent: "center",
+                }}
               >
-                <Display size={22}>{scheduled?.label ?? "–"}</Display>
+                <Display size={22} tone={scheduled ? "text" : "muted"}>
+                  {scheduled?.label ?? "–"}
+                </Display>
               </Card>
-            </View>
+            </Pressable>
           );
         })}
       </View>
       <Card>
         <View style={row}>
           <Display size={25} style={fill}>
-            {format(t.today, { label: day.label })}
+            {day === first
+              ? format(t.today, { label: day.label })
+              : format(t.dayWorkout, {
+                  day: dayNames[day.weekday - 1] ?? "",
+                  label: day.label,
+                })}
           </Display>
           <Text size={12} tone="muted">
             {contentText(locale, day.focus)} · {day.durationMin} min
@@ -211,11 +317,120 @@ export function ReadyPlan() {
           <Text tone="muted">{t.noExercises}</Text>
         )}
       </Card>
-      {Boolean(profile?.injuries.length) && (
+      {targets && diet && (
         <Card tone="iceSurface">
-          <Text>{t.injuriesExcluded}</Text>
+          <Label tone="ice">{t.dietTitle}</Label>
+          <Display size={30} tone="ice">
+            {nutritionNumber(targets.training.kcal)} kcal
+          </Display>
+          <Text size={13}>
+            {format(t.dietTargets, {
+              protein: nutritionNumber(targets.training.protein),
+            })}
+          </Text>
+          <Text size={12} tone="muted">
+            {format(t.dietMode, { mode: copy.foodSetup.modes[diet.mode] })}
+          </Text>
         </Card>
       )}
+    </Screen>
+  );
+}
+export function Subscribe() {
+  const offers = useOfferings();
+  const [selected, pick] = useState<string>();
+  const available = offers.data ?? [];
+  useEffect(() => track("paywall_viewed", { source: "onboarding" }), []);
+  const current =
+    available.find((item) => item.identifier === selected) ??
+    available.find((item) => item.packageType === "ANNUAL") ??
+    available[0];
+  const free = () => {
+    onboarding.setState({ preview: true });
+    router.replace("/hoje");
+  };
+  return (
+    <Screen
+      header={<Header back={() => router.back()} />}
+      footer={
+        <>
+          <Button
+            label={sub.cta}
+            disabled={purchasesAvailable && !current}
+            onPress={() =>
+              router.push({
+                pathname: "/conta",
+                params: { assinar: current?.identifier ?? "" },
+              })
+            }
+          />
+          <Button label={sub.free} variant="ghost" onPress={free} />
+        </>
+      }
+    >
+      <Label tone="accent">{sub.label}</Label>
+      <Display size={44}>{sub.headline}</Display>
+      {sub.benefits.map((benefit) => (
+        <View style={row} key={benefit}>
+          <Icon glyph={CheckCircle2} tone="success" />
+          <Text style={fill}>{benefit}</Text>
+        </View>
+      ))}
+      {available.map((item) => (
+        <Option
+          key={item.identifier}
+          selected={item.identifier === current?.identifier}
+          title={item.packageType === "ANNUAL" ? b.annual : b.monthly}
+          description={format(
+            item.packageType === "ANNUAL" ? b.billedYear : b.billedMonth,
+            { price: item.product.priceString },
+          )}
+          onPress={() => pick(item.identifier)}
+        />
+      ))}
+      {!purchasesAvailable ? (
+        <Card>
+          <Text tone="muted">{b.storeOnly}</Text>
+        </Card>
+      ) : offers.isFetching ? (
+        <Text tone="muted" accessibilityLiveRegion="polite">
+          {b.loadingPrices}
+        </Text>
+      ) : offers.isError ? (
+        <Button
+          label={b.retryPlans}
+          variant="outline"
+          onPress={() => void offers.refetch()}
+        />
+      ) : !available.length ? (
+        <Text tone="muted">{b.noPlans}</Text>
+      ) : null}
+      <Text size={12} tone="muted">
+        {sub.account}
+      </Text>
+      <Text size={12} tone="muted">
+        {b.renewal}
+      </Text>
+      <View style={{ ...row, justifyContent: "center", flexWrap: "wrap" }}>
+        {(
+          [
+            [b.terms, process.env.EXPO_PUBLIC_TERMS_URL],
+            [b.privacy, process.env.EXPO_PUBLIC_PRIVACY_URL],
+          ] as const
+        ).map(([label, url]) =>
+          url ? (
+            <Text
+              key={label}
+              size={12}
+              tone="accent"
+              accessibilityRole="link"
+              onPress={() => void Linking.openURL(url).catch(() => undefined)}
+            >
+              {label}
+            </Text>
+          ) : null,
+        )}
+      </View>
     </Screen>
   );
 }
@@ -223,9 +438,7 @@ export function Science() {
   return (
     <Screen
       header={<Header back={() => router.back()} />}
-      footer={
-        <Button label={t.understood} onPress={() => router.push("/conta")} />
-      }
+      footer={<Button label={t.understood} onPress={() => router.back()} />}
     >
       <Label tone="accent">{t.whyLabel}</Label>
       <Display>{t.science}</Display>
@@ -301,6 +514,11 @@ export function Principle() {
 }
 
 export function Account({ login = false }: { login?: boolean }) {
+  // Set when the person came from the onboarding paywall: after the account
+  // exists, the chosen package is purchased ("" = store unavailable).
+  const { assinar } = useLocalSearchParams<{ assinar?: string }>();
+  const subscribing = !login && assinar !== undefined;
+  const [purchaseFailed, setPurchaseFailed] = useState(false);
   const [email, setEmail] = useState("");
   const [token, setToken] = useState("");
   const [sent, setSent] = useState(false);
@@ -341,6 +559,20 @@ export function Account({ login = false }: { login?: boolean }) {
     anonymousToken.current = undefined;
     if (program) {
       onboarding.setState({ program, profile: program.profile, preview: true });
+      const { savePendingDiet } = await import("../api/remote");
+      await savePendingDiet().catch((cause) =>
+        reportFailure("save_diet", cause),
+      );
+      if (subscribing && assinar) {
+        try {
+          const result = await subscribeTo(assinar);
+          router.replace(result?.premium ? "/assinatura-ativa" : "/hoje");
+        } catch (cause) {
+          reportFailure("subscribe_after_signup", cause);
+          setPurchaseFailed(true);
+        }
+        return;
+      }
       router.replace("/hoje");
     } else {
       onboarding.setState({
@@ -427,9 +659,20 @@ export function Account({ login = false }: { login?: boolean }) {
       bodyStyle={{ paddingTop: 28 }}
     >
       <Symbol width={50} />
-      <Display size={48}>{login ? a.loginTitle : a.saveTitle}</Display>
-      <Text tone="muted">{a.intro}</Text>
+      <Display size={48}>
+        {login ? a.loginTitle : subscribing ? sub.accountTitle : a.saveTitle}
+      </Display>
+      <Text tone="muted">{subscribing ? sub.account : a.intro}</Text>
       <View style={fill} />
+      {purchaseFailed && (
+        <Card>
+          <Text>{sub.failed}</Text>
+          <Button
+            label={copy.continue}
+            onPress={() => router.replace("/hoje")}
+          />
+        </Card>
+      )}
       {conflict && (
         <Card>
           <Text weight="semibold">{a.conflictTitle}</Text>

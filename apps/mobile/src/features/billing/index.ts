@@ -40,7 +40,7 @@ export function useOfferings() {
     queryKey: ["billing", "offerings"],
     enabled: purchasesAvailable && backendEnabled,
     queryFn: async () => {
-      const sdk = await preparePurchases();
+      const sdk = await preparePurchases({ browseOnly: true });
       const items = (await sdk.getOfferings()).current?.availablePackages ?? [];
       return items.filter(
         (p) =>
@@ -87,4 +87,33 @@ export function usePurchase() {
       if (value) cache.setQueryData(billingKey, value);
     },
   });
+}
+
+/**
+ * Buys a package by identifier right after sign-up (outside React Query) and
+ * confirms it with the API. Returns null when the person cancels.
+ */
+export async function subscribeTo(identifier: string) {
+  const sdk = await preparePurchases();
+  const item = (await sdk.getOfferings()).current?.availablePackages.find(
+    (p) => p.identifier === identifier,
+  );
+  if (!item) throw new Error("Plano indisponível na loja.");
+  try {
+    await sdk.purchasePackage(item);
+    track("purchase_completed");
+  } catch (error) {
+    if (
+      typeof error === "object" &&
+      error &&
+      "userCancelled" in error &&
+      error.userCancelled === true
+    )
+      return null;
+    throw error;
+  }
+  const result = await api.v1.billing.sync.post();
+  if (result.error || !result.data || "error" in result.data)
+    throw new Error("Compra não confirmada. Tente verificar novamente.");
+  return result.data;
 }

@@ -21,25 +21,28 @@ Imagens: [`design/telas/1-onboarding/`](design/telas/1-onboarding/) · HTML com 
 
 O rascunho das respostas vive em `onboardingStore` (zustand + MMKV) e só é enviado em `gerando`. Validação com zod por etapa. Barra de progresso de 9 segmentos.
 
+> **Revisão de produto (dez/2026):** saíram as telas Lesões e Saúde e lembretes (sem tratar dor no onboarding e sem integração com relógio por enquanto) e o aviso de leitura da faixa de peso. Entraram duas telas de alimentação. Depois do plano pronto, o CTA leva à assinatura; a conta é criada no momento de assinar. As pranchas do design ainda mostram o fluxo anterior.
+
 | Tela (prancha) | Rota | Conteúdo e regras | Dados |
 | --- | --- | --- | --- |
-| Boas-vindas (0) | `bem-vindo` | "Motivação acaba. Rigor fica.", amostra da sugestão; Começar → `signInAnonymously` | — |
+| Boas-vindas (0) | `bem-vindo` | "Motivação acaba. Rigor fica." ocupa só a altura da tela (título em uma linha por verso, ajustado à largura e altura); Começar e Já tenho conta sempre visíveis no rodapé; Começar → `signInAnonymously` | — |
 | Objetivo (1) | `objetivo` | 4 opções (radio) | — |
 | Experiência (2) | `experiencia` | 4 opções | — |
 | Sobre você (3) | `sobre-voce` | sexo, idade, altura, peso; teclado numérico; vírgula decimal | — |
-| Rotina (4) | `rotina` | dias/semana (2–6), quais dias (deve bater com o nº escolhido), duração; mostra estimativa de séries (`domain.fitDuration`) | — |
-| Onde treina (5) | `academia` | preset + nome da academia | `GET /catalog/equipment-types` (preload) |
-| Equipamentos (6) | `equipamentos` | lista pré-marcada pelo preset, anilhas; "Fotografar a faixa de peso" exige conta registrada, então no onboarding o botão mostra "Disponível depois de criar a conta" e a leitura fica para Perfil › Academias | — |
-| Lesões (7) | `lesoes` | regiões, lado, gatilhos; "Nada dói" pula | — |
-| Cargas atuais (8) | `cargas` | 4 levantamentos opcionais; mostra e1RM estimado ao vivo (`domain.e1rm`) | — |
-| Saúde e lembretes (9) | `saude` | pede permissões HealthKit/Health Connect, notificações; Apple Watch (fase posterior se o app de relógio não existir) | — |
-| Montando o plano (10) | `gerando` | `POST /v1/onboarding` com o rascunho; checklist animado conforme etapas; erro → tentar de novo | `POST /v1/onboarding` |
-| Plano pronto (11) | `plano` | divisão, semana, treino A com cargas, adaptação por lesão, "5 treinos grátis" (texto conforme região), link "Por que esse plano?" | `GET /v1/program`, `GET /v1/training/today` |
-| Por que esse plano (11a) | `ciencia/index` | 6 princípios com referência | `GET /v1/catalog/methodology` |
-| Detalhe do princípio (11b) | `ciencia/[principio]` | estudo, como aplicamos, citação, DOI, "Ler o estudo" (abre navegador) | `GET /v1/catalog/methodology/:slug` |
-| Criar conta (12) | `conta` | Apple, Google, e-mail; após login: claim (ver 06), `POST /billing/region`, `Purchases.logIn`, consentimentos, push | `POST /v1/auth/claim`, `POST /v1/me/consents` |
+| Rotina (4) | `rotina` | dias/semana (2–6), quais dias (deve bater com o nº escolhido), duração; mostra estimativa de séries | — |
+| Onde treina (5) | `academia` | preset + nome da academia | — |
+| Equipamentos (6) | `equipamentos` | lista pré-marcada pelo preset, anilhas | — |
+| Cargas atuais (7) | `cargas` | 4 levantamentos opcionais; e1RM estimado ao vivo; "Pular" calibra no primeiro treino | — |
+| Alimentação (8) | `dieta` | foco (superávit, manutenção, déficit; padrão pelo objetivo) e metas calculadas (`domain.nutritionTargets`); "Pular alimentação" vai direto ao plano | — |
+| Preferências (9) | `preferencias` | refeições por dia, restrições, estilos; consentimento de dados de alimentação obrigatório para salvar | — |
+| Montando o plano (10) | `gerando` | `POST /v1/onboarding`; barra de progresso e checklist em que cada etapa recebe o check em sequência (a última espera o plano); erro → tentar de novo | `POST /v1/onboarding` |
+| Plano pronto (11) | `plano` | divisão e semanas; dias da semana navegáveis (cada treino com exercícios e cargas); link discreto "Por que esse plano?"; card de metas de alimentação; CTA "Começar" → assinatura (na prévia local, vai para Hoje) | — |
+| Por que esse plano (11a) | `ciencia/index` | 6 princípios com referência | — |
+| Detalhe do princípio (11b) | `ciencia/[principio]` | estudo, como aplicamos, citação, DOI | — |
+| Assinatura (11c) | `assinar` | benefícios, planos da loja (RevenueCat, preços carregados sem conta), renovação e links legais; "Assinar e criar conta" → `conta`; "Começar com os treinos grátis" → Hoje com a cota grátis | RevenueCat |
+| Criar conta (12) | `conta` | Apple, Google, e-mail; após login: claim (ver 06), salva as preferências de alimentação (`POST /v1/nutrition/profile`) e, se veio da assinatura, compra o pacote escolhido já com a conta (`Purchases.logIn`) e confirma em `POST /v1/billing/sync` | `POST /v1/auth/claim`, `POST /v1/nutrition/profile`, `POST /v1/billing/sync` |
 
-Consentimentos coletados no onboarding: termos e privacidade (Criar conta), dados de saúde (Saúde e lembretes, antes de pedir HealthKit), processamento por IA (no primeiro uso de recurso de IA).
+Consentimentos coletados no onboarding: termos e privacidade (Criar conta), dados de alimentação (Preferências), processamento por IA (no primeiro uso de recurso de IA).
 
 ## Fluxo 2 · Motor de treino (página "2 · Motor de treino")
 

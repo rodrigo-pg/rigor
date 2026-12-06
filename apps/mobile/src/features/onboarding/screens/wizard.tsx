@@ -1,4 +1,5 @@
 import { e1rm, kg, plateSizes } from "@rigor/domain";
+import { modes, nutritionTargets } from "@rigor/domain/nutrition";
 import { format } from "@rigor/i18n";
 import {
   equipment,
@@ -6,20 +7,15 @@ import {
   goals,
   lifts,
   presets,
-  regions,
-  triggers,
 } from "@rigor/shared-types";
 import { router } from "expo-router";
 import {
   ArrowUp,
-  Bell,
-  Camera,
   Dumbbell,
   Heart,
   House,
   Lock,
   Target,
-  Watch,
 } from "lucide-react-native";
 import { type ReactNode, useState } from "react";
 import { useWindowDimensions, View } from "react-native";
@@ -44,15 +40,22 @@ import {
   Text,
   Toggle,
 } from "../../../ui";
+import { nutritionNumber } from "../../nutrition/presentation";
 import { useStartOnboarding } from "../api";
-import { decimal, onboarding, steps } from "../store";
+import {
+  type DietDraft,
+  decimal,
+  defaultMode,
+  draftProfile,
+  onboarding,
+  steps,
+} from "../store";
 
 const t = copy.onboarding;
 export const goalNames = t.goals;
 export const experienceNames = t.experiences;
 export const dayNames = t.days;
-const regionName = (region: (typeof regions)[number]) =>
-  t.regions[regions.indexOf(region)] ?? region;
+const food = copy.foodSetup;
 const defaultDays: Record<number, number[]> = {
   2: [1, 4],
   3: [1, 3, 5],
@@ -72,74 +75,100 @@ const chips = { ...row, gap: 6, flexWrap: "wrap" } as const;
 
 export function Welcome() {
   const start = useStartOnboarding();
-  const { width } = useWindowDimensions();
-  const size = Math.min(76, (width - 48) * 0.222);
+  const { width, height } = useWindowDimensions();
+  // Fits the screen without scrolling: the title scales with width and height,
+  // and each title line stays on one line ("MOTIVAÇÃO" never breaks).
+  const size = Math.round(Math.min(76, (width - 48) * 0.19, height * 0.085));
+  const compact = height < 760;
   return (
     <Screen
+      plainFooter
       bodyStyle={{
-        paddingTop: 60,
+        paddingTop: compact ? 16 : 40,
         paddingHorizontal: 24,
-        paddingBottom: 32,
-        gap: 24,
+        paddingBottom: 8,
+        gap: compact ? 14 : 22,
       }}
+      footer={
+        <View style={{ gap: 8, paddingHorizontal: 4, paddingBottom: 4 }}>
+          {start.isError && (
+            <Text tone="warning" accessibilityRole="alert">
+              {t.startFailed}
+            </Text>
+          )}
+          <Button
+            label={
+              start.isPending
+                ? t.starting
+                : start.isError
+                  ? copy.retry
+                  : copy.start
+            }
+            disabled={start.isPending}
+            onPress={() =>
+              start.mutate(undefined, {
+                onSuccess: () => {
+                  onboarding.setState({ started: true });
+                  router.push("/objetivo");
+                },
+              })
+            }
+          />
+          <Button
+            label={copy.login}
+            variant="outline"
+            onPress={() => router.push("/entrar")}
+          />
+        </View>
+      }
     >
-      <Symbol width={56} />
-      <View style={{ paddingVertical: 5 }}>
-        <Display size={size} lineHeight={Math.round(size * 0.9)}>
-          {copy.welcome.title}
-        </Display>
-        <Display size={size} lineHeight={Math.round(size * 0.9)} tone="primary">
+      <Symbol width={compact ? 44 : 56} />
+      <View accessible accessibilityRole="header">
+        {copy.welcome.title.split("\n").map((line) => (
+          <Display
+            key={line}
+            size={size}
+            lineHeight={Math.round(size * 0.92)}
+            numberOfLines={1}
+            adjustsFontSizeToFit
+            minimumFontScale={0.6}
+          >
+            {line}
+          </Display>
+        ))}
+        <Display
+          size={size}
+          lineHeight={Math.round(size * 0.92)}
+          tone="primary"
+          numberOfLines={1}
+          adjustsFontSizeToFit
+          minimumFontScale={0.6}
+        >
           {copy.welcome.punchline}
         </Display>
       </View>
-      <Text size={17} tone="muted">
+      <Text size={compact ? 15 : 17} tone="muted">
         {copy.welcome.description}
       </Text>
-      <View style={{ flexGrow: 1, minHeight: 40 }} />
+      <View style={{ flexGrow: 1, minHeight: 8 }} />
       <Card
         tone="dangerSurface"
-        style={{ paddingVertical: 18, paddingHorizontal: 20, gap: 6 }}
+        style={{
+          paddingVertical: compact ? 12 : 18,
+          paddingHorizontal: 20,
+          gap: 4,
+        }}
       >
         <Label tone="accent">{copy.welcome.preview}</Label>
         <View style={{ ...row, alignItems: "baseline" }}>
-          <Display size={52}>65</Display>
+          <Display size={compact ? 40 : 52}>65</Display>
           <Text tone="muted">kg ×</Text>
-          <Display size={52}>8</Display>
+          <Display size={compact ? 40 : 52}>8</Display>
         </View>
         <Text size={13} tone="muted">
           {copy.welcome.note}
         </Text>
       </Card>
-      <View style={{ gap: 8 }}>
-        {start.isError && (
-          <Text tone="warning" accessibilityRole="alert">
-            {t.startFailed}
-          </Text>
-        )}
-        <Button
-          label={
-            start.isPending
-              ? t.starting
-              : start.isError
-                ? copy.retry
-                : copy.start
-          }
-          disabled={start.isPending}
-          onPress={() =>
-            start.mutate(undefined, {
-              onSuccess: () => {
-                onboarding.setState({ started: true });
-                router.push("/objetivo");
-              },
-            })
-          }
-        />
-        <Button
-          label={copy.login}
-          variant="outline"
-          onPress={() => router.push("/entrar")}
-        />
-      </View>
     </Screen>
   );
 }
@@ -149,7 +178,17 @@ export function Wizard({ index }: { index: number }) {
   const [error, setError] = useState("");
   const [more, showMore] = useState(false);
   const [liftText, setLiftText] = useState<Record<string, string>>({});
-  const [activeRegion, setActiveRegion] = useState<(typeof regions)[number]>();
+  const diet: DietDraft = draft.diet ?? {
+    mode: defaultMode(draft.goal),
+    meals: 4,
+    restrictions: [],
+    styles: [],
+    consent: false,
+  };
+  const setDiet = (change: Partial<DietDraft>) =>
+    patch({ diet: { ...diet, ...change } });
+  const profile = draftProfile(draft);
+  const targets = profile ? nutritionTargets(profile, diet.mode) : null;
   const next = (skip = false) => {
     if (index === 0 && !draft.goal) return setError(t.errors.goal);
     if (index === 1 && !draft.experience) return setError(t.errors.experience);
@@ -165,14 +204,17 @@ export function Wizard({ index }: { index: number }) {
       return setError(t.errors.body);
     if (index === 3 && draft.days.length !== draft.daysPerWeek)
       return setError(format(t.errors.days, { count: draft.daysPerWeek }));
-    if (
-      index === 6 &&
-      draft.injuries.some((injury) => injury.triggers.length === 0) &&
-      !skip
-    )
-      return setError(t.errors.injuries);
-    if (index === 6 && skip) patch({ injuries: [] });
-    if (index === 7) {
+    if (index >= 7 && skip) {
+      // Nutrition is optional: skipping goes straight to the plan.
+      patch({ diet: null });
+      mark(steps.length);
+      track("onboarding_step_completed", { step: "dieta", skipped: true });
+      router.push("/gerando");
+      return;
+    }
+    if (index === 7) patch({ diet });
+    if (index === 8 && !diet.consent) return setError(t.dietConsentRequired);
+    if (index === 6) {
       const valid = Object.fromEntries(
         lifts.flatMap((lift) => {
           const base = draft.lifts[lift];
@@ -219,9 +261,6 @@ export function Wizard({ index }: { index: number }) {
       router.replace(previous ? `/${previous}` : "/bem-vindo");
     }
   };
-  const current =
-    draft.injuries.find((x) => x.region === activeRegion) ??
-    draft.injuries.at(-1);
   let content: ReactNode;
   switch (index) {
     case 0:
@@ -381,15 +420,6 @@ export function Wizard({ index }: { index: number }) {
     case 5:
       content = (
         <>
-          <Card tone="iceSurface" style={row}>
-            <Icon glyph={Camera} tone="ice" />
-            <View style={fill}>
-              <Text weight="semibold">{t.scanTitle}</Text>
-              <Text size={12} tone="muted">
-                {t.scanLater}
-              </Text>
-            </View>
-          </Card>
           <Label>
             {format(t.equipmentCount, { count: draft.equipment.length })}
           </Label>
@@ -423,99 +453,7 @@ export function Wizard({ index }: { index: number }) {
         </>
       );
       break;
-    case 6:
-      content = (
-        <>
-          <Card>
-            <Toggle
-              label={t.injuryConsent}
-              value={draft.healthConsent ?? false}
-              onChange={(healthConsent) =>
-                patch({
-                  healthConsent,
-                  ...(healthConsent ? {} : { injuries: [] }),
-                })
-              }
-            />
-            <Text size={12} tone="muted">
-              {t.injuryOptional}
-            </Text>
-          </Card>
-          {draft.healthConsent && (
-            <View style={chips}>
-              {regions.map((region) => (
-                <Chip
-                  key={region}
-                  label={regionName(region)}
-                  selected={draft.injuries.some((i) => i.region === region)}
-                  onPress={() => {
-                    setActiveRegion(region);
-                    patch({
-                      injuries: draft.injuries.some((i) => i.region === region)
-                        ? draft.injuries.filter((i) => i.region !== region)
-                        : [
-                            ...draft.injuries,
-                            { region, side: "both", triggers: [] },
-                          ],
-                    });
-                  }}
-                />
-              ))}
-            </View>
-          )}
-          {current && (
-            <Card tone="raised">
-              <Text weight="semibold">{regionName(current.region)}</Text>
-              <Label>{t.side}</Label>
-              <View style={chips}>
-                {(["left", "right", "both"] as const).map((side, i) => (
-                  <Chip
-                    key={side}
-                    label={t.sides[i] ?? side}
-                    selected={current.side === side}
-                    onPress={() =>
-                      patch({
-                        injuries: draft.injuries.map((injury) =>
-                          injury.region === current.region
-                            ? { ...injury, side }
-                            : injury,
-                        ),
-                      })
-                    }
-                  />
-                ))}
-              </View>
-              <Label>{t.hurtsWhen}</Label>
-              <View style={chips}>
-                {triggers.map((trigger, i) => (
-                  <Chip
-                    key={trigger}
-                    label={t.triggers[i] ?? trigger}
-                    selected={current.triggers.includes(trigger)}
-                    onPress={() =>
-                      patch({
-                        injuries: draft.injuries.map((injury) =>
-                          injury.region === current.region
-                            ? {
-                                ...injury,
-                                triggers: toggle(injury.triggers, trigger),
-                              }
-                            : injury,
-                        ),
-                      })
-                    }
-                  />
-                ))}
-              </View>
-            </Card>
-          )}
-          <Text tone="muted" size={12}>
-            {t.medical}
-          </Text>
-        </>
-      );
-      break;
-    case 7: {
+    case 6: {
       const bench = decimal(
         liftText["bench-press-kg"] ??
           String(draft.lifts["bench-press"]?.loadKg ?? ""),
@@ -574,28 +512,97 @@ export function Wizard({ index }: { index: number }) {
       );
       break;
     }
+    case 7:
+      content = (
+        <>
+          {modes.map((item) => (
+            <Option
+              key={item}
+              title={food.modes[item]}
+              description={food.hints[item]}
+              selected={diet.mode === item}
+              onPress={() => setDiet({ mode: item })}
+            />
+          ))}
+          {targets ? (
+            <Card tone="iceSurface">
+              <Label>{copy.foodDiary.training}</Label>
+              <Display size={36} tone="ice">
+                {nutritionNumber(targets.training.kcal)} kcal
+              </Display>
+              <Text size={13} tone="muted">
+                {format(food.restEnergy, {
+                  kcal: nutritionNumber(targets.rest.kcal),
+                })}
+              </Text>
+              <Text size={13}>
+                {copy.foodDiary.macros.protein}{" "}
+                {nutritionNumber(targets.training.protein)} g ·{" "}
+                {copy.foodDiary.macros.carbs}{" "}
+                {nutritionNumber(targets.training.carbs)} g ·{" "}
+                {copy.foodDiary.macros.fat}{" "}
+                {nutritionNumber(targets.training.fat)} g
+              </Text>
+            </Card>
+          ) : (
+            <Card>
+              <Text tone="muted">{food.unavailable}</Text>
+            </Card>
+          )}
+        </>
+      );
+      break;
     default:
       content = (
         <>
-          {t.integrations.map(([title, description], i) => (
-            <Card key={title} style={row}>
-              <Icon glyph={[Heart, Watch, Bell][i] ?? Heart} />
-              <View style={fill}>
-                <Text weight="semibold">{title}</Text>
-                <Text tone="muted" size={12}>
-                  {description}
-                </Text>
-                <Text size={12} tone="ice">
-                  {t.unavailable}
-                </Text>
-              </View>
-            </Card>
-          ))}
-          <Card tone="raised">
-            <Label>{t.readinessExample}</Label>
-            <Display tone="success">82</Display>
-            <Text size={12} tone="muted">
-              {t.readinessNote}
+          <Label>{food.meals}</Label>
+          <View style={chips}>
+            {[3, 4, 5, 6].map((n) => (
+              <Chip
+                key={n}
+                label={String(n)}
+                selected={diet.meals === n}
+                onPress={() => setDiet({ meals: n })}
+              />
+            ))}
+          </View>
+          <Label>{food.restrictions}</Label>
+          <View style={chips}>
+            <Chip
+              label={food.none}
+              selected={!diet.restrictions.length}
+              onPress={() => setDiet({ restrictions: [] })}
+            />
+            {Object.entries(food.restriction).map(([item, label]) => (
+              <Chip
+                key={item}
+                label={label}
+                selected={diet.restrictions.includes(item)}
+                onPress={() =>
+                  setDiet({ restrictions: toggle(diet.restrictions, item) })
+                }
+              />
+            ))}
+          </View>
+          <Label>{food.styles}</Label>
+          <View style={chips}>
+            {Object.entries(food.style).map(([item, label]) => (
+              <Chip
+                key={item}
+                label={label}
+                selected={diet.styles.includes(item)}
+                onPress={() => setDiet({ styles: toggle(diet.styles, item) })}
+              />
+            ))}
+          </View>
+          <Card tone="iceSurface">
+            <Toggle
+              label={food.consent}
+              value={diet.consent}
+              onChange={(consent) => setDiet({ consent })}
+            />
+            <Text tone="muted" size={12}>
+              {food.privacy}
             </Text>
           </Card>
         </>
@@ -608,11 +615,11 @@ export function Wizard({ index }: { index: number }) {
           back={back}
           right={
             <Text size={12} tone="muted">
-              {index + 1}/9
+              {index + 1}/{steps.length}
             </Text>
           }
         >
-          <ProgressSegments step={index + 1} total={9} />
+          <ProgressSegments step={index + 1} total={steps.length} />
         </Header>
       }
       footer={
@@ -625,13 +632,7 @@ export function Wizard({ index }: { index: number }) {
           <Button label={copy.continue} onPress={() => next()} />
           {index >= 6 && (
             <Button
-              label={
-                index === 6
-                  ? t.skipInjuries
-                  : index === 7
-                    ? t.skipLifts
-                    : t.notNow
-              }
+              label={index === 6 ? t.skipLifts : t.skipDiet}
               variant="ghost"
               onPress={() => next(true)}
             />

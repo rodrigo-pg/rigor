@@ -1,5 +1,6 @@
 import type { OnboardingInput } from "@rigor/shared-types";
 import { api } from "../../../lib/api";
+import { onboarding } from "../store";
 
 export async function submitOnboarding(
   profile: OnboardingInput,
@@ -65,4 +66,17 @@ export async function recoverProgram(
   if (result.error || !result.data || "error" in result.data)
     throw new Error("Não deu para carregar o plano.");
   return result.data.program;
+}
+
+/** Saves the diet answered in onboarding once the person has an account. */
+export async function savePendingDiet() {
+  const diet = onboarding.getState().pendingDiet;
+  if (!diet?.consent) return;
+  const { consent: _consent, ...preferences } = diet;
+  const result = await api.v1.nutrition.profile.post({
+    ...preferences,
+    consent: "v1",
+  });
+  if (result.error) throw new Error("Não deu para salvar a alimentação.");
+  onboarding.setState({ pendingDiet: undefined });
 }

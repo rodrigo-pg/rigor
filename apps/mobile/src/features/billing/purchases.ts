@@ -11,19 +11,27 @@ const key =
       : undefined;
 export const purchasesAvailable = Boolean(key && supabase);
 let initialization: Promise<void> = Promise.resolve();
-export async function preparePurchases() {
+/**
+ * Configures RevenueCat. Purchases always run under the registered account id;
+ * with `browseOnly` an anonymous visitor can load prices (RevenueCat anonymous
+ * id), and the later logIn merges it into the account.
+ */
+export async function preparePurchases({ browseOnly = false } = {}) {
   if (!key || !supabase)
     throw new Error("Compras disponíveis apenas no app conectado à loja.");
   const { data } = await supabase.auth.getSession();
-  if (!data.session || data.session.user.is_anonymous)
+  const registered = Boolean(data.session && !data.session.user.is_anonymous);
+  if (!registered && !browseOnly)
     throw new Error("Entre na sua conta para continuar.");
-  const id = data.session.user.id;
+  const id = registered ? data.session?.user.id : undefined;
   const ready = initialization
     .catch(() => undefined)
     .then(async () => {
       if (!(await Purchases.isConfigured()))
-        Purchases.configure({ apiKey: key, appUserID: id });
-      else if ((await Purchases.getAppUserID()) !== id)
+        Purchases.configure(
+          id ? { apiKey: key, appUserID: id } : { apiKey: key },
+        );
+      else if (id && (await Purchases.getAppUserID()) !== id)
         await Purchases.logIn(id);
     });
   initialization = ready;

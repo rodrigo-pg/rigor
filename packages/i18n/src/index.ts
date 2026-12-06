@@ -341,6 +341,9 @@ export const ptBR = {
   onboarding: {
     starting: "Iniciando…",
     startFailed: "Não deu para iniciar. Confira a conexão e tente de novo.",
+    skipDiet: "Pular alimentação",
+    dietConsentRequired:
+      "Autorize o uso dos dados de alimentação para continuar ou pule esta etapa.",
     titles: [
       "Qual é o seu objetivo?",
       "Há quanto tempo você treina?",
@@ -348,9 +351,9 @@ export const ptBR = {
       "Sua rotina",
       "Onde você treina?",
       "Confira os equipamentos",
-      "Algum movimento dói?",
       "Sabe suas cargas?",
-      "Treine no dia certo",
+      "Sua alimentação",
+      "Do que você gosta?",
     ],
     descriptions: [
       "Define o volume, as faixas de repetição e o ritmo de progressão.",
@@ -359,9 +362,9 @@ export const ptBR = {
       "Montamos o plano para caber na sua semana. Dá para mudar a qualquer momento.",
       "O plano só usa o que existe na sua academia.",
       "Marcamos os equipamentos do local escolhido. Desmarque o que falta.",
-      "Adaptamos os exercícios e a cada 2 semanas perguntamos como você está.",
       "Uma série recente de cada já basta. Não sabe? Sem problema: a gente calibra no primeiro treino.",
-      "Com sono e batimentos, a Rigor indica se hoje é dia de forçar ou de pegar leve.",
+      "Calculamos calorias e proteína com os seus dados. Escolha o foco da sua alimentação.",
+      "Os cardápios usam só o que combina com você.",
     ],
     goals: [
       "Ganhar massa",
@@ -498,6 +501,13 @@ export const ptBR = {
     notNow: "Agora não",
   },
   plan: {
+    stepDiet: "Calculando calorias e macros",
+    stepReady: "Plano pronto",
+    dayWorkout: "{day} · Treino {label}",
+    start: "Começar",
+    dietTitle: "Alimentação",
+    dietTargets: "Em dia de treino · {protein} g de proteína",
+    dietMode: "Foco: {mode}",
     homeGym: "Em casa",
     defaultGym: "Minha academia",
     generateFailed:
@@ -534,6 +544,23 @@ export const ptBR = {
     howUsed: "Como a Rigor usa",
     readStudy: "Ler o estudo",
     studyMissing: "Estudo não encontrado.",
+  },
+  subscribe: {
+    label: "Rigor Premium",
+    headline: "Seu plano completo\ncomeça agora.",
+    benefits: [
+      "Treino que ajusta a carga a cada série",
+      "Metas de alimentação e cardápios do seu jeito",
+      "Resumos e análise de refeições com IA",
+    ],
+    account:
+      "Ao assinar, você cria sua conta com Apple, Google ou e-mail. Seu plano e suas preferências vão junto.",
+    cta: "Assinar e criar conta",
+    free: "Começar com os treinos grátis",
+    purchasing: "Confirmando assinatura…",
+    accountTitle: "Crie sua conta para assinar",
+    failed:
+      "A assinatura não foi concluída. Sua conta e seu plano estão salvos.",
   },
   account: {
     continueFailed: "Não deu para continuar.",
@@ -1639,6 +1666,9 @@ export const en: Copy = {
   onboarding: {
     starting: "Starting…",
     startFailed: "Couldn't start. Check your connection and try again.",
+    skipDiet: "Skip nutrition",
+    dietConsentRequired:
+      "Allow the use of your nutrition data to continue, or skip this step.",
     titles: [
       "What's your goal?",
       "How long have you been training?",
@@ -1646,9 +1676,9 @@ export const en: Copy = {
       "Your routine",
       "Where do you train?",
       "Check the equipment",
-      "Does any movement hurt?",
       "Know your loads?",
-      "Train on the right day",
+      "Your nutrition",
+      "What do you like?",
     ],
     descriptions: [
       "Sets the volume, rep ranges and pace of progression.",
@@ -1657,9 +1687,9 @@ export const en: Copy = {
       "We fit the plan into your week. You can change it at any time.",
       "The plan only uses what your gym has.",
       "We checked the equipment for this place. Uncheck what's missing.",
-      "We adapt the exercises and check in every 2 weeks.",
       "One recent set of each is enough. Not sure? No problem: we calibrate in your first workout.",
-      "With sleep and heart data, Rigor tells you whether to push or take it easy today.",
+      "We calculate calories and protein from your data. Choose your nutrition focus.",
+      "Meal plans only use what suits you.",
     ],
     goals: ["Build muscle", "Get stronger", "Get lean", "Health and fitness"],
     goalDetails: [
@@ -1779,6 +1809,13 @@ export const en: Copy = {
     notNow: "Not now",
   },
   plan: {
+    stepDiet: "Calculating calories and macros",
+    stepReady: "Plan ready",
+    dayWorkout: "{day} · Workout {label}",
+    start: "Get started",
+    dietTitle: "Nutrition",
+    dietTargets: "On training days · {protein} g protein",
+    dietMode: "Focus: {mode}",
     homeGym: "At home",
     defaultGym: "My gym",
     generateFailed:
@@ -1815,6 +1852,23 @@ export const en: Copy = {
     howUsed: "How Rigor uses it",
     readStudy: "Read the study",
     studyMissing: "Study not found.",
+  },
+  subscribe: {
+    label: "Rigor Premium",
+    headline: "Your complete plan\nstarts now.",
+    benefits: [
+      "Training that adjusts the load every set",
+      "Nutrition targets and meal plans your way",
+      "AI summaries and meal analysis",
+    ],
+    account:
+      "When you subscribe, you create your account with Apple, Google or email. Your plan and preferences come along.",
+    cta: "Subscribe and create account",
+    free: "Start with the free workouts",
+    purchasing: "Confirming subscription…",
+    accountTitle: "Create your account to subscribe",
+    failed:
+      "The subscription wasn't completed. Your account and plan are saved.",
   },
   account: {
     continueFailed: "Couldn't continue.",
@@ -2900,6 +2954,9 @@ export const es: Copy = {
   onboarding: {
     starting: "Iniciando…",
     startFailed: "No se pudo iniciar. Revisa tu conexión e inténtalo de nuevo.",
+    skipDiet: "Omitir alimentación",
+    dietConsentRequired:
+      "Autoriza el uso de tus datos de alimentación para continuar u omite este paso.",
     titles: [
       "¿Cuál es tu objetivo?",
       "¿Cuánto tiempo llevas entrenando?",
@@ -2907,9 +2964,9 @@ export const es: Copy = {
       "Tu rutina",
       "¿Dónde entrenas?",
       "Revisa el equipamiento",
-      "¿Te duele algún movimiento?",
       "¿Conoces tus cargas?",
-      "Entrena el día correcto",
+      "Tu alimentación",
+      "¿Qué te gusta?",
     ],
     descriptions: [
       "Define el volumen, los rangos de repeticiones y el ritmo de progresión.",
@@ -2918,9 +2975,9 @@ export const es: Copy = {
       "Ajustamos el plan a tu semana. Puedes cambiarlo cuando quieras.",
       "El plan solo usa lo que hay en tu gimnasio.",
       "Marcamos el equipamiento de este lugar. Desmarca lo que falte.",
-      "Adaptamos los ejercicios y cada 2 semanas te preguntamos cómo estás.",
       "Basta una serie reciente de cada uno. ¿No lo sabes? Sin problema: calibramos en el primer entreno.",
-      "Con sueño y frecuencia cardíaca, Rigor indica si hoy toca apretar o ir suave.",
+      "Calculamos calorías y proteína con tus datos. Elige el enfoque de tu alimentación.",
+      "Los menús solo usan lo que va contigo.",
     ],
     goals: [
       "Ganar masa",
@@ -3057,6 +3114,13 @@ export const es: Copy = {
     notNow: "Ahora no",
   },
   plan: {
+    stepDiet: "Calculando calorías y macros",
+    stepReady: "Plan listo",
+    dayWorkout: "{day} · Entreno {label}",
+    start: "Empezar",
+    dietTitle: "Alimentación",
+    dietTargets: "En días de entreno · {protein} g de proteína",
+    dietMode: "Enfoque: {mode}",
     homeGym: "En casa",
     defaultGym: "Mi gimnasio",
     generateFailed:
@@ -3094,6 +3158,23 @@ export const es: Copy = {
     howUsed: "Cómo lo usa Rigor",
     readStudy: "Leer el estudio",
     studyMissing: "Estudio no encontrado.",
+  },
+  subscribe: {
+    label: "Rigor Premium",
+    headline: "Tu plan completo\nempieza ahora.",
+    benefits: [
+      "Entreno que ajusta la carga en cada serie",
+      "Metas de alimentación y menús a tu manera",
+      "Resúmenes y análisis de comidas con IA",
+    ],
+    account:
+      "Al suscribirte, creas tu cuenta con Apple, Google o correo. Tu plan y tus preferencias van contigo.",
+    cta: "Suscribirme y crear cuenta",
+    free: "Empezar con los entrenos gratis",
+    purchasing: "Confirmando suscripción…",
+    accountTitle: "Crea tu cuenta para suscribirte",
+    failed:
+      "La suscripción no se completó. Tu cuenta y tu plan están guardados.",
   },
   account: {
     continueFailed: "No se pudo continuar.",

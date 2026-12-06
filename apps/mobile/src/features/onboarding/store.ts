@@ -1,4 +1,5 @@
 import { gymEquipment, plateSizes } from "@rigor/domain";
+import type { Mode } from "@rigor/domain/nutrition";
 import type { GymPreset, OnboardingInput, Program } from "@rigor/shared-types";
 import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
@@ -11,10 +12,24 @@ export const steps = [
   "rotina",
   "academia",
   "equipamentos",
-  "lesoes",
   "cargas",
-  "saude",
+  "dieta",
+  "preferencias",
 ] as const;
+/** Diet answers from onboarding; saved to the account once it exists. */
+export type DietDraft = {
+  mode: Mode;
+  meals: number;
+  restrictions: string[];
+  styles: string[];
+  consent: boolean;
+};
+export const defaultMode = (goal?: OnboardingInput["goal"]): Mode =>
+  goal === "fat_loss"
+    ? "deficit"
+    : goal === "hypertrophy"
+      ? "surplus"
+      : "maintain";
 type Draft = Omit<
   OnboardingInput,
   "age" | "heightCm" | "weightKg" | "goal" | "experience" | "sex"
@@ -25,6 +40,8 @@ type Draft = Omit<
     weightKg: string;
     daysPerWeek: number;
     healthConsent?: boolean;
+    /** null = skipped; undefined = not answered yet. */
+    diet?: DietDraft | null;
   };
 const initial: Draft = {
   age: "",
@@ -48,6 +65,8 @@ type State = {
   ready: boolean;
   preview: boolean;
   started: boolean;
+  /** Diet preferences waiting for an account to be saved. */
+  pendingDiet?: DietDraft;
   patch: (change: Partial<Draft>) => void;
   preset: (value: GymPreset) => void;
   mark: (index: number) => void;
@@ -78,13 +97,22 @@ export const onboarding = create<State>()(
     {
       name: "rigor-onboarding-v1",
       storage: createJSONStorage(() => storage),
-      partialize: ({ draft, step, program, profile, preview, started }) => ({
+      partialize: ({
         draft,
         step,
         program,
         profile,
         preview,
         started,
+        pendingDiet,
+      }) => ({
+        draft,
+        step,
+        program,
+        profile,
+        preview,
+        started,
+        pendingDiet,
       }),
       onRehydrateStorage: () => () => {
         queueMicrotask(() => onboarding.setState({ ready: true }));
@@ -100,7 +128,31 @@ export function resetOnboarding() {
     preview: false,
     program: undefined,
     profile: undefined,
+    pendingDiet: undefined,
   });
 }
 export const decimal = (value: string) =>
   value.trim() ? Number(value.replace(",", ".")) : NaN;
+
+/** The onboarding answers as a profile, or null while something is missing. */
+export function draftProfile(draft: Draft): OnboardingInput | null {
+  const {
+    goal,
+    experience,
+    sex,
+    daysPerWeek: _daysPerWeek,
+    healthConsent: _healthConsent,
+    diet: _diet,
+    ...rest
+  } = draft;
+  if (!goal || !experience || !sex) return null;
+  return {
+    ...rest,
+    goal,
+    experience,
+    sex,
+    age: decimal(draft.age),
+    heightCm: decimal(draft.heightCm),
+    weightKg: decimal(draft.weightKg),
+  };
+}

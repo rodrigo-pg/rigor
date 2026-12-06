@@ -229,12 +229,15 @@ export function Screen({
   footer,
   tab = false,
   bodyStyle,
+  plainFooter = false,
 }: {
   children: ReactNode;
   header?: ReactNode;
   footer?: ReactNode;
   tab?: boolean;
   bodyStyle?: StyleProp<ViewStyle>;
+  /** Footer without the divider line (e.g. welcome screen actions). */
+  plainFooter?: boolean;
 }) {
   const c = useColors();
   return (
@@ -261,7 +264,7 @@ export function Screen({
         {footer && (
           <View
             style={{
-              borderTopWidth: 1,
+              borderTopWidth: plainFooter ? 0 : 1,
               borderColor: c.border,
               paddingHorizontal: 20,
               paddingVertical: 12,
