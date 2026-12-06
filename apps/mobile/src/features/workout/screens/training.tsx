@@ -17,6 +17,7 @@ import * as Haptics from "expo-haptics";
 import { useKeepAwake } from "expo-keep-awake";
 import { router, useLocalSearchParams } from "expo-router";
 import {
+  ArrowLeftRight,
   Check,
   Dumbbell,
   Play,
@@ -51,6 +52,7 @@ import {
 } from "../../../ui";
 import { useBillingStatus } from "../../billing";
 import { QuotaWarning } from "../../billing/screens/paywall";
+import { NutritionSummary } from "../../nutrition/screens/nutrition";
 import { decimal, onboarding } from "../../onboarding";
 import { StreakLink } from "../../social/screens/streak";
 import { useStartWorkout } from "../api";
@@ -66,7 +68,7 @@ import {
   workouts,
 } from "../store";
 import { type WeekDay, weekProgress } from "../week";
-import { SessionControls } from "./controls";
+import { ClockPill, ConfirmCancel, Pill } from "./controls";
 
 const prescribeWithRecovery: typeof prescribeDay = (
   day,
@@ -345,6 +347,7 @@ export function Today() {
               }
             />
           ))}
+      {day && <NutritionSummary />}
       {!resume && <StreakLink />}
       {syncError && <Text tone="warning">{syncError}</Text>}
       {start.error && start.error.message !== "BILLING_FREE_QUOTA_EXCEEDED" && (
@@ -453,6 +456,7 @@ export function Series() {
     confirmDelete: boolean;
   }>();
   const [error, setError] = useState("");
+  const [confirmCancel, setConfirmCancel] = useState(false);
   const [now, setNow] = useState(Date.now());
   useEffect(() => {
     const timer = setInterval(() => setNow(Date.now()), 1000);
@@ -546,9 +550,9 @@ export function Series() {
           back={() => router.replace("/hoje")}
           right={
             <IconButton
-              icon={Target}
-              label={e.focusMode}
-              onPress={() => router.push("/modo-foco")}
+              icon={X}
+              label={d.cancel}
+              onPress={() => setConfirmCancel(true)}
             />
           }
         >
@@ -559,9 +563,10 @@ export function Series() {
               total: session.day.exercises.length,
             })}
           </Text>
-          <Text style={{ textAlign: "center" }}>
-            {clock(elapsed(active, now))}
-          </Text>
+          <ClockPill
+            seconds={elapsed(active, now)}
+            paused={Boolean(active.pausedAt)}
+          />
         </Header>
       }
       footer={
@@ -590,7 +595,12 @@ export function Series() {
         step={session.day.exercises.indexOf(item) + 1}
         total={session.day.exercises.length}
       />
-      <SessionControls paused={Boolean(active.pausedAt)} />
+      {confirmCancel && (
+        <ConfirmCancel
+          onKeep={() => setConfirmCancel(false)}
+          onCancelled={() => router.replace("/hoje")}
+        />
+      )}
       {active.pausedAt ? (
         <Card tone="raised" accessibilityLiveRegion="polite">
           <Text weight="semibold">{d.paused}</Text>
@@ -599,19 +609,24 @@ export function Series() {
           </Text>
         </Card>
       ) : null}
-      <View style={row}>
-        <Display style={fill}>{exerciseName(locale, item.exercise)}</Display>
-        <Button
-          variant="outline"
+      <Display>{exerciseName(locale, item.exercise)}</Display>
+      <View style={{ ...row, flexWrap: "wrap", gap: 8 }}>
+        <Pill
+          glyph={Play}
+          label={e.viewForm}
+          onPress={() => router.push(`/treinos/exercicio/${item.exercise.id}`)}
+        />
+        <Pill
+          glyph={ArrowLeftRight}
           label={e.swap}
           onPress={() => go(session.id, "trocar")}
         />
+        <Pill
+          glyph={Target}
+          label={e.focusMode}
+          onPress={() => router.push("/modo-foco")}
+        />
       </View>
-      <Button
-        variant="outline"
-        label={e.viewForm}
-        onPress={() => router.push(`/treinos/exercicio/${item.exercise.id}`)}
-      />
       <Card tone="dangerSurface">
         <View style={{ ...row, justifyContent: "space-between" }}>
           <Label tone="accent">{e.suggestion}</Label>
@@ -972,14 +987,6 @@ export function EffortScreen() {
           }}
         />
       )}
-      <Button
-        variant="ghost"
-        label={f.painReport}
-        onPress={() => {
-          command({ type: "report_pain", exerciseId: item.exercise.id });
-          finish();
-        }}
-      />
     </Screen>
   );
 }
@@ -1047,14 +1054,6 @@ export function Swap() {
           go(session.id);
         }}
       />
-      <Button
-        variant="ghost"
-        label={f.painHere}
-        onPress={() => {
-          command({ type: "report_pain", exerciseId: item.exercise.id });
-          go(session.id);
-        }}
-      />
     </Screen>
   );
 }
@@ -1092,20 +1091,40 @@ export function Summary() {
       <Display>
         {format(f.onTrack, { focus: contentText(locale, session.day.focus) })}
       </Display>
-      <View style={row}>
+      <View style={{ ...row, alignItems: "stretch" }}>
         {[
           [
             f.time,
-            `${Math.max(1, Math.round((Date.parse(session.completedAt ?? session.startedAt) - Date.parse(session.startedAt)) / 60000))} min`,
+            String(
+              Math.max(
+                1,
+                Math.round(
+                  (Date.parse(session.completedAt ?? session.startedAt) -
+                    Date.parse(session.startedAt)) /
+                    60000,
+                ),
+              ),
+            ),
+            "min",
           ],
-          [f.volume, `${kg(sessionVolume(session))} kg`],
-          [f.sets, String(session.entries.length)],
-        ].map(([title, value]) => (
-          <Card style={fill} key={title}>
-            <Text size={12} tone="muted">
+          [f.volume, kg(sessionVolume(session)), "kg"],
+          [f.sets, String(session.entries.length), ""],
+        ].map(([title, value, unit]) => (
+          <Card style={{ flex: 1, flexBasis: 0, gap: 2 }} key={title}>
+            <Text size={12} tone="muted" numberOfLines={1}>
               {title}
             </Text>
-            <Display size={25}>{value}</Display>
+            <Display
+              size={28}
+              numberOfLines={1}
+              adjustsFontSizeToFit
+              minimumFontScale={0.6}
+            >
+              {value}
+            </Display>
+            <Text size={12} tone="muted">
+              {unit || " "}
+            </Text>
           </Card>
         ))}
       </View>
@@ -1189,7 +1208,7 @@ export function Summary() {
               style={row}
             >
               <Text style={fill}>
-                {exercise?.name} · {title}
+                {exercise ? exerciseName(locale, exercise) : ""} · {title}
               </Text>
               <Text tone="success">
                 {kg(item.value)} {unit}

@@ -9,7 +9,7 @@ import { cancelWorkout, inProgress, togglePause, workouts } from "../store";
 const d = copy.today;
 
 /** Inline confirmation before cancelling the workout in progress. */
-function ConfirmCancel({
+export function ConfirmCancel({
   onKeep,
   onCancelled,
 }: {
@@ -121,32 +121,73 @@ export function ActiveWorkoutBar() {
   );
 }
 
-/** Pause and cancel controls shown on the set screen. */
-export function SessionControls({ paused }: { paused: boolean }) {
-  const [confirm, setConfirm] = useState(false);
-  if (confirm)
-    return (
-      <ConfirmCancel
-        onKeep={() => setConfirm(false)}
-        onCancelled={() => router.replace("/hoje")}
-      />
-    );
+/** Workout clock in the set screen header; tapping it pauses or resumes. */
+export function ClockPill({
+  seconds,
+  paused,
+}: {
+  seconds: number;
+  paused: boolean;
+}) {
+  const c = useColors();
+  const minutes = Math.floor(seconds / 60);
+  const time = `${minutes < 10 ? "0" : ""}${minutes}:${String(seconds % 60).padStart(2, "0")}`;
   return (
-    <View style={row}>
-      <Button
-        label={paused ? d.unpauseShort : d.pauseShort}
-        icon={paused ? Play : Pause}
-        variant="outline"
-        style={{ flex: 1 }}
-        onPress={() => togglePause()}
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={`${paused ? d.unpause : d.pause}, ${time}`}
+      onPress={() => togglePause()}
+      hitSlop={8}
+      style={({ pressed }) => ({
+        ...row,
+        gap: 6,
+        alignSelf: "center",
+        paddingHorizontal: 12,
+        paddingVertical: 5,
+        borderRadius: 999,
+        backgroundColor: paused ? c.dangerSurface : c.raised,
+        opacity: pressed ? 0.7 : 1,
+      })}
+    >
+      <Icon
+        glyph={paused ? Play : Pause}
+        size={14}
+        tone={paused ? "accent" : "muted"}
       />
-      <Button
-        label={d.cancelShort}
-        icon={X}
-        variant="outline"
-        style={{ flex: 1 }}
-        onPress={() => setConfirm(true)}
-      />
-    </View>
+      <Text weight="semibold" tone={paused ? "accent" : "text"}>
+        {time}
+      </Text>
+    </Pressable>
+  );
+}
+
+/** Rounded secondary action used under the exercise name. */
+export function Pill({
+  label,
+  glyph,
+  onPress,
+}: {
+  label: string;
+  glyph: typeof X;
+  onPress: () => void;
+}) {
+  const c = useColors();
+  return (
+    <Pressable
+      accessibilityRole="button"
+      onPress={onPress}
+      style={({ pressed }) => ({
+        ...row,
+        gap: 8,
+        minHeight: 40,
+        paddingHorizontal: 14,
+        borderRadius: 999,
+        backgroundColor: c.raised,
+        opacity: pressed ? 0.7 : 1,
+      })}
+    >
+      <Icon glyph={glyph} size={16} />
+      <Text size={14}>{label}</Text>
+    </Pressable>
   );
 }

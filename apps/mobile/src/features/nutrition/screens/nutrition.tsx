@@ -9,13 +9,21 @@ import {
   modes,
   type NutritionProfile,
   nutritionTargets,
-  slots,
   sumMeals,
 } from "@rigor/domain/nutrition";
 import { format } from "@rigor/i18n";
 import { router, useLocalSearchParams } from "expo-router";
+import {
+  CalendarCheck,
+  Camera,
+  ChevronRight,
+  type LucideIcon,
+  Plus,
+  ScanBarcode,
+  UtensilsCrossed,
+} from "lucide-react-native";
 import { useState } from "react";
-import { View } from "react-native";
+import { Pressable, View } from "react-native";
 import { copy } from "../../../lib/i18n";
 import { backendEnabled } from "../../../lib/supabase";
 import {
@@ -23,10 +31,11 @@ import {
   Card,
   Chip,
   Display,
-  Field,
   fill,
   Header,
+  Icon,
   Label,
+  ListLink,
   NumberWithUnit,
   Option,
   ProgressSegments,
@@ -35,12 +44,12 @@ import {
   Screen,
   Text,
   Toggle,
+  useColors,
 } from "../../../ui";
-import { decimal, onboarding } from "../../onboarding";
+import { onboarding } from "../../onboarding";
 import { useNutrition } from "..";
 import { useMealPlan } from "../plan";
 import { mealSlotLabel, nutritionNumber } from "../presentation";
-import { FoodSearch } from "./food-search";
 
 const setup = copy.foodSetup;
 const t = copy.foodDiary;
@@ -283,6 +292,95 @@ export function Preferences() {
     </Screen>
   );
 }
+/** Square shortcut with an icon, laid out two per row. */
+function Tile({
+  label,
+  glyph,
+  onPress,
+}: {
+  label: string;
+  glyph: LucideIcon;
+  onPress: () => void;
+}) {
+  const c = useColors();
+  return (
+    <Pressable
+      accessibilityRole="button"
+      onPress={onPress}
+      style={({ pressed }) => ({
+        flexBasis: "47%",
+        flexGrow: 1,
+        minHeight: 84,
+        padding: 14,
+        gap: 10,
+        borderRadius: 14,
+        borderWidth: 1,
+        borderColor: c.border,
+        backgroundColor: c.surface,
+        justifyContent: "space-between",
+        opacity: pressed ? 0.7 : 1,
+      })}
+    >
+      <Icon glyph={glyph} tone="accent" />
+      <Text weight="semibold" size={14}>
+        {label}
+      </Text>
+    </Pressable>
+  );
+}
+/** Compact summary of today's nutrition for the home screen. */
+export function NutritionSummary() {
+  const data = useNutrition();
+  const profile = onboarding((s) => s.profile);
+  const training =
+    data.workoutCompleted ||
+    (profile?.days ?? []).includes(new Date().getDay() || 7);
+  const target =
+    profile && data.profile
+      ? (nutritionTargets(profile, data.profile.mode, data.weeklyOffset)?.[
+          training ? "training" : "rest"
+        ] ?? null)
+      : null;
+  const used = sumMeals(data.meals);
+  const open = () => router.push("/alimentacao");
+  if (!target)
+    return (
+      <ListLink
+        glyph={UtensilsCrossed}
+        title={t.todayTitle}
+        subtitle={t.setupHome}
+        onPress={open}
+      />
+    );
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={`${t.todayTitle}, ${t.openDiet}`}
+      onPress={open}
+    >
+      <Card style={row}>
+        <Ring size={72} progress={used.kcal / target.kcal} tone="primary">
+          <Display size={20}>
+            {nutritionNumber(Math.abs(target.kcal - used.kcal))}
+          </Display>
+          <Text size={9} tone="muted">
+            {used.kcal > target.kcal ? t.over : t.remaining}
+          </Text>
+        </Ring>
+        <View style={{ ...fill, gap: 4 }}>
+          <Label>{t.todayTitle}</Label>
+          {labels.map(([key, label]) => (
+            <Text key={key} size={12} tone="muted">
+              {label} · {nutritionNumber(used[key])} /{" "}
+              {nutritionNumber(target[key])} g
+            </Text>
+          ))}
+        </View>
+        <Icon glyph={ChevronRight} tone="muted" size={18} />
+      </Card>
+    </Pressable>
+  );
+}
 export function FoodToday() {
   const { nutrition: data, saved } = useMealPlan();
   const profile = onboarding((s) => s.profile);
@@ -291,15 +389,6 @@ export function FoodToday() {
     trainingOverride ??
     (data.workoutCompleted ||
       (profile?.days ?? []).includes(new Date().getDay() || 7));
-  const [slot, setSlot] = useState<string>();
-  const [form, setForm] = useState({
-    title: "",
-    kcal: "",
-    protein: "",
-    carbs: "",
-    fat: "",
-  });
-  const [invalid, setInvalid] = useState(false);
   const goals =
     profile && data.profile
       ? nutritionTargets(profile, data.profile.mode, data.weeklyOffset)
@@ -317,35 +406,17 @@ export function FoodToday() {
         )
       : undefined;
   const used = sumMeals(data.meals);
-  const save = () => {
-    const meal = {
-      title: form.title.trim(),
-      slot: slot ?? "Outro",
-      kcal: decimal(form.kcal),
-      protein: decimal(form.protein || "0"),
-      carbs: decimal(form.carbs || "0"),
-      fat: decimal(form.fat || "0"),
-    };
-    if (
-      !meal.title ||
-      !(meal.kcal > 0 && meal.kcal <= 5000) ||
-      [meal.protein, meal.carbs, meal.fat].some(
-        (v) => !Number.isFinite(v) || v < 0 || v > 999,
-      )
-    ) {
-      setInvalid(true);
-      return;
-    }
-    setInvalid(false);
-    data.add.mutate(meal, {
-      onSuccess: () => {
-        setSlot(undefined);
-        setForm({ title: "", kcal: "", protein: "", carbs: "", fat: "" });
-      },
-    });
-  };
+  const logMeal = (params?: Record<string, string>) =>
+    router.push({ pathname: "/nutricao/registrar", params });
   return (
-    <Screen tab>
+    <Screen
+      tab
+      footer={
+        target ? (
+          <Button label={t.logMeal} icon={Plus} onPress={() => logMeal()} />
+        ) : undefined
+      }
+    >
       <View style={row}>
         <Display style={fill}>{copy.today.nutrition}</Display>
         <Button
@@ -354,34 +425,6 @@ export function FoodToday() {
           onPress={() => router.push("/nutricao/meta")}
         />
       </View>
-      {data.profile && (
-        <Button
-          label={t.weekly}
-          variant="outline"
-          onPress={() => router.push("/nutricao/semana")}
-        />
-      )}
-      {data.profile && (
-        <Button
-          label={t.menu}
-          variant="outline"
-          onPress={() => router.push("/nutricao/cardapio")}
-        />
-      )}
-      {data.profile && (
-        <Button
-          label={t.photo}
-          variant="outline"
-          onPress={() => router.push("/nutricao/camera")}
-        />
-      )}
-      {data.profile && (
-        <Button
-          label={t.barcode}
-          variant="outline"
-          onPress={() => router.push("/nutricao/codigo")}
-        />
-      )}
       {data.query.isFetching && !data.profile ? (
         <Text tone="muted">{t.loading}</Text>
       ) : data.query.isError ? (
@@ -434,6 +477,23 @@ export function FoodToday() {
               ))}
             </View>
           </Card>
+          <View style={{ ...row, flexWrap: "wrap", gap: 10 }}>
+            {(
+              [
+                [t.weeklyShort, CalendarCheck, "/nutricao/semana"],
+                [t.menuShort, UtensilsCrossed, "/nutricao/cardapio"],
+                [t.photoShort, Camera, "/nutricao/camera"],
+                [t.barcodeShort, ScanBarcode, "/nutricao/codigo"],
+              ] as const
+            ).map(([label, glyph, href]) => (
+              <Tile
+                key={href}
+                label={label}
+                glyph={glyph}
+                onPress={() => router.push(href)}
+              />
+            ))}
+          </View>
           <Label>{t.meals}</Label>
           {(
             saved?.meals.map((meal) => meal.slot) ??
@@ -452,10 +512,11 @@ export function FoodToday() {
                   <Button
                     label={t.log}
                     variant="ghost"
-                    onPress={() => {
-                      setForm(
+                    onPress={() =>
+                      logMeal(
                         meal
                           ? {
+                              slot: item,
                               title: meal.items
                                 .map((ingredient) => ingredient.name)
                                 .join(", ")
@@ -465,16 +526,9 @@ export function FoodToday() {
                               carbs: String(meal.carbs),
                               fat: String(meal.fat),
                             }
-                          : {
-                              title: "",
-                              kcal: "",
-                              protein: "",
-                              carbs: "",
-                              fat: "",
-                            },
-                      );
-                      setSlot(item);
-                    }}
+                          : { slot: item },
+                      )
+                    }
                   />
                 </View>
                 {meal && (
@@ -509,79 +563,6 @@ export function FoodToday() {
               {t.removeFailed}
             </Text>
           )}
-          {slot ? (
-            <Card>
-              <Label>{format(t.logSlot, { slot: mealSlotLabel(slot) })}</Label>
-              <View style={wrap}>
-                {slots.map((item) => (
-                  <Chip
-                    key={item}
-                    label={mealSlotLabel(item)}
-                    selected={slot === item}
-                    onPress={() => setSlot(item)}
-                  />
-                ))}
-              </View>
-              <FoodSearch
-                onAdd={(item) => {
-                  const add = (current: string, value: number) =>
-                    String(
-                      Math.round(
-                        ((decimal(current || "0") || 0) + value) * 10,
-                      ) / 10,
-                    );
-                  setForm({
-                    title: [form.title.trim(), item.name]
-                      .filter(Boolean)
-                      .join(", ")
-                      .slice(0, 100),
-                    kcal: add(form.kcal, item.kcal),
-                    protein: add(form.protein, item.protein),
-                    carbs: add(form.carbs, item.carbs),
-                    fat: add(form.fat, item.fat),
-                  });
-                }}
-              />
-              <Field
-                label={t.name}
-                maxLength={100}
-                value={form.title}
-                onChangeText={(title) => setForm({ ...form, title })}
-              />
-              <Field
-                label={t.energy}
-                unit="kcal"
-                keyboardType="decimal-pad"
-                value={form.kcal}
-                onChangeText={(kcal) => setForm({ ...form, kcal })}
-              />
-              {labels.map(([key, label]) => (
-                <Field
-                  key={key}
-                  label={label}
-                  unit="g"
-                  keyboardType="decimal-pad"
-                  value={form[key]}
-                  onChangeText={(value) => setForm({ ...form, [key]: value })}
-                />
-              ))}
-              {(invalid || data.add.isError) && (
-                <Text tone="warning" accessibilityRole="alert">
-                  {invalid ? t.invalid : t.saveFailed}
-                </Text>
-              )}
-              <Button
-                label={t.save}
-                disabled={data.add.isPending}
-                onPress={save}
-              />
-              <Button
-                label={t.cancel}
-                variant="ghost"
-                onPress={() => setSlot(undefined)}
-              />
-            </Card>
-          ) : null}
         </>
       )}
     </Screen>

@@ -21,7 +21,7 @@ Imagens: [`design/telas/1-onboarding/`](design/telas/1-onboarding/) · HTML com 
 
 O rascunho das respostas vive em `onboardingStore` (zustand + MMKV) e só é enviado em `gerando`. Validação com zod por etapa. Barra de progresso de 9 segmentos.
 
-> **Revisão de produto (dez/2026):** saíram as telas Lesões e Saúde e lembretes (sem tratar dor no onboarding e sem integração com relógio por enquanto) e o aviso de leitura da faixa de peso. Entraram duas telas de alimentação. Depois do plano pronto, o CTA leva à assinatura; a conta é criada no momento de assinar. As pranchas do design ainda mostram o fluxo anterior.
+> **Revisão de produto (dez/2026):** saíram as telas Lesões e Saúde e lembretes (sem tratar dor no onboarding e sem integração com relógio por enquanto) e o aviso de leitura da faixa de peso. Entraram duas telas de alimentação. Depois do plano pronto, o CTA leva à assinatura; a conta só é criada depois que a compra é confirmada. As pranchas do design ainda mostram o fluxo anterior.
 
 | Tela (prancha) | Rota | Conteúdo e regras | Dados |
 | --- | --- | --- | --- |
@@ -39,8 +39,8 @@ O rascunho das respostas vive em `onboardingStore` (zustand + MMKV) e só é env
 | Plano pronto (11) | `plano` | divisão e semanas; dias da semana navegáveis (cada treino com exercícios e cargas); link discreto "Por que esse plano?"; card de metas de alimentação; CTA "Começar" → assinatura (na prévia local, vai para Hoje) | — |
 | Por que esse plano (11a) | `ciencia/index` | 6 princípios com referência | — |
 | Detalhe do princípio (11b) | `ciencia/[principio]` | estudo, como aplicamos, citação, DOI | — |
-| Assinatura (11c) | `assinar` | benefícios, planos da loja (RevenueCat, preços carregados sem conta), renovação e links legais; "Assinar e criar conta" → `conta`; "Começar com os treinos grátis" → Hoje com a cota grátis | RevenueCat |
-| Criar conta (12) | `conta` | Apple, Google, e-mail; após login: claim (ver 06), salva as preferências de alimentação (`POST /v1/nutrition/profile`) e, se veio da assinatura, compra o pacote escolhido já com a conta (`Purchases.logIn`) e confirma em `POST /v1/billing/sync` | `POST /v1/auth/claim`, `POST /v1/nutrition/profile`, `POST /v1/billing/sync` |
+| Assinatura (11c) | `assinar` | benefícios, planos da loja (RevenueCat com ID anônimo, sem conta), renovação e links legais; "Assinar" compra na hora; confirmada a compra → `conta`. "Começar com os treinos grátis" → Hoje com a cota grátis | RevenueCat |
+| Criar conta (12) | `conta` | Apple, Google, e-mail; após login: claim (ver 06), salva as preferências de alimentação (`POST /v1/nutrition/profile`). Depois de uma compra no onboarding: título "Assinatura confirmada", sem voltar; o `Purchases.logIn` junta a compra anônima à conta e `POST /v1/billing/sync` confirma. Se o app fechar antes, a abertura seguinte volta para esta tela | `POST /v1/auth/claim`, `POST /v1/nutrition/profile`, `POST /v1/billing/sync` |
 
 Consentimentos coletados no onboarding: termos e privacidade (Criar conta), dados de alimentação (Preferências), processamento por IA (no primeiro uso de recurso de IA).
 
@@ -50,15 +50,15 @@ Imagens: [`design/telas/2-motor-de-treino/`](design/telas/2-motor-de-treino/) ·
 
 | Tela | Rota | Conteúdo e regras | Dados |
 | --- | --- | --- | --- |
-| Hoje (1) | `(tabs)/hoje` | data/semana, treino do dia, "Sua semana" (iniciais dos dias com feito, não feito, previsto, hoje e descanso; dias antes do início do plano não contam como falta), resumo com "min · Ajustar" compacto, exercícios (toque → Por que), aviso de cota, Começar treino. Prontidão e dica fixa saíram por enquanto (sem integração de saúde); alimentação tem aba própria | `GET /v1/training/today`, `GET /v1/gamification/summary`, `GET /v1/nutrition/days/:date` |
+| Hoje (1) | `(tabs)/hoje` | data/semana, treino do dia, "Sua semana" (iniciais dos dias com feito, não feito, previsto, hoje e descanso; dias antes do início do plano não contam como falta), resumo com "min · Ajustar" compacto, exercícios (toque → Por que), resumo da alimentação do dia (kcal restantes e macros; toque → aba Dieta), aviso de cota, Começar treino. Prontidão e dica fixa saíram por enquanto (sem integração de saúde); alimentação tem aba própria | `GET /v1/training/today`, `GET /v1/gamification/summary`, `GET /v1/nutrition/days/:date` |
 | Ajustar treino (2) | `(modals)/ajustar-treino` | duração (recalcula com `domain.fitDuration` local e mostra diff), trocar academia | `PUT /v1/training-profile` (se "sempre"), `POST /v1/gyms/:id/activate` |
-| Série em andamento (3) | `treino/[sessionId]/index` | cabeçalho com cronômetro e progresso; Pausar/Retomar (o cronômetro para durante a pausa, só no aparelho) e Cancelar (confirmação; registra abandono); Trocar, Vídeo, Analisar execução, sugestão (toque → Por que), tabela de séries editável, anilhas por lado, Registrar série | `POST /v1/training/sessions` (início), `POST …/commands` (fila offline) |
+| Série em andamento (3) | `treino/[sessionId]/index` | cabeçalho com progresso, cronômetro tocável (pausa/retoma; para durante a pausa, só no aparelho) e X para cancelar (confirmação; registra abandono); abaixo do nome, ações em pílula: Ver execução, Trocar, Modo foco; Vídeo, Analisar execução, sugestão (toque → Por que), tabela de séries editável, anilhas por lado, Registrar série | `POST /v1/training/sessions` (início), `POST …/commands` (fila offline) |
 | Por que esse peso (4) | `(modals)/porque-carga` | dados do `rationale` + botões "Usar X kg" / "Manter" + link da metodologia | `GET …/rationale` (com fallback local a partir de `prescription.rationaleInputs`) |
 | Calculadora de anilhas (5) | `(modals)/anilhas` | desenho da barra, por lado, inventário da academia, tipo de barra | local (`domain.plates`) |
 | Descanso (6) | `treino/[sessionId]/descanso` | anel, ±15 s, pular, próxima série, aviso do modo foco; notificação local quando acabar (app em background) | local |
 | Avaliação de esforço (7) | `treino/[sessionId]/esforco` | aparece após a última série do exercício; Fácil/Ideal/Difícil; texto do efeito (regra prevista); "Sentiu dor? Avisar" → `report_pain` | comando `set_effort` |
 | Trocar exercício (8) | `treino/[sessionId]/trocar` | motivo, alternativas com carga sugerida, "só hoje" | `GET …/substitutes`, comando `swap_exercise` |
-| Treino concluído (9) | `treino/[sessionId]/resumo` | XP, tempo, volume, resumo da IA (polling até `ready`), lista com PRs, Compartilhar, Concluir | `POST …/complete`, `GET …/summary` |
+| Treino concluído (9) | `treino/[sessionId]/resumo` | XP, três cards do mesmo tamanho (tempo, volume, séries; número numa linha e unidade embaixo), resumo da IA (polling até `ready`), lista com PRs, Compartilhar, Concluir | `POST …/complete`, `GET …/summary` |
 
 Regras de UX do treino: tudo funciona offline; registrar série vibra e inicia o descanso; editar carga de uma série atualiza as seguintes daquele exercício se o usuário confirmar ("Aplicar às próximas?").
 
@@ -91,9 +91,9 @@ Imagens: [`design/telas/5-progresso-e-saude/`](design/telas/5-progresso-e-saude/
 
 | Tela | Rota | Conteúdo | Dados |
 | --- | --- | --- | --- |
-| Visão geral (1) | `(tabs)/progresso/index` | sequência, anéis musculares da semana, força, prontidão, peso, fotos, atalho da retrospectiva | `GET /v1/progress/overview` |
+| Visão geral (1) | `(tabs)/progresso/index` | sequência, anéis musculares da semana, gráfico de força (1RM estimado por sessão dos exercícios mais feitos, `domain.strengthTrend`), gráfico de peso corporal, fotos, atalho da retrospectiva | `GET /v1/progress/overview` |
 | Força (2) | `progresso/forca` | total, nível, histórico, por grupo | `GET /v1/progress/strength` |
-| Prontidão (3) | `progresso/prontidao` | nota, recomendação, componentes, 14 dias | `GET /v1/progress/readiness` |
+| Prontidão (3) | — | fora do app por enquanto (sem integração de saúde) | — |
 | Medidas (4) | `progresso/medidas` | tipo, valor, variação, gráfico, histórico, adicionar | `GET/POST /v1/progress/body-metrics` |
 | Fotos (5) | `progresso/fotos` | pose, comparação lado a lado, período, adicionar, compartilhar (gera imagem local) | `GET/POST /v1/progress/photos` |
 | Retrospectiva (6) | `retrospectiva/[mes]` | stories (5 slides, toque avança), compartilhar | `GET /v1/progress/recaps/:yyyymm` |
@@ -109,7 +109,7 @@ Imagens: [`design/telas/6-gamificacao-e-social/`](design/telas/6-gamificacao-e-s
 | Desafio (3) | `social/grupo/[id]` | título, período, meu progresso, ranking | `GET /v1/social/groups/:id`, `GET /v1/social/challenges/:id` |
 | Nível e medalhas (4) | `social/nivel` | nível, XP, como ganhar, medalhas | `GET /v1/gamification/summary`, `…/badges` |
 | Proteção de sequência (5) | `(modals)/sequencia` | semanas, proteções, usar | `POST /v1/gamification/streak-freezes/use` |
-| Editor de story (6) | `editor-story` | modelos, figurinhas, foto do usuário; render local para imagem (react-native-view-shot) e compartilhamento nativo para Instagram Stories | local |
+| Editor de story (6) | `editor-story` | modelos Story, Progressão e Feed, todos com foto opcional da galeria (preenche o quadro, sem bordas), figurinhas; render local para imagem (react-native-view-shot) e compartilhamento nativo para Instagram Stories | local |
 | Modo foco (7) | `(modals)/modo-foco` | apps a bloquear (seleção nativa do sistema), liberar no descanso, ativar sozinho | `PUT /v1/me/settings` + módulo nativo |
 
 Compartilhar e os 4 cards (prancha 08 a 12 deste fluxo): rota `compartilhar/[tipo]`, render local. A tela Recorde (celebração após PR) está no fluxo 2, prancha 10, rota `treino/[sessionId]/recorde`.
@@ -136,7 +136,7 @@ Imagens: [`design/telas/8-alimentacao/`](design/telas/8-alimentacao/) · HTML co
 | Meta (1) | `nutricao/meta` | modo, kcal e macros (treino/descanso), explicação | `GET/PUT /v1/nutrition/profile`, `GET /v1/nutrition/targets` |
 | Preferências (2) | `nutricao/preferencias` | refeições/dia, restrições, como come, horário do treino | `PUT /v1/nutrition/profile` |
 | Cardápio (3) | `nutricao/cardapio` | refeições do dia com horário, kcal, troca, gerar outra, lista de compras | `POST /v1/nutrition/meal-plans`, `GET …/:date`, `POST …/planned-meals/:id/swap` |
-| Alimentação hoje (4) | `(tabs)/alimentacao` (aba Dieta) | anel de kcal restantes, macros, refeições (feita/próxima/pendente), fotografar, buscar | `GET /v1/nutrition/days/:date` |
+| Alimentação hoje (4) | `(tabs)/alimentacao` (aba Dieta) | anel de kcal restantes, macros, atalhos em grade com ícones (revisão da semana, cardápio, foto da refeição, código de barras), refeições do dia; registrar abre a tela `nutricao/registrar` (tipo, busca TACO, nome, kcal e macros), pré-preenchida quando vem de uma refeição do cardápio | `GET /v1/nutrition/days/:date` |
 | Foto da refeição (5) | `nutricao/camera` | visor com cantos e régua, etiquetas ao vivo (opcional: detecção leve no aparelho), modos foto/galeria/código de barras | upload + `POST /v1/nutrition/meal-photos/analyze` |
 | Refeição reconhecida (6) | `nutricao/refeicao/[id]` | foto com etiquetas, total, itens com ± gramas e "Confira", adicionar item, salvar, aviso de diferença para o planejado | `GET /v1/nutrition/meal-photos/:id`, `POST /v1/nutrition/meal-logs` |
 | Ajuste semanal (7) | `nutricao/semana` | tendência de peso, aderência, proteína média, decisão | `GET /v1/nutrition/weekly-reviews/latest`, `POST …/accept` |

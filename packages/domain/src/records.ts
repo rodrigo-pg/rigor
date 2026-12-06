@@ -187,3 +187,43 @@ export function sessionRecords(session: Session, history: readonly Session[]) {
     ];
   });
 }
+
+export type TrendPoint = { date: string; value: number };
+/**
+ * Best estimated 1RM per completed session for one exercise, oldest first
+ * (only the most recent `limit` sessions). Feeds the strength chart.
+ */
+export function strengthTrend(
+  history: readonly Session[],
+  exerciseId: string,
+  limit = 12,
+): TrendPoint[] {
+  return history
+    .flatMap((session) => {
+      if (!session.completedAt) return [];
+      const best = Math.max(
+        0,
+        ...session.entries
+          .filter((entry) => entry.exerciseId === exerciseId)
+          .map((entry) => e1rm(entry.loadKg, entry.reps)),
+      );
+      return best > 0
+        ? [{ date: session.completedAt, value: Math.round(best * 10) / 10 }]
+        : [];
+    })
+    .sort((a, b) => Date.parse(a.date) - Date.parse(b.date))
+    .slice(-limit);
+}
+/** Exercises with the most completed sessions, for the chart picker. */
+export function trackedExercises(history: readonly Session[], limit = 4) {
+  const count = new Map<string, number>();
+  for (const session of history) {
+    if (!session.completedAt) continue;
+    for (const id of new Set(session.entries.map((entry) => entry.exerciseId)))
+      count.set(id, (count.get(id) ?? 0) + 1);
+  }
+  return [...count]
+    .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+    .slice(0, limit)
+    .map(([id]) => id);
+}

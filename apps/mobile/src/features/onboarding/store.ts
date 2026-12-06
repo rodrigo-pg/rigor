@@ -69,6 +69,8 @@ type State = {
   pendingDiet?: DietDraft;
   /** When the current plan was generated on this device (ISO). */
   planStartedAt?: string;
+  /** Subscribed in onboarding and still needs to create the account. */
+  pendingSubscription?: boolean;
   patch: (change: Partial<Draft>) => void;
   preset: (value: GymPreset) => void;
   mark: (index: number) => void;
@@ -109,6 +111,7 @@ export const onboarding = create<State>()(
         started,
         pendingDiet,
         planStartedAt,
+        pendingSubscription,
       }) => ({
         draft,
         step,
@@ -118,6 +121,7 @@ export const onboarding = create<State>()(
         started,
         pendingDiet,
         planStartedAt,
+        pendingSubscription,
       }),
       onRehydrateStorage: () => () => {
         queueMicrotask(() => onboarding.setState({ ready: true }));
@@ -135,6 +139,7 @@ export function resetOnboarding() {
     profile: undefined,
     pendingDiet: undefined,
     planStartedAt: undefined,
+    pendingSubscription: undefined,
   });
 }
 export const decimal = (value: string) =>

@@ -5,7 +5,7 @@ import {
   ChevronRight,
   type LucideIcon,
 } from "lucide-react-native";
-import { createContext, type ReactNode, useContext } from "react";
+import { createContext, type ReactNode, useContext, useState } from "react";
 import {
   KeyboardAvoidingView,
   Text as NativeText,
@@ -22,7 +22,7 @@ import {
   type ViewStyle,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import Svg, { Circle, Rect } from "react-native-svg";
+import Svg, { Circle, Line, Polyline, Rect } from "react-native-svg";
 
 const schemes = { dark: palette("dark"), light: palette("light") };
 export const ThemeContext = createContext<Theme>("dark");
@@ -747,5 +747,127 @@ export function Sheet({
     <Screen header={<Header back={close}>{title}</Header>} footer={footer}>
       {children}
     </Screen>
+  );
+}
+
+/**
+ * Simple line chart (oldest → newest) with min/max guides and the first/last
+ * labels underneath. Values are already in display units.
+ */
+export function LineChart({
+  points,
+  height = 140,
+  tone = "primary",
+  unit = "",
+  label,
+}: {
+  points: readonly { label: string; value: number }[];
+  height?: number;
+  tone?: Color;
+  unit?: string;
+  label: string;
+}) {
+  const c = useColors();
+  const [width, setWidth] = useState(0);
+  const values = points.map((point) => point.value);
+  const min = Math.min(...values);
+  const max = Math.max(...values);
+  const span = max - min || 1;
+  const pad = 10;
+  // Room on the left for the min/max labels.
+  const left = max === min ? pad : 52;
+  const x = (index: number) =>
+    points.length > 1
+      ? left + (index * (width - left - pad)) / (points.length - 1)
+      : width / 2;
+  const y = (value: number) =>
+    max === min
+      ? height / 2
+      : pad + ((max - value) * (height - pad * 2)) / span;
+  const number = (value: number) =>
+    `${value.toLocaleString(undefined, { maximumFractionDigits: 1 })}${unit ? ` ${unit}` : ""}`;
+  const first = points[0];
+  const last = points.at(-1);
+  return (
+    <View
+      accessible
+      accessibilityLabel={
+        first && last
+          ? `${label}: ${number(first.value)} → ${number(last.value)}`
+          : label
+      }
+      style={{ gap: 6 }}
+    >
+      <View
+        style={{ height }}
+        onLayout={(event) => setWidth(event.nativeEvent.layout.width)}
+      >
+        {width > 0 && points.length > 0 && (
+          <Svg width={width} height={height}>
+            {[pad, height - pad].map((line) => (
+              <Line
+                key={line}
+                x1={left}
+                x2={width}
+                y1={line}
+                y2={line}
+                stroke={c.border}
+                strokeWidth={1}
+                strokeDasharray="4 4"
+              />
+            ))}
+            {points.length > 1 && (
+              <Polyline
+                points={points
+                  .map((point, index) => `${x(index)},${y(point.value)}`)
+                  .join(" ")}
+                fill="none"
+                stroke={c[tone]}
+                strokeWidth={2.5}
+                strokeLinejoin="round"
+                strokeLinecap="round"
+              />
+            )}
+            {points.map((point, index) => (
+              <Circle
+                key={`${point.label}-${index}`}
+                cx={x(index)}
+                cy={y(point.value)}
+                r={index === points.length - 1 ? 5 : 3.5}
+                fill={index === points.length - 1 ? c[tone] : c.background}
+                stroke={c[tone]}
+                strokeWidth={2}
+              />
+            ))}
+          </Svg>
+        )}
+        {max !== min && (
+          <>
+            <Text
+              size={10}
+              tone="muted"
+              style={{ position: "absolute", left: 0, top: pad - 7 }}
+            >
+              {number(max)}
+            </Text>
+            <Text
+              size={10}
+              tone="muted"
+              style={{ position: "absolute", left: 0, bottom: pad - 7 }}
+            >
+              {number(min)}
+            </Text>
+          </>
+        )}
+      </View>
+      <View style={{ ...row, justifyContent: "space-between" }}>
+        <Text size={11} tone="muted">
+          {first?.label ?? ""}
+        </Text>
+        <Text size={11} tone="muted">
+          {points.length > 1 ? (last?.label ?? "") : ""}
+        </Text>
+      </View>
+    </View>
   );
 }

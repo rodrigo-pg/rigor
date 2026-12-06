@@ -1,8 +1,9 @@
 import { exercises, kg } from "@rigor/domain";
 import { monthKey } from "@rigor/domain/recap";
+import { strengthTrend, trackedExercises } from "@rigor/domain/records";
 import { exerciseName, format } from "@rigor/i18n";
 import { router } from "expo-router";
-import { Camera, ChartNoAxesColumn, Heart, Ruler } from "lucide-react-native";
+import { Camera, ChartNoAxesColumn, Ruler } from "lucide-react-native";
 import { useState } from "react";
 import { View } from "react-native";
 import { copy, locale } from "../../../lib/i18n";
@@ -17,6 +18,7 @@ import {
   fill,
   Header,
   Label,
+  LineChart,
   ListLink,
   NumberWithUnit,
   Ring,
@@ -37,6 +39,87 @@ export { resetMeasures } from "../weights";
 
 const t = copy.progress;
 const initial = "initial";
+const shortDate = (iso: string) =>
+  new Date(iso).toLocaleDateString(locale, { day: "numeric", month: "short" });
+const nameOf = (id: string) => {
+  const exercise = exercises.find((item) => item.id === id);
+  return exercise ? exerciseName(locale, exercise) : id;
+};
+function StrengthChart() {
+  const history = workouts((s) => s.history);
+  const tracked = trackedExercises(history);
+  const [selected, select] = useState<string>();
+  const current =
+    selected && tracked.includes(selected) ? selected : tracked[0];
+  const points = current ? strengthTrend(history, current) : [];
+  const last = points.at(-1);
+  return (
+    <Card>
+      <Label>{t.strengthChart}</Label>
+      {current && last ? (
+        <>
+          <View style={{ ...row, flexWrap: "wrap" }}>
+            {tracked.map((id) => (
+              <Chip
+                key={id}
+                label={nameOf(id)}
+                selected={id === current}
+                onPress={() => select(id)}
+              />
+            ))}
+          </View>
+          <NumberWithUnit value={kg(last.value)} unit="kg" />
+          <LineChart
+            label={`${t.strengthChart} · ${nameOf(current)}`}
+            unit="kg"
+            points={points.map((point) => ({
+              label: shortDate(point.date),
+              value: point.value,
+            }))}
+          />
+        </>
+      ) : (
+        <Text tone="muted">{t.strengthEmpty}</Text>
+      )}
+    </Card>
+  );
+}
+function WeightChart() {
+  const { items } = useWeights();
+  const points = items
+    .slice(0, 12)
+    .reverse()
+    .map((item) => ({
+      label: shortDate(`${item.date.slice(0, 10)}T12:00:00Z`),
+      value: item.value,
+    }));
+  const last = points.at(-1);
+  return (
+    <Card>
+      <View style={{ ...row, justifyContent: "space-between" }}>
+        <Label>{t.weightChart}</Label>
+        <Button
+          label={t.logWeight}
+          variant="ghost"
+          onPress={() => router.push("/progresso/medidas")}
+        />
+      </View>
+      {last && points.length > 1 ? (
+        <>
+          <NumberWithUnit value={kg(last.value)} unit="kg" />
+          <LineChart
+            label={t.weightChart}
+            unit="kg"
+            tone="ice"
+            points={points}
+          />
+        </>
+      ) : (
+        <Text tone="muted">{t.weightEmpty}</Text>
+      )}
+    </Card>
+  );
+}
 export function Progress() {
   const history = workouts((s) => s.history);
   const { items } = useWeights();
@@ -118,18 +201,14 @@ export function Progress() {
           </Text>
         )}
       </Card>
+      <StrengthChart />
+      <WeightChart />
       <Card>
         <ListLink
           glyph={ChartNoAxesColumn}
           title={t.strength}
           subtitle={t.strengthHint}
           onPress={() => router.push("/progresso/forca")}
-        />
-        <ListLink
-          glyph={Heart}
-          title={t.readiness}
-          subtitle={t.readinessHint}
-          onPress={() => router.push("/progresso/prontidao")}
         />
         <ListLink
           glyph={Ruler}
@@ -299,16 +378,6 @@ export function Strength() {
       ) : (
         <Text tone="muted">{t.noLoads}</Text>
       )}
-    </Screen>
-  );
-}
-export function Readiness() {
-  return (
-    <Screen header={<Header back={() => router.back()}>{t.readiness}</Header>}>
-      <Display>{t.readiness}</Display>
-      <Card>
-        <Text tone="muted">{t.readinessBody}</Text>
-      </Card>
     </Screen>
   );
 }

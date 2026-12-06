@@ -2,7 +2,7 @@ import { kg } from "@rigor/domain";
 import { format } from "@rigor/i18n";
 import { equipment, regions } from "@rigor/shared-types";
 import { router } from "expo-router";
-import { BookOpen, Dumbbell, Heart, House, Shield } from "lucide-react-native";
+import { BookOpen, Dumbbell, House, Shield } from "lucide-react-native";
 import { View } from "react-native";
 import { copy } from "../../../lib/i18n";
 import {
@@ -55,11 +55,6 @@ export function Profile() {
           title={t.gyms}
           subtitle={profile?.gymName}
           onPress={() => router.push("/perfil/academias")}
-        />
-        <ListLink
-          glyph={Heart}
-          title={t.health}
-          onPress={() => router.push("/progresso/prontidao")}
         />
         <ListLink
           glyph={BookOpen}

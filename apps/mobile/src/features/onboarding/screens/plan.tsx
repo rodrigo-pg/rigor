@@ -33,7 +33,11 @@ import {
   Text,
   useColors,
 } from "../../../ui";
-import { subscribeTo, useOfferings } from "../../billing";
+import {
+  confirmSubscription,
+  purchaseBeforeAccount,
+  useOfferings,
+} from "../../billing";
 import { purchasesAvailable } from "../../billing/purchases";
 import { nutritionLocal } from "../../nutrition";
 import { nutritionNumber } from "../../nutrition/presentation";
@@ -339,6 +343,8 @@ export function ReadyPlan() {
 export function Subscribe() {
   const offers = useOfferings();
   const [selected, pick] = useState<string>();
+  const [buying, setBuying] = useState(false);
+  const [buyError, setBuyError] = useState("");
   const available = offers.data ?? [];
   useEffect(() => track("paywall_viewed", { source: "onboarding" }), []);
   const current =
@@ -354,15 +360,31 @@ export function Subscribe() {
       header={<Header back={() => router.back()} />}
       footer={
         <>
+          {buyError ? (
+            <Text tone="warning" accessibilityRole="alert">
+              {buyError}
+            </Text>
+          ) : null}
           <Button
-            label={sub.cta}
-            disabled={purchasesAvailable && !current}
-            onPress={() =>
-              router.push({
-                pathname: "/conta",
-                params: { assinar: current?.identifier ?? "" },
-              })
-            }
+            label={buying ? sub.purchasing : sub.cta}
+            disabled={!purchasesAvailable || !current || buying}
+            onPress={async () => {
+              if (!current) return;
+              setBuying(true);
+              setBuyError("");
+              try {
+                if (await purchaseBeforeAccount(current.identifier)) {
+                  onboarding.setState({ pendingSubscription: true });
+                  router.replace("/conta");
+                }
+              } catch (cause) {
+                setBuyError(
+                  `${sub.purchaseFailed} (${reportFailure("purchase_onboarding", cause)})`,
+                );
+              } finally {
+                setBuying(false);
+              }
+            }}
           />
           <Button label={sub.free} variant="ghost" onPress={free} />
         </>
@@ -519,10 +541,10 @@ export function Principle() {
 }
 
 export function Account({ login = false }: { login?: boolean }) {
-  // Set when the person came from the onboarding paywall: after the account
-  // exists, the chosen package is purchased ("" = store unavailable).
-  const { assinar } = useLocalSearchParams<{ assinar?: string }>();
-  const subscribing = !login && assinar !== undefined;
+  // Paid in onboarding: the account is created now and receives the purchase.
+  const subscribing = onboarding(
+    (s) => !login && Boolean(s.pendingSubscription),
+  );
   const [purchaseFailed, setPurchaseFailed] = useState(false);
   const [email, setEmail] = useState("");
   const [token, setToken] = useState("");
@@ -543,6 +565,17 @@ export function Account({ login = false }: { login?: boolean }) {
       active = false;
     };
   }, []);
+  const confirm = async () => {
+    setPurchaseFailed(false);
+    try {
+      const result = await confirmSubscription();
+      onboarding.setState({ pendingSubscription: undefined });
+      router.replace(result.premium ? "/assinatura-ativa" : "/hoje");
+    } catch (cause) {
+      reportFailure("subscribe_after_signup", cause);
+      setPurchaseFailed(true);
+    }
+  };
   const continueAccount = async (strategy?: "keep_existing" | "use_new") => {
     const { ClaimConflict, recoverProgram } = await import("../api/remote");
     let program: Awaited<ReturnType<typeof recoverProgram>>;
@@ -568,14 +601,8 @@ export function Account({ login = false }: { login?: boolean }) {
       await savePendingDiet().catch((cause) =>
         reportFailure("save_diet", cause),
       );
-      if (subscribing && assinar) {
-        try {
-          const result = await subscribeTo(assinar);
-          router.replace(result?.premium ? "/assinatura-ativa" : "/hoje");
-        } catch (cause) {
-          reportFailure("subscribe_after_signup", cause);
-          setPurchaseFailed(true);
-        }
+      if (subscribing) {
+        await confirm();
         return;
       }
       router.replace("/hoje");
@@ -660,21 +687,26 @@ export function Account({ login = false }: { login?: boolean }) {
   };
   return (
     <Screen
-      header={<Header back={() => router.back()} />}
+      header={subscribing ? undefined : <Header back={() => router.back()} />}
       bodyStyle={{ paddingTop: 28 }}
     >
       <Symbol width={50} />
       <Display size={48}>
         {login ? a.loginTitle : subscribing ? sub.accountTitle : a.saveTitle}
       </Display>
-      <Text tone="muted">{subscribing ? sub.account : a.intro}</Text>
+      <Text tone="muted">{subscribing ? sub.accountIntro : a.intro}</Text>
       <View style={fill} />
       {purchaseFailed && (
         <Card>
           <Text>{sub.failed}</Text>
+          <Button label={copy.retry} onPress={() => void confirm()} />
           <Button
             label={copy.continue}
-            onPress={() => router.replace("/hoje")}
+            variant="ghost"
+            onPress={() => {
+              onboarding.setState({ pendingSubscription: undefined });
+              router.replace("/hoje");
+            }}
           />
         </Card>
       )}

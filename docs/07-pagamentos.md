@@ -15,7 +15,7 @@ Experimentos de preço/paywall: usar Offerings/Experiments do RevenueCat sem mud
 ## Identidade
 
 - `appUserID` do RevenueCat **= `users.id`** do Supabase.
-- Antes do login (anônimo), o SDK pode estar configurado com ID anônimo do RevenueCat; o paywall **só é acessível a usuário registrado**, então compras sempre acontecem com `Purchases.logIn(userId)` feito.
+- No onboarding, a compra acontece **antes** da conta: o SDK roda com o ID anônimo do RevenueCat (`$RCAnonymousID`). Logo depois a pessoa cria a conta; o `Purchases.logIn(userId)` a partir do ID anônimo junta a compra ao usuário e o app chama `POST /v1/billing/sync`. Enquanto a conta não existe, a API não vê a assinatura (a cota continua valendo), por isso o app trava em "Criar conta" até concluir. Dentro do app (usuário registrado), compras sempre acontecem com o `logIn` feito.
 - Após `claim` (06), billing chama a API do RevenueCat para conferir aliases se houver compra anterior em outro ID (caso raro: restauração).
 
 ## Cota de treinos grátis

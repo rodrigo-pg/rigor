@@ -41,7 +41,7 @@ export function useOfferings() {
     queryKey: ["billing", "offerings"],
     enabled: purchasesAvailable && backendEnabled,
     queryFn: async () => {
-      const sdk = await preparePurchases({ browseOnly: true });
+      const sdk = await preparePurchases({ allowAnonymous: true });
       const offerings = await sdk.getOfferings().catch((cause: unknown) => {
         reportFailure("billing_offerings", cause);
         throw cause;
@@ -95,18 +95,17 @@ export function usePurchase() {
 }
 
 /**
- * Buys a package by identifier right after sign-up (outside React Query) and
- * confirms it with the API. Returns null when the person cancels.
+ * Onboarding purchase before the account exists (RevenueCat anonymous id).
+ * Returns false when the person cancels.
  */
-export async function subscribeTo(identifier: string) {
-  const sdk = await preparePurchases();
+export async function purchaseBeforeAccount(identifier: string) {
+  const sdk = await preparePurchases({ allowAnonymous: true });
   const item = (await sdk.getOfferings()).current?.availablePackages.find(
     (p) => p.identifier === identifier,
   );
   if (!item) throw new Error("Plano indisponível na loja.");
   try {
     await sdk.purchasePackage(item);
-    track("purchase_completed");
   } catch (error) {
     if (
       typeof error === "object" &&
@@ -114,9 +113,18 @@ export async function subscribeTo(identifier: string) {
       "userCancelled" in error &&
       error.userCancelled === true
     )
-      return null;
+      return false;
     throw error;
   }
+  track("purchase_completed", { source: "onboarding" });
+  return true;
+}
+/**
+ * After sign-up: moves the purchase to the account (RevenueCat logIn merges the
+ * anonymous id) and confirms it with the API.
+ */
+export async function confirmSubscription() {
+  await preparePurchases();
   const result = await api.v1.billing.sync.post();
   if (result.error || !result.data || "error" in result.data)
     throw new Error("Compra não confirmada. Tente verificar novamente.");

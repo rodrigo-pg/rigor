@@ -81,13 +81,16 @@ export function Root() {
   );
 }
 export function Entry() {
-  const { ready, program, preview, started, step } = onboarding();
+  const { ready, program, preview, started, step, pendingSubscription } =
+    onboarding();
   if (!ready)
     return (
       <Screen>
         <Text tone="muted">Abrindo a Rigor…</Text>
       </Screen>
     );
+  // Paid in onboarding but has no account yet: finish signing up first.
+  if (program && pendingSubscription) return <Redirect href="/conta" />;
   if (program && preview) return <Redirect href="/hoje" />;
   if (program) return <Redirect href="/plano" />;
   if (started)

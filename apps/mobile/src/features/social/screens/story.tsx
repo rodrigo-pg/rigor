@@ -4,9 +4,9 @@ import { contentText, exerciseName, format } from "@rigor/i18n";
 import * as ImagePicker from "expo-image-picker";
 import { router, useLocalSearchParams } from "expo-router";
 import * as Sharing from "expo-sharing";
-import { X } from "lucide-react-native";
+import { ImagePlus, X } from "lucide-react-native";
 import { type ComponentRef, useRef, useState } from "react";
-import { Image, Platform, View } from "react-native";
+import { Image, Platform, StyleSheet, View } from "react-native";
 import { captureRef, releaseCapture } from "react-native-view-shot";
 import { track } from "../../../lib/analytics";
 import { copy, locale } from "../../../lib/i18n";
@@ -29,9 +29,12 @@ import {
 import { workouts } from "../../workout";
 
 const t = copy.story;
-const templates = ["story", "progression", "feed", "photo"] as const;
+const templates = ["story", "progression", "feed"] as const;
 const kg = new Intl.NumberFormat(locale, { maximumFractionDigits: 1 }).format;
 const metaAppId = process.env.EXPO_PUBLIC_META_APP_ID;
+/** Same color with ~85% opacity, for text panels over a photo. */
+const translucent = (hex: string) =>
+  /^#[0-9a-f]{6}$/i.test(hex) ? `${hex}D9` : hex;
 export function Story() {
   const { sessionId, exerciseId } = useLocalSearchParams<{
     sessionId?: string;
@@ -52,11 +55,11 @@ export function Story() {
     record ? "record" : "completed",
     "custom",
   ] as const;
-  const hasPhotoLayout = template === "photo";
+  const [photo, setPhoto] = useState<string>();
+  const hasPhoto = Boolean(photo);
   const isSquare = template === "feed";
   const isProgression = template === "progression";
   const [custom, setCustom] = useState("");
-  const [photo, setPhoto] = useState<string>();
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
   const [imageReady, setImageReady] = useState(false);
@@ -74,7 +77,6 @@ export function Story() {
       if (!result.canceled && result.assets[0]?.uri) {
         setImageReady(false);
         setPhoto(result.assets[0].uri);
-        setTemplate("photo");
       }
     } catch {
       setMessage(t.pickFailed);
@@ -158,22 +160,15 @@ export function Story() {
                     ? t.download
                     : t.share
               }
-              disabled={busy || (hasPhotoLayout && (!photo || !imageReady))}
+              disabled={busy || (hasPhoto && !imageReady)}
               onPress={() => void render()}
             />
             {metaAppId && Platform.OS !== "web" && !isSquare && (
               <Button
                 label={t.instagram}
                 variant="outline"
-                disabled={busy || (hasPhotoLayout && (!photo || !imageReady))}
+                disabled={busy || (hasPhoto && !imageReady)}
                 onPress={() => void render("instagram")}
-              />
-            )}
-            {hasPhotoLayout && !photo && (
-              <Button
-                label={t.choosePhoto}
-                variant="outline"
-                onPress={() => void pick()}
               />
             )}
           </>
@@ -201,13 +196,13 @@ export function Story() {
                 width: "100%",
                 maxWidth: 240,
                 aspectRatio: isSquare ? 1 : 9 / 16,
-                backgroundColor: hasPhotoLayout ? c.raised : c.background,
+                backgroundColor: c.background,
                 overflow: "hidden",
                 justifyContent: "space-between",
                 padding: 16,
               }}
             >
-              {hasPhotoLayout && photo && (
+              {photo && (
                 <Image
                   accessible={false}
                   source={{ uri: photo }}
@@ -216,29 +211,23 @@ export function Story() {
                     setImageReady(false);
                     setMessage(t.loadFailed);
                   }}
-                  style={{
-                    position: "absolute",
-                    width: "100%",
-                    height: "100%",
-                    top: 0,
-                    left: 0,
-                  }}
+                  style={StyleSheet.absoluteFill}
                   resizeMode="cover"
                 />
               )}
               <View
                 style={{
-                  alignSelf: hasPhotoLayout ? "flex-end" : "flex-start",
+                  alignSelf: hasPhoto ? "flex-end" : "flex-start",
                   borderRadius: 8,
                   paddingHorizontal: 8,
                   paddingVertical: 4,
-                  backgroundColor: hasPhotoLayout ? c.primary : c.background,
+                  backgroundColor: hasPhoto ? c.primary : c.background,
                 }}
               >
                 <Text
                   weight="semibold"
                   size={11}
-                  tone={hasPhotoLayout ? "onPrimary" : "accent"}
+                  tone={hasPhoto ? "onPrimary" : "accent"}
                 >
                   {sticker === "custom" ? custom : t.sticker[sticker]}
                 </Text>
@@ -246,11 +235,11 @@ export function Story() {
               <View
                 style={{
                   gap: 6,
-                  backgroundColor: hasPhotoLayout
-                    ? c.background
+                  backgroundColor: hasPhoto
+                    ? translucent(c.background)
                     : "transparent",
                   borderRadius: 12,
-                  padding: hasPhotoLayout ? 12 : 0,
+                  padding: hasPhoto ? 12 : 0,
                 }}
               >
                 <Label>
@@ -266,9 +255,7 @@ export function Story() {
                   <Bars values={record.trend} />
                 ) : (
                   <Text tone="muted" size={12}>
-                    {hasPhotoLayout && !photo
-                      ? t.addPhoto
-                      : format(t.caption, { day: session.day.label, sets })}
+                    {format(t.caption, { day: session.day.label, sets })}
                   </Text>
                 )}
                 <View style={row}>
@@ -278,13 +265,25 @@ export function Story() {
               </View>
             </View>
           </Card>
-          {hasPhotoLayout && photo && (
+          <View style={row}>
             <Button
-              label={t.changePhoto}
+              label={photo ? t.changePhoto : t.choosePhoto}
+              icon={ImagePlus}
               variant="outline"
+              style={{ flex: 1 }}
               onPress={() => void pick()}
             />
-          )}
+            {photo && (
+              <Button
+                label={copy.feed.removePhoto}
+                variant="ghost"
+                onPress={() => {
+                  setPhoto(undefined);
+                  setImageReady(false);
+                }}
+              />
+            )}
+          </View>
           <Label>{t.stickers}</Label>
           <View style={{ ...row, flexWrap: "wrap" }}>
             {stickerOptions.map((item) => (
