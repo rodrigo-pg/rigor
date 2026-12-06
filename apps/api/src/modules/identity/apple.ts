@@ -3,6 +3,7 @@ import { eq } from "drizzle-orm";
 import { createRemoteJWKSet, importPKCS8, jwtVerify, SignJWT } from "jose";
 import type { Db } from "../../platform/db";
 import { AppError } from "../../platform/http";
+import { reportEvent } from "../../platform/observability";
 import { appleCredentials } from "./schema";
 
 export type AppleClient = {
@@ -35,11 +36,22 @@ export function appleClient(config: {
     path: "token" | "revoke",
     body: Record<string, string>,
   ) => {
+    // Reasons are logged without codes, tokens or personal data, so a
+    // misconfigured key (invalid_client) is distinguishable from user errors.
+    const fail = (reason: string, status?: number) => {
+      reportEvent("apple_auth_failed", { path, reason, status });
+      return unavailable();
+    };
+    let privateKey: CryptoKey;
     try {
-      const privateKey = await importPKCS8(
+      privateKey = await importPKCS8(
         config.privateKey.replace(/\\n/g, "\n"),
         "ES256",
       );
+    } catch {
+      throw fail("private_key_invalid");
+    }
+    try {
       const secret = await new SignJWT({})
         .setProtectedHeader({ alg: "ES256", kid: config.keyId })
         .setIssuedAt()
@@ -57,10 +69,18 @@ export function appleClient(config: {
         }),
         signal: AbortSignal.timeout(8000),
       });
-      if (!response.ok) throw unavailable();
+      if (!response.ok) {
+        const detail: unknown = await response.json().catch(() => null);
+        const reason =
+          detail && typeof detail === "object" && "error" in detail
+            ? String(detail.error).slice(0, 40)
+            : "http_error";
+        throw fail(reason, response.status);
+      }
       return response;
-    } catch {
-      throw unavailable();
+    } catch (error) {
+      if (error instanceof AppError) throw error;
+      throw fail("network");
     }
   };
   return {
@@ -76,12 +96,23 @@ export function appleClient(config: {
         typeof payload.id_token !== "string" ||
         !("refresh_token" in payload) ||
         typeof payload.refresh_token !== "string"
-      )
+      ) {
+        reportEvent("apple_auth_failed", {
+          path: "token",
+          reason: "response_invalid",
+        });
         throw unavailable();
+      }
       const result = await jwtVerify(payload.id_token, jwks, {
         issuer: "https://appleid.apple.com",
         audience: config.clientId,
         algorithms: ["RS256"],
+      }).catch(() => {
+        reportEvent("apple_auth_failed", {
+          path: "token",
+          reason: "id_token_invalid",
+        });
+        throw unavailable();
       });
       if (!result.payload.sub) throw unavailable();
       return {
