@@ -2,6 +2,11 @@ import { kg } from "@rigor/domain";
 import { methodology } from "@rigor/domain/methodology";
 import { nutritionTargets } from "@rigor/domain/nutrition";
 import { contentText, exerciseName, format, planName } from "@rigor/i18n";
+import {
+  AppleAuthenticationButton,
+  AppleAuthenticationButtonStyle,
+  AppleAuthenticationButtonType,
+} from "expo-apple-authentication";
 import { router, useLocalSearchParams } from "expo-router";
 import { CheckCircle2, Circle, Mail } from "lucide-react-native";
 import { useEffect, useRef, useState } from "react";
@@ -735,11 +740,19 @@ export function Account({ login = false }: { login?: boolean }) {
       {backendEnabled ? (
         <>
           {apple && (
-            <Button
-              label={a.apple}
-              variant="outline"
-              disabled={pending}
-              onPress={() => void native("apple")}
+            // Native Sign in with Apple button: one tap with Face ID, no typing.
+            <AppleAuthenticationButton
+              buttonType={AppleAuthenticationButtonType.CONTINUE}
+              buttonStyle={AppleAuthenticationButtonStyle.WHITE}
+              cornerRadius={12}
+              style={{
+                height: 56,
+                width: "100%",
+                opacity: pending ? 0.5 : 1,
+              }}
+              onPress={() => {
+                if (!pending) void native("apple");
+              }}
             />
           )}
           {googleAvailable && (
@@ -754,7 +767,7 @@ export function Account({ login = false }: { login?: boolean }) {
             <Button
               label={a.email}
               icon={Mail}
-              variant="outline"
+              variant={apple || googleAvailable ? "ghost" : "outline"}
               disabled={pending}
               onPress={() => setShowEmail(true)}
             />
