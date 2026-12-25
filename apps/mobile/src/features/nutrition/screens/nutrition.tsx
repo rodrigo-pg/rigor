@@ -17,7 +17,8 @@ import {
   CalendarCheck,
   Camera,
   ChevronRight,
-  Plus,
+  type LucideIcon,
+  PenLine,
   ScanBarcode,
   Target,
   UtensilsCrossed,
@@ -27,13 +28,11 @@ import { Pressable, View } from "react-native";
 import { copy } from "../../../lib/i18n";
 import { backendEnabled } from "../../../lib/supabase";
 import {
-  ActionTile,
   AddButton,
   Button,
   Card,
   Chip,
   Display,
-  Fab,
   fill,
   Header,
   Icon,
@@ -379,6 +378,76 @@ function KcalRing({
     </Ring>
   );
 }
+/** One way to log a meal (type, photo, barcode) inside the log card. */
+function LogOption({
+  label,
+  glyph,
+  onPress,
+}: {
+  label: string;
+  glyph: LucideIcon;
+  onPress: () => void;
+}) {
+  const c = useColors();
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={`${t.logMeal}: ${label}`}
+      onPress={onPress}
+      style={({ pressed }) => ({
+        flex: 1,
+        flexBasis: 0,
+        alignItems: "center",
+        gap: 8,
+        paddingVertical: 14,
+        borderRadius: 12,
+        backgroundColor: c.raised,
+        opacity: pressed ? 0.7 : 1,
+      })}
+    >
+      <Icon glyph={glyph} tone="accent" size={22} />
+      <Text size={13} weight="semibold">
+        {label}
+      </Text>
+    </Pressable>
+  );
+}
+/** Compact shortcut: icon and label in one line. */
+function ShortcutRow({
+  label,
+  glyph,
+  onPress,
+}: {
+  label: string;
+  glyph: LucideIcon;
+  onPress: () => void;
+}) {
+  const c = useColors();
+  return (
+    <Pressable
+      accessibilityRole="button"
+      onPress={onPress}
+      style={({ pressed }) => ({
+        ...row,
+        flex: 1,
+        flexBasis: 0,
+        gap: 10,
+        minHeight: 64,
+        paddingHorizontal: 14,
+        borderRadius: 14,
+        borderWidth: 1,
+        borderColor: c.border,
+        backgroundColor: c.surface,
+        opacity: pressed ? 0.7 : 1,
+      })}
+    >
+      <Icon glyph={glyph} tone="accent" size={20} />
+      <Text size={14} weight="semibold" style={{ flexShrink: 1 }}>
+        {label}
+      </Text>
+    </Pressable>
+  );
+}
 /** Compact summary of today's nutrition for the home screen. */
 export function NutritionSummary() {
   const data = useNutrition();
@@ -449,7 +518,7 @@ export function FoodToday() {
     router.push({ pathname: "/nutricao/registrar", params });
   return (
     <View style={fill}>
-      <Screen tab bodyStyle={{ paddingBottom: target ? 96 : 20 }}>
+      <Screen tab>
         <View style={row}>
           <Display style={fill}>{copy.today.nutrition}</Display>
           <PillButton
@@ -497,29 +566,44 @@ export function FoodToday() {
               <KcalRing used={used.kcal} target={target.kcal} size={116} />
               <MacroBars used={used} target={target} />
             </Card>
-            {(
-              [
-                [
-                  [t.weeklyShort, CalendarCheck, "/nutricao/semana"],
-                  [t.menuShort, UtensilsCrossed, "/nutricao/cardapio"],
-                ],
-                [
-                  [t.photoShort, Camera, "/nutricao/camera"],
-                  [t.barcodeShort, ScanBarcode, "/nutricao/codigo"],
-                ],
-              ] as const
-            ).map((pair) => (
-              <View key={pair[0][2]} style={{ ...row, gap: 10 }}>
-                {pair.map(([label, glyph, href]) => (
-                  <ActionTile
-                    key={href}
+            <Card style={{ gap: 12 }}>
+              <Label>{t.logMeal}</Label>
+              <View style={{ ...row, gap: 8 }}>
+                {(
+                  [
+                    [t.logType, PenLine, () => logMeal()],
+                    [t.logPhoto, Camera, () => router.push("/nutricao/camera")],
+                    [
+                      t.logCode,
+                      ScanBarcode,
+                      () => router.push("/nutricao/codigo"),
+                    ],
+                  ] as const
+                ).map(([label, glyph, onPress]) => (
+                  <LogOption
+                    key={label}
                     label={label}
                     glyph={glyph}
-                    onPress={() => router.push(href)}
+                    onPress={onPress}
                   />
                 ))}
               </View>
-            ))}
+            </Card>
+            <View style={{ ...row, gap: 10 }}>
+              {(
+                [
+                  [t.weeklyShort, CalendarCheck, "/nutricao/semana"],
+                  [t.menuShort, UtensilsCrossed, "/nutricao/cardapio"],
+                ] as const
+              ).map(([label, glyph, href]) => (
+                <ShortcutRow
+                  key={href}
+                  label={label}
+                  glyph={glyph}
+                  onPress={() => router.push(href)}
+                />
+              ))}
+            </View>
             <Label>{t.meals}</Label>
             {(
               saved?.meals.map((meal) => meal.slot) ??
@@ -593,9 +677,6 @@ export function FoodToday() {
           </>
         )}
       </Screen>
-      {target && (
-        <Fab label={t.logMeal} icon={Plus} onPress={() => logMeal()} />
-      )}
     </View>
   );
 }
