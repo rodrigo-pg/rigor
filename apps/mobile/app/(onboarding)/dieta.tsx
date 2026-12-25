@@ -1,4 +1,4 @@
 import { Wizard } from "../../src/features/onboarding/screens/wizard";
 export default function Route() {
-  return <Wizard index={7} />;
+  return <Wizard index={6} />;
 }

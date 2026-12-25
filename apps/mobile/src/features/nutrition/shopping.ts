@@ -18,7 +18,7 @@ export function useShopping(week: string) {
   const checks = checklist((s) => s.picked[`week:${week}`]);
   const target =
     !backendEnabled && person && profile
-      ? nutritionTargets(person, profile.mode, weeklyOffset)
+      ? nutritionTargets(person, profile, weeklyOffset)
       : null;
   const local =
     target && profile

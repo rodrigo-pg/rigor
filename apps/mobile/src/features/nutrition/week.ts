@@ -21,9 +21,9 @@ export function useWeeklyReview() {
   const cache = useQueryClient();
   const week = latestReviewWeek(new Date(), zone);
   const targets =
-    user && profile && nutritionTargets(user, profile.mode, weeklyOffset);
+    user && profile && nutritionTargets(user, profile, weeklyOffset);
   const lower =
-    user && profile && nutritionTargets(user, profile.mode, weeklyOffset - 100);
+    user && profile && nutritionTargets(user, profile, weeklyOffset - 100);
   const localReview = (): WeeklyReview | null => {
     if (!user || !profile || !targets) return null;
     if (decisions?.[week]) return decisions[week];
@@ -42,6 +42,7 @@ export function useWeeklyReview() {
       targets,
       trainingDays,
       mode: profile.mode,
+      pace: profile.pace,
       weightKg: user.weightKg,
       allowLower:
         weeklyOffset > -400 &&

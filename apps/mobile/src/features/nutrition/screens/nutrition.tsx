@@ -3,6 +3,7 @@ import {
   shouldSuggestPostWorkoutDinner,
 } from "@rigor/domain/meal-plan";
 import {
+  defaultPace,
   type Macros,
   type Mode,
   mealsForDay,
@@ -54,6 +55,7 @@ import { onboarding } from "../../onboarding";
 import { useNutrition } from "..";
 import { useMealPlan } from "../plan";
 import { mealSlotLabel, nutritionNumber } from "../presentation";
+import { PacePicker, PaceSummary } from "./pace";
 
 const setup = copy.foodSetup;
 const t = copy.foodDiary;
@@ -87,8 +89,17 @@ export function Targets() {
   const profile = onboarding((s) => s.profile);
   const nutrition = useNutrition();
   const [chosen, pick] = useState<Mode>();
+  const [chosenPace, pickPace] = useState<number>();
   const mode = chosen ?? nutrition.profile?.mode ?? "maintain";
-  const targets = profile && nutritionTargets(profile, mode);
+  const pace =
+    mode === "maintain"
+      ? undefined
+      : (chosenPace ??
+        (nutrition.profile?.mode === mode
+          ? nutrition.profile.pace
+          : undefined) ??
+        defaultPace[mode]);
+  const targets = profile && nutritionTargets(profile, { mode, pace });
   return (
     <Screen
       header={
@@ -103,7 +114,7 @@ export function Targets() {
             onPress={() =>
               router.push({
                 pathname: "/nutricao/preferencias",
-                params: { mode },
+                params: pace ? { mode, pace: String(pace) } : { mode },
               })
             }
           />
@@ -115,15 +126,34 @@ export function Targets() {
       <Text tone="muted">{setup.estimate}</Text>
       {targets ? (
         <>
-          {modes.map((item) => (
+          {(["deficit", "maintain", "surplus"] as const).map((item) => (
             <Option
               key={item}
-              title={setup.modes[item]}
-              description={setup.hints[item]}
+              title={setup.goalModes[item]}
+              description={setup.goalHints[item]}
               selected={mode === item}
-              onPress={() => pick(item)}
+              onPress={() => {
+                pick(item);
+                pickPace(undefined);
+              }}
             />
           ))}
+          {mode !== "maintain" && profile && (
+            <>
+              <Label>{copy.onboarding.titles[7]}</Label>
+              <PacePicker
+                mode={mode}
+                weightKg={profile.weightKg}
+                value={pace}
+                onChange={pickPace}
+              />
+              <PaceSummary
+                person={profile}
+                mode={mode}
+                pace={pace ?? defaultPace[mode]}
+              />
+            </>
+          )}
           <Card>
             <View style={row}>
               <View style={fill}>
@@ -152,7 +182,7 @@ export function Targets() {
   );
 }
 export function Preferences() {
-  const { mode } = useLocalSearchParams<{ mode?: Mode }>();
+  const { mode, pace } = useLocalSearchParams<{ mode?: Mode; pace?: string }>();
   const data = useNutrition();
   const [draft, set] = useState<Partial<NutritionProfile>>({});
   const current: NutritionProfile = {
@@ -162,7 +192,9 @@ export function Preferences() {
     styles: [],
     ...data.profile,
     ...draft,
-    ...(mode && modes.includes(mode) ? { mode } : {}),
+    ...(mode && modes.includes(mode)
+      ? { mode, pace: mode === "maintain" || !pace ? undefined : Number(pace) }
+      : {}),
   };
   const [consent, setConsent] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
@@ -457,7 +489,7 @@ export function NutritionSummary() {
     (profile?.days ?? []).includes(new Date().getDay() || 7);
   const target =
     profile && data.profile
-      ? (nutritionTargets(profile, data.profile.mode, data.weeklyOffset)?.[
+      ? (nutritionTargets(profile, data.profile, data.weeklyOffset)?.[
           training ? "training" : "rest"
         ] ?? null)
       : null;
@@ -499,7 +531,7 @@ export function FoodToday() {
       (profile?.days ?? []).includes(new Date().getDay() || 7));
   const goals =
     profile && data.profile
-      ? nutritionTargets(profile, data.profile.mode, data.weeklyOffset)
+      ? nutritionTargets(profile, data.profile, data.weeklyOffset)
       : null;
   const target = goals?.[training ? "training" : "rest"];
   const suggestDinner = shouldSuggestPostWorkoutDinner(

@@ -60,6 +60,8 @@ export function weeklyReview(input: {
   mode: Mode;
   weightKg: number;
   allowLower: boolean;
+  /** Chosen weekly pace (kg); the target range centers on it. */
+  pace?: number;
 }) {
   const { week, weights, intake, targets, trainingDays, mode, weightKg } =
     input;
@@ -87,12 +89,22 @@ export function weeklyReview(input: {
   };
   const trend = trendFor(end),
     priorTrend = trendFor(offsetDate(end, -7));
+  const paced =
+    input.pace !== undefined && mode !== "maintain"
+      ? (mode === "surplus" ? 1 : -1) * input.pace
+      : null;
+  const band = paced === null ? 0 : Math.max(0.15, Math.abs(paced) * 0.4);
   const [low, high] =
-    mode === "surplus"
-      ? [0.25, 0.5]
-      : mode === "maintain"
-        ? [-0.2, 0.2]
-        : [-0.0075 * weightKg, -0.0025 * weightKg];
+    paced !== null
+      ? [
+          Math.round((paced - band) * 100) / 100,
+          Math.round((paced + band) * 100) / 100,
+        ]
+      : mode === "surplus"
+        ? [0.25, 0.5]
+        : mode === "maintain"
+          ? [-0.2, 0.2]
+          : [-0.0075 * weightKg, -0.0025 * weightKg];
   const counted = (start: string) =>
     Object.keys(intake).filter(
       (day) =>

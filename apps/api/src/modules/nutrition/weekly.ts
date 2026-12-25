@@ -54,12 +54,13 @@ async function calculateReview(
     .where(eq(profiles.userId, userId));
   const plan = await getProgram(db, userId);
   if (!profile || !plan) return null;
-  const { mode } = profile.preferences;
-  const targets = nutritionTargets(plan.profile, mode, profile.weeklyOffset);
+  const { mode, pace } = profile.preferences;
+  const goal = { mode, pace };
+  const targets = nutritionTargets(plan.profile, goal, profile.weeklyOffset);
   if (!targets) return null;
   const proposedLower = nutritionTargets(
     plan.profile,
-    mode,
+    goal,
     profile.weeklyOffset - 100,
   );
   const end = offsetDate(week, 6),
@@ -88,6 +89,7 @@ async function calculateReview(
     targets,
     trainingDays,
     mode,
+    pace,
     weightKg: weights.at(-1)?.kg ?? plan.profile.weightKg,
     allowLower:
       profile.weeklyOffset > -400 &&

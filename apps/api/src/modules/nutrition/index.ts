@@ -1,6 +1,7 @@
 import {
   type MealLog,
   type NutritionProfile,
+  normalizePace,
   nutritionTargets,
 } from "@rigor/domain/nutrition";
 import { and, eq, sql } from "drizzle-orm";
@@ -44,7 +45,7 @@ async function getProfile(db: Db | Tx, userId: string) {
 export async function savePreferences(
   db: Db,
   userId: string,
-  profile: NutritionProfile,
+  input: NutritionProfile,
 ) {
   const program = await getProgram(db, userId);
   if (!program || program.profile.age < 18)
@@ -53,6 +54,11 @@ export async function savePreferences(
       "NUTRITION_NOT_ELIGIBLE",
       "Alimentação está disponível apenas para adultos com plano de treino.",
     );
+  const pace = normalizePace(input.mode, input.pace, program.profile.weightKg);
+  const { pace: _pace, ...rest } = input;
+  // Only keep a pace that is valid for the mode and body weight.
+  const profile: NutritionProfile =
+    pace === undefined ? rest : { ...rest, pace };
   const values = { preferences: profile, consentedAt: new Date() };
   const [saved] = await db
     .insert(profiles)
@@ -69,7 +75,7 @@ export async function savePreferences(
     profile,
     targets: nutritionTargets(
       program.profile,
-      profile.mode,
+      profile,
       saved?.weeklyOffset ?? 0,
     ),
   };

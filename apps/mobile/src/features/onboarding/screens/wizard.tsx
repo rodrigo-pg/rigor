@@ -1,13 +1,7 @@
-import { e1rm, kg, plateSizes } from "@rigor/domain";
-import { modes, nutritionTargets } from "@rigor/domain/nutrition";
+import { kg, plateSizes } from "@rigor/domain";
+import { defaultPace, nutritionTargets } from "@rigor/domain/nutrition";
 import { format } from "@rigor/i18n";
-import {
-  equipment,
-  experiences,
-  goals,
-  lifts,
-  presets,
-} from "@rigor/shared-types";
+import { equipment, experiences, goals, presets } from "@rigor/shared-types";
 import { router } from "expo-router";
 import {
   ArrowUp,
@@ -41,6 +35,7 @@ import {
   Toggle,
 } from "../../../ui";
 import { nutritionNumber } from "../../nutrition/presentation";
+import { PacePicker, PaceSummary } from "../../nutrition/screens/pace";
 import { useStartOnboarding } from "../api";
 import {
   type DietDraft,
@@ -177,9 +172,10 @@ export function Wizard({ index }: { index: number }) {
   const { draft, patch, preset, mark } = onboarding();
   const [error, setError] = useState("");
   const [more, showMore] = useState(false);
-  const [liftText, setLiftText] = useState<Record<string, string>>({});
+  const startMode = defaultMode(draft.goal);
   const diet: DietDraft = draft.diet ?? {
-    mode: defaultMode(draft.goal),
+    mode: startMode,
+    pace: startMode === "maintain" ? undefined : defaultPace[startMode],
     meals: 4,
     restrictions: [],
     styles: [],
@@ -188,7 +184,7 @@ export function Wizard({ index }: { index: number }) {
   const setDiet = (change: Partial<DietDraft>) =>
     patch({ diet: { ...diet, ...change } });
   const profile = draftProfile(draft);
-  const targets = profile ? nutritionTargets(profile, diet.mode) : null;
+  const targets = profile ? nutritionTargets(profile, diet) : null;
   const next = (skip = false) => {
     if (index === 0 && !draft.goal) return setError(t.errors.goal);
     if (index === 1 && !draft.experience) return setError(t.errors.experience);
@@ -204,7 +200,7 @@ export function Wizard({ index }: { index: number }) {
       return setError(t.errors.body);
     if (index === 3 && draft.days.length !== draft.daysPerWeek)
       return setError(format(t.errors.days, { count: draft.daysPerWeek }));
-    if (index >= 7 && skip) {
+    if (index >= 6 && skip) {
       // Nutrition is optional: skipping goes straight to the plan.
       patch({ diet: null });
       mark(steps.length);
@@ -212,39 +208,22 @@ export function Wizard({ index }: { index: number }) {
       router.push("/gerando");
       return;
     }
+    if (index === 6) {
+      const pace =
+        diet.mode === "maintain"
+          ? undefined
+          : (diet.pace ?? defaultPace[diet.mode]);
+      patch({ diet: { ...diet, pace } });
+      if (diet.mode === "maintain") {
+        // No pace to choose when keeping the weight.
+        mark(8);
+        track("onboarding_step_completed", { step: "dieta", skipped: false });
+        router.push("/preferencias");
+        return;
+      }
+    }
     if (index === 7) patch({ diet });
     if (index === 8 && !diet.consent) return setError(t.dietConsentRequired);
-    if (index === 6) {
-      const valid = Object.fromEntries(
-        lifts.flatMap((lift) => {
-          const base = draft.lifts[lift];
-          const loadKg = decimal(
-            liftText[`${lift}-kg`] ?? (base ? kg(base.loadKg) : ""),
-          );
-          const reps = decimal(
-            liftText[`${lift}-reps`] ?? (base ? String(base.reps) : ""),
-          );
-          return Number.isFinite(loadKg) || Number.isFinite(reps)
-            ? [[lift, { loadKg, reps }]]
-            : [];
-        }),
-      );
-      if (
-        !skip &&
-        Object.values(valid).some(
-          ({ loadKg, reps }) =>
-            !(
-              loadKg > 0 &&
-              loadKg <= 500 &&
-              Number.isInteger(reps) &&
-              reps >= 1 &&
-              reps <= 15
-            ),
-        )
-      )
-        return setError(t.errors.lifts);
-      patch({ lifts: skip ? {} : valid });
-    }
     mark(index + 1);
     track("onboarding_step_completed", {
       step: steps[index] ?? "unknown",
@@ -453,75 +432,21 @@ export function Wizard({ index }: { index: number }) {
         </>
       );
       break;
-    case 6: {
-      const bench = decimal(
-        liftText["bench-press-kg"] ??
-          String(draft.lifts["bench-press"]?.loadKg ?? ""),
-      );
-      const reps = decimal(
-        liftText["bench-press-reps"] ??
-          String(draft.lifts["bench-press"]?.reps ?? ""),
-      );
+    case 6:
       content = (
         <>
-          {lifts.map((lift, i) => (
-            <Card key={lift} style={row}>
-              <Text size={13} weight="semibold" style={fill}>
-                {t.lifts[i]}
-              </Text>
-              <View style={{ width: 74 }}>
-                <Field
-                  label={t.load}
-                  keyboardType="decimal-pad"
-                  maxLength={6}
-                  placeholder="–"
-                  value={
-                    liftText[`${lift}-kg`] ??
-                    (draft.lifts[lift] ? kg(draft.lifts[lift].loadKg) : "")
-                  }
-                  onChangeText={(value) =>
-                    setLiftText({ ...liftText, [`${lift}-kg`]: value })
-                  }
-                />
-              </View>
-              <View style={{ width: 63 }}>
-                <Field
-                  label={t.reps}
-                  keyboardType="number-pad"
-                  maxLength={2}
-                  placeholder="–"
-                  value={
-                    liftText[`${lift}-reps`] ??
-                    String(draft.lifts[lift]?.reps ?? "")
-                  }
-                  onChangeText={(value) =>
-                    setLiftText({ ...liftText, [`${lift}-reps`]: value })
-                  }
-                />
-              </View>
-            </Card>
-          ))}
-          {bench > 0 && reps >= 1 && reps <= 15 && (
-            <Card tone="iceSurface">
-              <Text>
-                {format(t.benchEstimate, { kg: kg(e1rm(bench, reps)) })}
-              </Text>
-            </Card>
-          )}
-        </>
-      );
-      break;
-    }
-    case 7:
-      content = (
-        <>
-          {modes.map((item) => (
+          {(["deficit", "maintain", "surplus"] as const).map((item) => (
             <Option
               key={item}
-              title={food.modes[item]}
-              description={food.hints[item]}
+              title={food.goalModes[item]}
+              description={food.goalHints[item]}
               selected={diet.mode === item}
-              onPress={() => setDiet({ mode: item })}
+              onPress={() =>
+                setDiet({
+                  mode: item,
+                  pace: item === "maintain" ? undefined : defaultPace[item],
+                })
+              }
             />
           ))}
           {targets ? (
@@ -551,6 +476,28 @@ export function Wizard({ index }: { index: number }) {
           )}
         </>
       );
+      break;
+    case 7:
+      content =
+        diet.mode !== "maintain" && profile ? (
+          <>
+            <PacePicker
+              mode={diet.mode}
+              weightKg={profile.weightKg}
+              value={diet.pace}
+              onChange={(pace) => setDiet({ pace })}
+            />
+            <PaceSummary
+              person={profile}
+              mode={diet.mode}
+              pace={diet.pace ?? defaultPace[diet.mode]}
+            />
+          </>
+        ) : (
+          <Card>
+            <Text tone="muted">{food.unavailable}</Text>
+          </Card>
+        );
       break;
     default:
       content = (
@@ -632,7 +579,7 @@ export function Wizard({ index }: { index: number }) {
           <Button label={copy.continue} onPress={() => next()} />
           {index >= 6 && (
             <Button
-              label={index === 6 ? t.skipLifts : t.skipDiet}
+              label={t.skipDiet}
               variant="ghost"
               onPress={() => next(true)}
             />

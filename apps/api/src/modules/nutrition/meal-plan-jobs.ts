@@ -79,7 +79,7 @@ export function mealPlanJobs() {
         if (!program) return;
         const targets = nutritionTargets(
           program.profile,
-          stored.preferences.mode,
+          stored.preferences,
           stored.weeklyOffset,
         );
         if (!targets) return;

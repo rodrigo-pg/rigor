@@ -150,6 +150,29 @@ export const ptBR = {
     },
   },
   foodSetup: {
+    goalModes: {
+      deficit: "Perder peso",
+      maintain: "Manter o peso",
+      surplus: "Ganhar peso",
+    },
+    goalHints: {
+      deficit: "Déficit calórico com proteína alta para preservar músculo.",
+      maintain: "Comer o que você gasta e melhorar a composição corporal.",
+      surplus: "Superávit controlado para ganhar massa.",
+    },
+    pace: "{kg} kg por semana",
+    paceLabels: {
+      "0.25": "Leve",
+      "0.5": "Moderado",
+      "0.75": "Acelerado",
+      "1": "Agressivo",
+    },
+    paceRecommended: "Recomendado",
+    paceKcal: "Cerca de {kcal} kcal por dia em relação à manutenção.",
+    paceCapped:
+      "Para proteger sua massa muscular, sua meta fica em cerca de {kg} kg por semana.",
+    paceLimit:
+      "Ritmos acima de 0,75% do seu peso por semana não são oferecidos: aumentam a perda de músculo.",
     title: "Comer para\no seu objetivo",
     estimate:
       "Estimativas baseadas no seu peso, treino e objetivo. Não substituem orientação nutricional.",
@@ -376,8 +399,8 @@ export const ptBR = {
       "Sua rotina",
       "Onde você treina?",
       "Confira os equipamentos",
-      "Sabe suas cargas?",
-      "Sua alimentação",
+      "Seu foco na alimentação",
+      "Em que ritmo?",
       "Do que você gosta?",
     ],
     descriptions: [
@@ -387,8 +410,8 @@ export const ptBR = {
       "Montamos o plano para caber na sua semana. Dá para mudar a qualquer momento.",
       "O plano só usa o que existe na sua academia.",
       "Marcamos os equipamentos do local escolhido. Desmarque o que falta.",
-      "Uma série recente de cada já basta. Não sabe? Sem problema: a gente calibra no primeiro treino.",
-      "Calculamos calorias e proteína com os seus dados. Escolha o foco da sua alimentação.",
+      "O que você quer para o seu peso? Calculamos calorias e proteína com os seus dados.",
+      "Quanto mudar por semana. Ritmos mais lentos preservam mais músculo e são mais fáceis de manter.",
       "Os cardápios usam só o que combina com você.",
     ],
     goals: [
@@ -1551,6 +1574,29 @@ export const en: Copy = {
     },
   },
   foodSetup: {
+    goalModes: {
+      deficit: "Lose weight",
+      maintain: "Keep my weight",
+      surplus: "Gain weight",
+    },
+    goalHints: {
+      deficit: "Calorie deficit with high protein to keep muscle.",
+      maintain: "Eat what you burn and improve body composition.",
+      surplus: "Controlled surplus to build mass.",
+    },
+    pace: "{kg} kg per week",
+    paceLabels: {
+      "0.25": "Gentle",
+      "0.5": "Moderate",
+      "0.75": "Fast",
+      "1": "Aggressive",
+    },
+    paceRecommended: "Recommended",
+    paceKcal: "About {kcal} kcal a day versus maintenance.",
+    paceCapped:
+      "To protect your muscle, your target is about {kg} kg per week.",
+    paceLimit:
+      "Paces above 0.75% of your body weight per week aren't offered: they increase muscle loss.",
     title: "Eat for\nyour goal",
     estimate:
       "Estimates are based on your weight, workouts and goal. They don't replace professional nutrition advice.",
@@ -1776,8 +1822,8 @@ export const en: Copy = {
       "Your routine",
       "Where do you train?",
       "Check the equipment",
-      "Know your loads?",
-      "Your nutrition",
+      "Your nutrition focus",
+      "At what pace?",
       "What do you like?",
     ],
     descriptions: [
@@ -1787,8 +1833,8 @@ export const en: Copy = {
       "We fit the plan into your week. You can change it at any time.",
       "The plan only uses what your gym has.",
       "We checked the equipment for this place. Uncheck what's missing.",
-      "One recent set of each is enough. Not sure? No problem: we calibrate in your first workout.",
-      "We calculate calories and protein from your data. Choose your nutrition focus.",
+      "What do you want for your weight? We calculate calories and protein from your data.",
+      "How much to change per week. Slower paces keep more muscle and are easier to stick with.",
       "Meal plans only use what suits you.",
     ],
     goals: ["Build muscle", "Get stronger", "Get lean", "Health and fitness"],
@@ -2913,6 +2959,29 @@ export const es: Copy = {
     },
   },
   foodSetup: {
+    goalModes: {
+      deficit: "Perder peso",
+      maintain: "Mantener el peso",
+      surplus: "Ganar peso",
+    },
+    goalHints: {
+      deficit: "Déficit calórico con proteína alta para conservar músculo.",
+      maintain: "Comer lo que gastas y mejorar la composición corporal.",
+      surplus: "Superávit controlado para ganar masa.",
+    },
+    pace: "{kg} kg por semana",
+    paceLabels: {
+      "0.25": "Suave",
+      "0.5": "Moderado",
+      "0.75": "Rápido",
+      "1": "Agresivo",
+    },
+    paceRecommended: "Recomendado",
+    paceKcal: "Unas {kcal} kcal al día respecto al mantenimiento.",
+    paceCapped:
+      "Para proteger tu músculo, tu meta queda en unos {kg} kg por semana.",
+    paceLimit:
+      "No ofrecemos ritmos de más del 0,75% de tu peso por semana: aumentan la pérdida de músculo.",
     title: "Come según\ntu objetivo",
     estimate:
       "Estimaciones basadas en tu peso, entrenamiento y objetivo. No sustituyen el asesoramiento nutricional profesional.",
@@ -3139,8 +3208,8 @@ export const es: Copy = {
       "Tu rutina",
       "¿Dónde entrenas?",
       "Revisa el equipamiento",
-      "¿Conoces tus cargas?",
-      "Tu alimentación",
+      "Tu enfoque en la alimentación",
+      "¿A qué ritmo?",
       "¿Qué te gusta?",
     ],
     descriptions: [
@@ -3150,8 +3219,8 @@ export const es: Copy = {
       "Ajustamos el plan a tu semana. Puedes cambiarlo cuando quieras.",
       "El plan solo usa lo que hay en tu gimnasio.",
       "Marcamos el equipamiento de este lugar. Desmarca lo que falte.",
-      "Basta una serie reciente de cada uno. ¿No lo sabes? Sin problema: calibramos en el primer entreno.",
-      "Calculamos calorías y proteína con tus datos. Elige el enfoque de tu alimentación.",
+      "¿Qué quieres para tu peso? Calculamos calorías y proteína con tus datos.",
+      "Cuánto cambiar por semana. Los ritmos más lentos conservan más músculo y son más fáciles de mantener.",
       "Los menús solo usan lo que va contigo.",
     ],
     goals: [

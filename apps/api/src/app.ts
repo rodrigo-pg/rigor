@@ -410,6 +410,7 @@ export function makeApp({
                 t.Literal("maintain"),
                 t.Literal("deficit"),
               ]),
+              pace: t.Optional(t.Number({ minimum: 0.25, maximum: 1 })),
               meals: t.Integer({ minimum: 3, maximum: 6 }),
               restrictions: t.Array(t.String({ maxLength: 40 }), {
                 maxItems: 8,

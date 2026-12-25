@@ -12,13 +12,15 @@ export const steps = [
   "rotina",
   "academia",
   "equipamentos",
-  "cargas",
   "dieta",
+  "ritmo",
   "preferencias",
 ] as const;
 /** Diet answers from onboarding; saved to the account once it exists. */
 export type DietDraft = {
   mode: Mode;
+  /** kg per week for deficit/surplus (see domain `paces`). */
+  pace?: number;
   meals: number;
   restrictions: string[];
   styles: string[];

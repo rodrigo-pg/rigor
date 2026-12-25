@@ -220,7 +220,7 @@ export function ReadyPlan() {
       </Screen>
     );
   const targets =
-    diet?.consent && profile ? nutritionTargets(profile, diet.mode) : null;
+    diet?.consent && profile ? nutritionTargets(profile, diet) : null;
   const start = () => {
     if (backendEnabled) router.push("/assinar");
     else {

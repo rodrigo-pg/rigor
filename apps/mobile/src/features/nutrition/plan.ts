@@ -46,7 +46,7 @@ export function useMealPlan(date = todayDate()) {
   });
   const target =
     person && nutrition.profile
-      ? nutritionTargets(person, nutrition.profile.mode, nutrition.weeklyOffset)
+      ? nutritionTargets(person, nutrition.profile, nutrition.weeklyOffset)
       : null;
   const saved = backendEnabled
     ? query.data

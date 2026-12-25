@@ -172,6 +172,10 @@ TMB (Mifflin-St Jeor): homem 10·peso + 6,25·altura − 5·idade + 5; mulher �
 Gasto em dia de descanso = TMB × 1,4 (ajustável por passos médios: 1,3 / 1,4 / 1,55)
 Dia de treino = descanso + kcal do treino (≈ 5 kcal × min de treino, limitado a 400)
 Ajuste do modo: surplus +250, maintain 0, deficit −300 (no máx. −20% do gasto)
+Com ritmo escolhido (onboarding / Meta): ±1100 kcal/dia por kg/semana (≈7700 kcal/kg)
+  perda: 0,25 · 0,5 · 0,75 · 1 kg/semana, só até 0,75% do peso; déficit até −25% do gasto
+  ganho: 0,25 · 0,5 kg/semana; manter: sem ritmo
+  revisão semanal mira o ritmo escolhido ± max(0,15; 40% do ritmo)
 Proteína = 2,0 g/kg (mín. 1,6 g/kg), igual em todos os dias
 Gordura = 0,9 g/kg (mín. 0,6 g/kg)
 Carboidrato = restante

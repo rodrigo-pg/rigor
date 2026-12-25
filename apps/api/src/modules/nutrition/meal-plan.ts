@@ -32,7 +32,7 @@ export async function saveMealPlan(
     program && stored
       ? nutritionTargets(
           program.profile,
-          stored.preferences.mode,
+          stored.preferences,
           stored.weeklyOffset,
         )
       : null;
@@ -73,7 +73,7 @@ export async function suggestMealPlan(
     program && stored
       ? nutritionTargets(
           program.profile,
-          stored.preferences.mode,
+          stored.preferences,
           stored.weeklyOffset,
         )
       : null;
