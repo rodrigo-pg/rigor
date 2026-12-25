@@ -21,6 +21,7 @@ import {
   Bell,
   Check,
   Dumbbell,
+  Info,
   Play,
   SlidersHorizontal,
   Target,
@@ -614,7 +615,7 @@ export function Series() {
       <Display>{exerciseName(locale, item.exercise)}</Display>
       <View style={{ ...row, gap: 8 }}>
         <Pill
-          glyph={Play}
+          glyph={Info}
           label={e.viewForm}
           onPress={() => router.push(`/treinos/exercicio/${item.exercise.id}`)}
         />
