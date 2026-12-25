@@ -8,6 +8,11 @@ import { methodologyStudies } from "@rigor/domain/methodology";
 import { progressOverview } from "@rigor/domain/muscle-volume";
 import { defaultRecapZone, monthlyRecap } from "@rigor/domain/recap";
 import { trainingRecords } from "@rigor/domain/records";
+import {
+  type CatalogId,
+  supplementCatalog,
+  supplementUnits,
+} from "@rigor/domain/supplements";
 import { waterLogLimits } from "@rigor/domain/water";
 import {
   cardioTypes,
@@ -65,10 +70,12 @@ import {
 import {
   acceptReview,
   addMeal,
+  addSupplement,
   addWater,
   analyzeMealPhoto,
   barcodeLookup,
   checkShoppingItem,
+  deleteSupplements,
   deleteWater,
   disableNutrition,
   getMealPhoto,
@@ -77,9 +84,11 @@ import {
   getShoppingList,
   type MealSelector,
   type MealVision,
+  markSupplement,
   nutritionDay,
   queueMealPhoto,
   removeMeal,
+  removeSupplement,
   removeWater,
   reserveMealPhoto,
   reviewWeek,
@@ -89,6 +98,7 @@ import {
   searchFoods,
   setWaterReminder,
   suggestMealPlan,
+  supplementDay,
   waterDay,
 } from "./modules/nutrition";
 import {
@@ -833,6 +843,72 @@ export function makeApp({
           },
           { body: t.Object({ on: t.Boolean() }) },
         )
+        .get(
+          "/nutrition/supplements/days/:date",
+          ({ auth, params }) => {
+            requireRegistered(auth);
+            return supplementDay(db, auth.userId, params.date);
+          },
+          { params: t.Object({ date: t.String({ format: "date" }) }) },
+        )
+        .post(
+          "/nutrition/supplements",
+          async ({ auth, body }) => {
+            requireRegistered(auth);
+            // Supplements are health data (LGPD art. 11).
+            if (!(await hasConsent(db, auth.userId, "health_data")))
+              throw new AppError(
+                403,
+                "SUPPLEMENT_CONSENT_REQUIRED",
+                "Autorize o uso de dados de saúde para registrar suplementos.",
+              );
+            const { date, ...item } = body;
+            return addSupplement(db, auth.userId, item, date);
+          },
+          {
+            body: t.Object({
+              id: uuid,
+              date: t.String({ format: "date" }),
+              name: t.String({ minLength: 1, maxLength: 60, pattern: "\\S" }),
+              dose: t.Number({ minimum: 0.01, maximum: 10000 }),
+              unit: literals(supplementUnits),
+              reminderHour: t.Optional(t.Integer({ minimum: 0, maximum: 23 })),
+              catalogId: t.Optional(
+                literals(
+                  supplementCatalog.map((item) => item.id) as [
+                    CatalogId,
+                    ...CatalogId[],
+                  ],
+                ),
+              ),
+            }),
+          },
+        )
+        .delete(
+          "/nutrition/supplements/items/:id",
+          ({ auth, params }) => {
+            requireRegistered(auth);
+            return removeSupplement(db, auth.userId, params.id);
+          },
+          { params: t.Object({ id: uuid }) },
+        )
+        .put(
+          "/nutrition/supplements/items/:id/days/:date",
+          ({ auth, params, body }) => {
+            requireRegistered(auth);
+            return markSupplement(
+              db,
+              auth.userId,
+              params.id,
+              params.date,
+              body.taken,
+            );
+          },
+          {
+            params: t.Object({ id: uuid, date: t.String({ format: "date" }) }),
+            body: t.Object({ taken: t.Boolean() }),
+          },
+        )
         .delete("/nutrition/profile", ({ auth }) => {
           requireRegistered(auth);
           return disableNutrition(db, auth.userId);
@@ -1218,6 +1294,7 @@ export function makeApp({
               if (!body.granted && body.purpose === "health_data") {
                 await revokeHealthData(tx, auth.userId);
                 await deleteWater(tx, auth.userId);
+                await deleteSupplements(tx, auth.userId);
               }
               if (!body.granted && body.purpose === "progress_photos")
                 await deleteUserPhotos(tx, auth.userId, photoStorage);

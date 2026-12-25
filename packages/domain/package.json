@@ -26,7 +26,8 @@
     "./hybrid": "./src/hybrid.ts",
     "./mobility": "./src/mobility.ts",
     "./calisthenics": "./src/calisthenics.ts",
-    "./water": "./src/water.ts"
+    "./water": "./src/water.ts",
+    "./supplements": "./src/supplements.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit"

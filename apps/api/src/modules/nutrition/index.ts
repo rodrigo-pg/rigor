@@ -10,6 +10,7 @@ import { AppError } from "../../platform/http";
 import { getProgram } from "../programming";
 import { dailyPlans, shoppingChecks } from "./meal-plan-schema";
 import { completedWorkouts, logs, profiles, reviews } from "./schema";
+import { exportSupplements } from "./supplements";
 import { exportWater } from "./water";
 
 export { barcodeLookup } from "./barcode";
@@ -29,6 +30,14 @@ export { mealPlanJobs, scheduleMealPlans } from "./meal-plan-jobs";
 export { analyzeMealPhoto, type MealVision, openAiMealVision } from "./photo";
 export { type MealSelector, openAiMealSelector } from "./selector";
 export { checkShoppingItem, getShoppingList } from "./shopping";
+export {
+  addSupplement,
+  deleteSupplements,
+  markSupplement,
+  removeSupplement,
+  supplementDay,
+  supplementReminderNeeded,
+} from "./supplements";
 export {
   addWater,
   deleteWater,
@@ -177,27 +186,35 @@ export async function removeMeal(db: Db, userId: string, id: string) {
   return { ok: true as const };
 }
 export async function exportNutrition(db: Db | Tx, userId: string) {
-  const [profile, meals, plans, weeklyReviews, checkedItems, water] =
-    await Promise.all([
-      getProfile(db, userId),
-      db
-        .select({ id: logs.id, day: logs.day, data: logs.data })
-        .from(logs)
-        .where(eq(logs.userId, userId)),
-      db
-        .select({ day: dailyPlans.day, plan: dailyPlans.plan })
-        .from(dailyPlans)
-        .where(eq(dailyPlans.userId, userId)),
-      db
-        .select({ review: reviews.review })
-        .from(reviews)
-        .where(eq(reviews.userId, userId)),
-      db
-        .select({ week: shoppingChecks.week, food: shoppingChecks.food })
-        .from(shoppingChecks)
-        .where(eq(shoppingChecks.userId, userId)),
-      exportWater(db, userId),
-    ]);
+  const [
+    profile,
+    meals,
+    plans,
+    weeklyReviews,
+    checkedItems,
+    water,
+    supplements,
+  ] = await Promise.all([
+    getProfile(db, userId),
+    db
+      .select({ id: logs.id, day: logs.day, data: logs.data })
+      .from(logs)
+      .where(eq(logs.userId, userId)),
+    db
+      .select({ day: dailyPlans.day, plan: dailyPlans.plan })
+      .from(dailyPlans)
+      .where(eq(dailyPlans.userId, userId)),
+    db
+      .select({ review: reviews.review })
+      .from(reviews)
+      .where(eq(reviews.userId, userId)),
+    db
+      .select({ week: shoppingChecks.week, food: shoppingChecks.food })
+      .from(shoppingChecks)
+      .where(eq(shoppingChecks.userId, userId)),
+    exportWater(db, userId),
+    exportSupplements(db, userId),
+  ]);
   return {
     profile: profile?.preferences ?? null,
     consentedAt: profile?.consentedAt ?? null,
@@ -207,6 +224,7 @@ export async function exportNutrition(db: Db | Tx, userId: string) {
     weeklyReviews,
     checkedItems,
     water,
+    supplements,
   };
 }
 export async function disableNutrition(db: Db, userId: string) {

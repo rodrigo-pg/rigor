@@ -5,6 +5,7 @@ import { pushAudience, queueNotification } from "./modules/identity";
 import {
   scheduleMealPlans,
   scheduleNutritionReviews,
+  supplementReminderNeeded,
   waterReminderNeeded,
 } from "./modules/nutrition";
 import { getProgram } from "./modules/programming";
@@ -57,6 +58,14 @@ export async function scheduleReminders(db: Db, now = new Date()) {
         await queue(`freeze:${protection.eligibleWeek}`, {
           kind: "freeze_available",
           route: "/sequencia",
+        });
+    }
+    {
+      const day = new Intl.DateTimeFormat("en-CA", { timeZone }).format(now);
+      if (await supplementReminderNeeded(db, userId, day, local.hour))
+        await queue(`supplement:${day}:${local.hour}`, {
+          kind: "supplement_reminder",
+          route: "/alimentacao",
         });
     }
     if (local.hour === waterReminderHour) {

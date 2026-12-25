@@ -56,6 +56,7 @@ import { useNutrition } from "..";
 import { useMealPlan } from "../plan";
 import { mealSlotLabel, nutritionNumber } from "../presentation";
 import { PacePicker, PaceSummary } from "./pace";
+import { SupplementsCard, SupplementsLine } from "./supplements";
 import { WaterCard, WaterLine } from "./water";
 
 const setup = copy.foodSetup;
@@ -506,6 +507,7 @@ export function NutritionSummary() {
           onPress={open}
         />
         <WaterLine />
+        <SupplementsLine />
       </Card>
     );
   return (
@@ -520,6 +522,7 @@ export function NutritionSummary() {
           <Label>{t.todayTitle}</Label>
           <MacroBars used={used} target={target} compact />
           <WaterLine />
+          <SupplementsLine />
         </View>
         <Icon glyph={ChevronRight} tone="muted" size={18} />
       </Card>
@@ -580,6 +583,7 @@ export function FoodToday() {
         ) : !target ? (
           <>
             <WaterCard />
+            <SupplementsCard />
             <Card>
               <Text>{t.setupHint}</Text>
               <Button
@@ -607,6 +611,7 @@ export function FoodToday() {
               <MacroBars used={used} target={target} />
             </Card>
             <WaterCard />
+            <SupplementsCard />
             <Card style={{ gap: 12 }}>
               <Label>{t.logMeal}</Label>
               <View style={{ ...row, gap: 8 }}>

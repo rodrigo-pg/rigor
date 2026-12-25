@@ -62,6 +62,16 @@ const translations = {
     "No workout plan found.",
     "No se encontró un plan de entrenamiento.",
   ],
+  SUPPLEMENT_CONSENT_REQUIRED: [
+    "Allow the use of health data to log supplements.",
+    "Autoriza el uso de datos de salud para registrar suplementos.",
+  ],
+  SUPPLEMENT_LIMIT: [
+    "You've reached the maximum number of supplements.",
+    "Ya registraste el máximo de suplementos.",
+  ],
+  SUPPLEMENT_ID_CONFLICT: ["Duplicate log.", "Registro duplicado."],
+  SUPPLEMENT_NOT_FOUND: ["Supplement not found.", "Suplemento no encontrado."],
   WATER_CONSENT_REQUIRED: [
     "Allow the use of health data to log water.",
     "Autoriza el uso de datos de salud para registrar agua.",

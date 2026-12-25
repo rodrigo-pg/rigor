@@ -223,6 +223,80 @@ export const ptBR = {
     failed: "Não deu para registrar. Tente de novo.",
     line: "Água · {done} de {target} L",
   },
+  supplements: {
+    title: "Suplementos",
+    empty: "Registre o que você já toma para marcar no dia a dia.",
+    add: "Adicionar suplemento",
+    manage: "Gerenciar",
+    remove: "Remover",
+    confirmRemove: "Confirmar remoção",
+    reminderAt: "Lembrete às {hour}h",
+    noReminder: "Sem lembrete",
+    name: "Nome",
+    dose: "Dose",
+    unit: "Unidade",
+    reminder: "Lembrete diário",
+    save: "Salvar suplemento",
+    invalid: "Confira o nome, a dose e a unidade.",
+    failed: "Não deu para salvar. Tente de novo.",
+    consent:
+      "Suplementos são dados de saúde. Autorize o uso para registrar e acompanhar.",
+    allow: "Autorizar e salvar",
+    catalogTitle: "O que diz a evidência",
+    disclaimer:
+      "Informação educativa, não é prescrição. Converse com um nutricionista ou médico antes de começar um suplemento.",
+    use: "Usar este",
+    evidence: {
+      strong: "Evidência forte",
+      convenience: "Conveniência",
+      lab: "Depende de exame",
+      limited: "Evidência limitada",
+    },
+    units: {
+      g: "g",
+      mg: "mg",
+      mcg: "mcg",
+      UI: "UI",
+      caps: "cápsula(s)",
+      ml: "ml",
+      dose: "dose(s)",
+    },
+    catalog: {
+      creatine: [
+        "Creatina monoidratada",
+        "Melhora força e ganho de massa com treino. Doses estudadas: 3 a 5 g por dia, em qualquer horário.",
+      ],
+      caffeine: [
+        "Cafeína",
+        "Melhora o desempenho. Faixa estudada: 3 a 6 mg por kg, 30 a 60 min antes do treino. Evite à noite.",
+      ],
+      protein: [
+        "Proteína em pó (whey ou vegetal)",
+        "É alimento: ajuda a bater a meta de proteína. Registre também como refeição.",
+      ],
+      "vitamin-d": [
+        "Vitamina D",
+        "Só faz diferença se houver deficiência. A dose depende de exame.",
+      ],
+      iron: [
+        "Ferro",
+        "Indicado apenas com deficiência confirmada em exame. Excesso faz mal.",
+      ],
+      b12: [
+        "Vitamina B12",
+        "Importante para quem não come carne; a dose depende de exame.",
+      ],
+      "omega-3": [
+        "Ômega-3",
+        "Efeito pequeno e inconsistente no desempenho. Peixe na dieta costuma bastar.",
+      ],
+      multivitamin: [
+        "Multivitamínico",
+        "Pouco efeito para quem tem dieta variada.",
+      ],
+    },
+    line: "Suplementos · {done} de {total}",
+  },
   foodSetup: {
     goalModes: {
       deficit: "Perder peso",
@@ -994,7 +1068,7 @@ export const ptBR = {
     gyms: "Academias e equipamentos",
     health: "Saúde e dispositivos",
     methodology: "Nossa metodologia",
-    studies: "17 estudos",
+    studies: "19 estudos",
     injuries: "Lesões e restrições",
     injuryCheckIn: "Check-in de lesão",
     units: "Unidade de carga: kg.",
@@ -1762,6 +1836,77 @@ export const en: Copy = {
     failed: "Couldn't log it. Try again.",
     line: "Water · {done} of {target} L",
   },
+  supplements: {
+    title: "Supplements",
+    empty: "Add what you already take to check it off each day.",
+    add: "Add supplement",
+    manage: "Manage",
+    remove: "Remove",
+    confirmRemove: "Confirm removal",
+    reminderAt: "Reminder at {hour}:00",
+    noReminder: "No reminder",
+    name: "Name",
+    dose: "Dose",
+    unit: "Unit",
+    reminder: "Daily reminder",
+    save: "Save supplement",
+    invalid: "Check the name, dose and unit.",
+    failed: "Couldn't save. Try again.",
+    consent:
+      "Supplements are health data. Allow their use to log and track them.",
+    allow: "Allow and save",
+    catalogTitle: "What the evidence says",
+    disclaimer:
+      "Educational information, not a prescription. Talk to a dietitian or physician before starting a supplement.",
+    use: "Use this",
+    evidence: {
+      strong: "Strong evidence",
+      convenience: "Convenience",
+      lab: "Depends on lab tests",
+      limited: "Limited evidence",
+    },
+    units: {
+      g: "g",
+      mg: "mg",
+      mcg: "mcg",
+      UI: "IU",
+      caps: "capsule(s)",
+      ml: "ml",
+      dose: "dose(s)",
+    },
+    catalog: {
+      creatine: [
+        "Creatine monohydrate",
+        "Improves strength and muscle gain with training. Studied doses: 3 to 5 g a day, any time.",
+      ],
+      caffeine: [
+        "Caffeine",
+        "Improves performance. Studied range: 3 to 6 mg per kg, 30 to 60 min before training. Avoid at night.",
+      ],
+      protein: [
+        "Protein powder (whey or plant)",
+        "It's food: it helps hit your protein target. Log it as a meal too.",
+      ],
+      "vitamin-d": [
+        "Vitamin D",
+        "Only helps if you're deficient. The dose depends on lab tests.",
+      ],
+      iron: [
+        "Iron",
+        "Only with a deficiency confirmed by lab tests. Too much is harmful.",
+      ],
+      b12: [
+        "Vitamin B12",
+        "Important if you don't eat meat; the dose depends on lab tests.",
+      ],
+      "omega-3": [
+        "Omega-3",
+        "Small, inconsistent effect on performance. Fish in your diet is usually enough.",
+      ],
+      multivitamin: ["Multivitamin", "Little effect if your diet is varied."],
+    },
+    line: "Supplements · {done} of {total}",
+  },
   foodSetup: {
     goalModes: {
       deficit: "Lose weight",
@@ -2512,7 +2657,7 @@ export const en: Copy = {
     gyms: "Gyms and equipment",
     health: "Health and devices",
     methodology: "Our method",
-    studies: "17 studies",
+    studies: "19 studies",
     injuries: "Injuries and restrictions",
     injuryCheckIn: "Injury check-in",
     units: "Load unit: kg.",
@@ -3256,6 +3401,77 @@ export const es: Copy = {
     invalid: "Usa de 50 a 2.000 ml.",
     failed: "No se pudo registrar. Inténtalo de nuevo.",
     line: "Agua · {done} de {target} L",
+  },
+  supplements: {
+    title: "Suplementos",
+    empty: "Registra lo que ya tomas para marcarlo cada día.",
+    add: "Añadir suplemento",
+    manage: "Gestionar",
+    remove: "Quitar",
+    confirmRemove: "Confirmar",
+    reminderAt: "Recordatorio a las {hour} h",
+    noReminder: "Sin recordatorio",
+    name: "Nombre",
+    dose: "Dosis",
+    unit: "Unidad",
+    reminder: "Recordatorio diario",
+    save: "Guardar suplemento",
+    invalid: "Revisa el nombre, la dosis y la unidad.",
+    failed: "No se pudo guardar. Inténtalo de nuevo.",
+    consent:
+      "Los suplementos son datos de salud. Autoriza su uso para registrarlos y seguirlos.",
+    allow: "Autorizar y guardar",
+    catalogTitle: "Qué dice la evidencia",
+    disclaimer:
+      "Información educativa, no es una prescripción. Habla con un nutricionista o médico antes de empezar un suplemento.",
+    use: "Usar este",
+    evidence: {
+      strong: "Evidencia fuerte",
+      convenience: "Conveniencia",
+      lab: "Depende de análisis",
+      limited: "Evidencia limitada",
+    },
+    units: {
+      g: "g",
+      mg: "mg",
+      mcg: "mcg",
+      UI: "UI",
+      caps: "cápsula(s)",
+      ml: "ml",
+      dose: "dosis",
+    },
+    catalog: {
+      creatine: [
+        "Creatina monohidrato",
+        "Mejora la fuerza y la ganancia de masa con entreno. Dosis estudiadas: 3 a 5 g al día, a cualquier hora.",
+      ],
+      caffeine: [
+        "Cafeína",
+        "Mejora el rendimiento. Rango estudiado: 3 a 6 mg por kg, 30 a 60 min antes de entrenar. Evítala de noche.",
+      ],
+      protein: [
+        "Proteína en polvo (whey o vegetal)",
+        "Es alimento: ayuda a llegar a tu meta de proteína. Regístrala también como comida.",
+      ],
+      "vitamin-d": [
+        "Vitamina D",
+        "Solo ayuda si hay deficiencia. La dosis depende de análisis.",
+      ],
+      iron: [
+        "Hierro",
+        "Solo con deficiencia confirmada en análisis. El exceso es perjudicial.",
+      ],
+      b12: [
+        "Vitamina B12",
+        "Importante si no comes carne; la dosis depende de análisis.",
+      ],
+      "omega-3": [
+        "Omega-3",
+        "Efecto pequeño e inconsistente en el rendimiento. El pescado en la dieta suele bastar.",
+      ],
+      multivitamin: ["Multivitamínico", "Poco efecto si tu dieta es variada."],
+    },
+    line: "Suplementos · {done} de {total}",
   },
   foodSetup: {
     goalModes: {
@@ -4032,7 +4248,7 @@ export const es: Copy = {
     gyms: "Gimnasios y equipamiento",
     health: "Salud y dispositivos",
     methodology: "Nuestro método",
-    studies: "17 estudios",
+    studies: "19 estudios",
     injuries: "Lesiones y restricciones",
     injuryCheckIn: "Seguimiento de lesión",
     units: "Unidad de carga: kg.",

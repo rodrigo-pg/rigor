@@ -23,6 +23,7 @@ import {
   nutritionReviewJobs,
   scheduleMealPlans,
   seedFoods,
+  supplementReminderNeeded,
   waterReminderNeeded,
 } from "./modules/nutrition";
 import { readRecap } from "./modules/progress";
@@ -251,7 +252,7 @@ describe.skipIf(!url)("Postgres: onboarding and sync", () => {
     const list = await call("/v1/catalog/methodology", signer);
     expect(list.status).toBe(200);
     expect(((await list.json()) as { items: unknown[] }).items).toHaveLength(
-      17,
+      19,
     );
     expect(
       await (await call("/v1/catalog/methodology/volume", signer)).json(),
@@ -3567,5 +3568,72 @@ describe.skipIf(!url)("Postgres: onboarding and sync", () => {
         }
       ).totalMl,
     ).toBe(0);
+  });
+  test("supplements: consent, owner-scoped checklist, reminder and revocation", async () => {
+    if (!db) return;
+    await migrate(db, {
+      migrationsFolder: new URL("../drizzle", import.meta.url).pathname,
+    });
+    const call = browser(makeApp({ db, verify, production: true }));
+    const userId = crypto.randomUUID();
+    const owner = await token(userId);
+    const other = await token(crypto.randomUUID());
+    const day = "2026-12-10";
+    const id = Bun.randomUUIDv7();
+    const body = {
+      id,
+      date: day,
+      name: "Creatina",
+      dose: 5,
+      unit: "g",
+      reminderHour: 8,
+      catalogId: "creatine",
+    };
+    expect((await call("/v1/nutrition/supplements", owner, body)).status).toBe(
+      403,
+    );
+    await call("/v1/me/consents", owner, {
+      purpose: "health_data",
+      granted: true,
+      version: "v1",
+    });
+    expect(
+      (await call("/v1/nutrition/supplements", owner, { ...body, unit: "kg" }))
+        .status,
+    ).toBe(400);
+    const added = await call("/v1/nutrition/supplements", owner, body);
+    expect(added.status).toBe(200);
+    expect(
+      ((await added.json()) as { items: { taken: boolean }[] }).items,
+    ).toMatchObject([{ name: "Creatina", dose: 5, unit: "g", taken: false }]);
+    expect(await supplementReminderNeeded(db, userId, day, 8)).toBe(true);
+    expect(await supplementReminderNeeded(db, userId, day, 9)).toBe(false);
+    const route = `/v1/nutrition/supplements/items/${id}/days/${day}`;
+    expect((await call(route, other, { taken: true }, "PUT")).status).toBe(404);
+    const marked = (await (
+      await call(route, owner, { taken: true }, "PUT")
+    ).json()) as { items: { taken: boolean }[] };
+    expect(marked.items[0]?.taken).toBe(true);
+    expect(await supplementReminderNeeded(db, userId, day, 8)).toBe(false);
+    await call(route, owner, { taken: false }, "PUT");
+    expect(
+      (
+        (await (
+          await call(`/v1/nutrition/supplements/days/${day}`, other)
+        ).json()) as { items: unknown[] }
+      ).items,
+    ).toEqual([]);
+    await call("/v1/me/consents", owner, {
+      purpose: "health_data",
+      granted: false,
+      version: "v1",
+    });
+    expect(
+      (
+        (await (
+          await call(`/v1/nutrition/supplements/days/${day}`, owner)
+        ).json()) as { items: unknown[] }
+      ).items,
+    ).toEqual([]);
   });
 });

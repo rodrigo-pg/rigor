@@ -27,6 +27,20 @@ const catalog = {
       body: "Descarga tu exportación en la app en un plazo de 7 días.",
     }),
   },
+  supplement_reminder: {
+    "pt-BR": () => ({
+      title: "Lembrete do dia",
+      body: "Hora do item que você agendou na Rigor.",
+    }),
+    en: () => ({
+      title: "Daily reminder",
+      body: "Time for the item you scheduled on Rigor.",
+    }),
+    es: () => ({
+      title: "Recordatorio del día",
+      body: "Es la hora del elemento que programaste en Rigor.",
+    }),
+  },
   water_reminder: {
     "pt-BR": () => ({
       title: "Pausa para a água",

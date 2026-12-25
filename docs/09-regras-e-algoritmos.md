@@ -264,3 +264,10 @@ lembrete (push, 15h no fuso da pessoa): só se registrou água nos últimos 7 di
 ```
 Consumo de água é dado de saúde: registrar exige o consentimento `health_data`; revogar apaga os registros. Na prévia local fica só no aparelho.
 
+## 11. Suplementos (`domain/supplements.ts`)
+O app **não prescreve** suplementos (prescrição é de nutricionista ou médico, Resolução CFN 656/2020). A pessoa cadastra o que já toma: nome, dose (0,01–10.000), unidade (g, mg, mcg, UI, cápsula, ml, dose), lembrete diário opcional (hora local 0–23). Máximo de 20 itens. O checklist só marca o dia (sem sequência).
+
+Catálogo **educativo**, mostrado só para maiores de 18: creatina e cafeína (evidência forte; Kreider et al., 2017, doi 10.1186/s12970-017-0173-z; Guest et al., 2021, doi 10.1186/s12970-020-00383-4), proteína em pó (conveniência, é alimento), vitamina D, ferro e B12 (dependem de exame), ômega-3 e multivitamínico (evidência limitada), sempre com aviso para procurar um profissional.
+
+Lembrete: push na hora escolhida se algum item daquela hora ainda não foi marcado no dia (1 por hora/dia). Suplementos são dado de saúde: exigem `health_data`; revogar apaga os registros.
+

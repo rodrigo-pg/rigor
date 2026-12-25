@@ -135,6 +135,22 @@ export const methodology = [
     "10.1519/JSC.0000000000002345",
     "Quando você domina uma variação, o plano passa para a próxima mais difícil.",
   ],
+  [
+    "creatina",
+    "Creatina",
+    "A creatina monoidratada, com treino de força, aumenta força e massa magra e é segura em adultos saudáveis.",
+    "Kreider et al. · J Int Soc Sports Nutr, 2017",
+    "10.1186/s12970-017-0173-z",
+    "O catálogo de suplementos mostra a evidência; a dose é sempre informada por você ou por um profissional.",
+  ],
+  [
+    "cafeina",
+    "Cafeína",
+    "Doses moderadas de cafeína antes do treino melhoram o desempenho em vários tipos de exercício.",
+    "Guest et al. · J Int Soc Sports Nutr, 2021",
+    "10.1186/s12970-020-00383-4",
+    "O app não prescreve: mostra a faixa estudada e lembra de conversar com um profissional.",
+  ],
 ] as const;
 
 export const methodologyStudies = methodology.map(

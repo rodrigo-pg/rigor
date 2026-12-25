@@ -272,6 +272,28 @@ const texts: Record<string, readonly [en: string, es: string]> = {
       "When you master a variation, the plan moves you to the next, harder one.",
       "Cuando dominas una variación, el plan pasa a la siguiente, más difícil.",
     ],
+  Creatina: ["Creatine", "Creatina"],
+  "A creatina monoidratada, com treino de força, aumenta força e massa magra e é segura em adultos saudáveis.":
+    [
+      "Creatine monohydrate, combined with strength training, increases strength and lean mass and is safe in healthy adults.",
+      "La creatina monohidrato, con entreno de fuerza, aumenta la fuerza y la masa magra y es segura en adultos sanos.",
+    ],
+  "O catálogo de suplementos mostra a evidência; a dose é sempre informada por você ou por um profissional.":
+    [
+      "The supplement catalog shows the evidence; the dose always comes from you or a professional.",
+      "El catálogo de suplementos muestra la evidencia; la dosis siempre la indicas tú o un profesional.",
+    ],
+  Cafeína: ["Caffeine", "Cafeína"],
+  "Doses moderadas de cafeína antes do treino melhoram o desempenho em vários tipos de exercício.":
+    [
+      "Moderate doses of caffeine before training improve performance across many types of exercise.",
+      "Dosis moderadas de cafeína antes de entrenar mejoran el rendimiento en muchos tipos de ejercicio.",
+    ],
+  "O app não prescreve: mostra a faixa estudada e lembra de conversar com um profissional.":
+    [
+      "The app doesn't prescribe: it shows the studied range and reminds you to talk to a professional.",
+      "La app no prescribe: muestra el rango estudiado y recuerda hablar con un profesional.",
+    ],
 };
 
 export function contentText(locale: Locale, source: string): string {
