@@ -62,6 +62,12 @@ const translations = {
     "No workout plan found.",
     "No se encontró un plan de entrenamiento.",
   ],
+  WATER_CONSENT_REQUIRED: [
+    "Allow the use of health data to log water.",
+    "Autoriza el uso de datos de salud para registrar agua.",
+  ],
+  WATER_ID_CONFLICT: ["Duplicate log.", "Registro duplicado."],
+  WATER_NOT_FOUND: ["Log not found.", "Registro no encontrado."],
   PROGRAM_NO_EXERCISES: [
     "No compatible exercises found.",
     "No se encontraron ejercicios compatibles.",

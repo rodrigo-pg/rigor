@@ -23,6 +23,7 @@ import {
   nutritionReviewJobs,
   scheduleMealPlans,
   seedFoods,
+  waterReminderNeeded,
 } from "./modules/nutrition";
 import { readRecap } from "./modules/progress";
 import { expireInactiveSessions, summaryJobs } from "./modules/training";
@@ -3496,5 +3497,75 @@ describe.skipIf(!url)("Postgres: onboarding and sync", () => {
       (await call("/v1/program/routine", owner, { modalities: [] }, "PUT"))
         .status,
     ).toBe(400);
+  });
+  test("water: health consent, owner-scoped logs, reminder and revocation", async () => {
+    if (!db) return;
+    await migrate(db, {
+      migrationsFolder: new URL("../drizzle", import.meta.url).pathname,
+    });
+    const call = browser(makeApp({ db, verify, production: true }));
+    const userId = crypto.randomUUID();
+    const owner = await token(userId);
+    const other = await token(crypto.randomUUID());
+    expect(
+      (await call("/v1/onboarding", owner, { ...profile, weightKg: 80 }))
+        .status,
+    ).toBe(200);
+    const day = "2026-12-10";
+    const log = (who: string, ml: number, id = Bun.randomUUIDv7()) =>
+      call("/v1/nutrition/water", who, { id, date: day, ml });
+    expect((await log(owner, 250)).status).toBe(403);
+    await call("/v1/me/consents", owner, {
+      purpose: "health_data",
+      granted: true,
+      version: "v1",
+    });
+    expect((await log(owner, 20)).status).toBe(400);
+    const id = Bun.randomUUIDv7();
+    expect((await log(owner, 500, id)).status).toBe(200);
+    expect((await log(owner, 500, id)).status).toBe(200);
+    const listed = (await (
+      await call(`/v1/nutrition/water/days/${day}`, owner)
+    ).json()) as {
+      totalMl: number;
+      items: { id: string }[];
+      reminder: boolean;
+    };
+    expect(listed).toMatchObject({ totalMl: 500, reminder: true });
+    expect(listed.items).toHaveLength(1);
+    expect(
+      (
+        (await (
+          await call(`/v1/nutrition/water/days/${day}`, other)
+        ).json()) as {
+          totalMl: number;
+        }
+      ).totalMl,
+    ).toBe(0);
+    expect(
+      (await call(`/v1/nutrition/water/logs/${id}`, other, undefined, "DELETE"))
+        .status,
+    ).toBe(404);
+    // 500 ml of a 2,750 ml target (80 kg, rest day) → reminder.
+    expect(await waterReminderNeeded(db, userId, day, 7)).toBe(true);
+    await log(owner, 750);
+    expect(await waterReminderNeeded(db, userId, day, 7)).toBe(false);
+    await call("/v1/nutrition/water/reminder", owner, { on: false }, "PUT");
+    await call(`/v1/nutrition/water/logs/${id}`, owner, undefined, "DELETE");
+    expect(await waterReminderNeeded(db, userId, day, 7)).toBe(false);
+    await call("/v1/me/consents", owner, {
+      purpose: "health_data",
+      granted: false,
+      version: "v1",
+    });
+    expect(
+      (
+        (await (
+          await call(`/v1/nutrition/water/days/${day}`, owner)
+        ).json()) as {
+          totalMl: number;
+        }
+      ).totalMl,
+    ).toBe(0);
   });
 });

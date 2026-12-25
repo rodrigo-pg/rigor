@@ -8,6 +8,7 @@ import { methodologyStudies } from "@rigor/domain/methodology";
 import { progressOverview } from "@rigor/domain/muscle-volume";
 import { defaultRecapZone, monthlyRecap } from "@rigor/domain/recap";
 import { trainingRecords } from "@rigor/domain/records";
+import { waterLogLimits } from "@rigor/domain/water";
 import {
   cardioTypes,
   equipment,
@@ -48,6 +49,7 @@ import {
   deleteAccount,
   ensureUser,
   getExport,
+  hasConsent,
   isDeleting,
   listConsents,
   lockUser,
@@ -63,9 +65,11 @@ import {
 import {
   acceptReview,
   addMeal,
+  addWater,
   analyzeMealPhoto,
   barcodeLookup,
   checkShoppingItem,
+  deleteWater,
   disableNutrition,
   getMealPhoto,
   getMealPlan,
@@ -76,13 +80,16 @@ import {
   nutritionDay,
   queueMealPhoto,
   removeMeal,
+  removeWater,
   reserveMealPhoto,
   reviewWeek,
   saveMealPlan,
   savePreferences,
   scheduleMealPhotoDeletion,
   searchFoods,
+  setWaterReminder,
   suggestMealPlan,
+  waterDay,
 } from "./modules/nutrition";
 import {
   checkInInjury,
@@ -778,6 +785,54 @@ export function makeApp({
             }),
           },
         )
+        .get(
+          "/nutrition/water/days/:date",
+          ({ auth, params }) => {
+            requireRegistered(auth);
+            return waterDay(db, auth.userId, params.date);
+          },
+          { params: t.Object({ date: t.String({ format: "date" }) }) },
+        )
+        .post(
+          "/nutrition/water",
+          async ({ auth, body }) => {
+            requireRegistered(auth);
+            // Water intake is health data (LGPD art. 11).
+            if (!(await hasConsent(db, auth.userId, "health_data")))
+              throw new AppError(
+                403,
+                "WATER_CONSENT_REQUIRED",
+                "Autorize o uso de dados de saúde para registrar água.",
+              );
+            return addWater(db, auth.userId, body.id, body.date, body.ml);
+          },
+          {
+            body: t.Object({
+              id: uuid,
+              date: t.String({ format: "date" }),
+              ml: t.Integer({
+                minimum: waterLogLimits.min,
+                maximum: waterLogLimits.max,
+              }),
+            }),
+          },
+        )
+        .delete(
+          "/nutrition/water/logs/:id",
+          ({ auth, params }) => {
+            requireRegistered(auth);
+            return removeWater(db, auth.userId, params.id);
+          },
+          { params: t.Object({ id: uuid }) },
+        )
+        .put(
+          "/nutrition/water/reminder",
+          ({ auth, body }) => {
+            requireRegistered(auth);
+            return setWaterReminder(db, auth.userId, body.on);
+          },
+          { body: t.Object({ on: t.Boolean() }) },
+        )
         .delete("/nutrition/profile", ({ auth }) => {
           requireRegistered(auth);
           return disableNutrition(db, auth.userId);
@@ -1160,8 +1215,10 @@ export function makeApp({
                 body.granted,
                 body.version,
               );
-              if (!body.granted && body.purpose === "health_data")
+              if (!body.granted && body.purpose === "health_data") {
                 await revokeHealthData(tx, auth.userId);
+                await deleteWater(tx, auth.userId);
+              }
               if (!body.granted && body.purpose === "progress_photos")
                 await deleteUserPhotos(tx, auth.userId, photoStorage);
               return listConsents(tx, auth.userId);

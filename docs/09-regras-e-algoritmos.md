@@ -254,3 +254,13 @@ intervalado → rounds recalculados pelo novo tempo
 ```
 Registro: minutos (1–300), esforço 1–10 e distância opcional (até 300 km). Um dia sem exercícios pode ser concluído com pelo menos um bloco registrado.
 
+## 10. Água (`domain/water.ts`)
+```
+meta = 35 ml × peso (kg) + 500 ml por hora de treino planejado no dia
+arredondada a 250 ml, entre 1,5 L e 6 L
+registro: 50 a 2.000 ml por vez (atalhos 250 e 500 ml)
+lembrete (push, 15h no fuso da pessoa): só se registrou água nos últimos 7 dias,
+  manteve o lembrete ligado e está abaixo de 40% da meta; no máx. 1 por dia
+```
+Consumo de água é dado de saúde: registrar exige o consentimento `health_data`; revogar apaga os registros. Na prévia local fica só no aparelho.
+

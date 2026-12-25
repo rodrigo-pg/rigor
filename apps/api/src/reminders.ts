@@ -1,9 +1,11 @@
 import { injuryInterval } from "@rigor/domain/injury";
+import { waterReminderHour } from "@rigor/domain/water";
 import { gamificationSummary } from "./modules/gamification";
 import { pushAudience, queueNotification } from "./modules/identity";
 import {
   scheduleMealPlans,
   scheduleNutritionReviews,
+  waterReminderNeeded,
 } from "./modules/nutrition";
 import { getProgram } from "./modules/programming";
 import { closeExpiredChallenges } from "./modules/social";
@@ -55,6 +57,15 @@ export async function scheduleReminders(db: Db, now = new Date()) {
         await queue(`freeze:${protection.eligibleWeek}`, {
           kind: "freeze_available",
           route: "/sequencia",
+        });
+    }
+    if (local.hour === waterReminderHour) {
+      const day = new Intl.DateTimeFormat("en-CA", { timeZone }).format(now);
+      const weekday = new Date(`${day}T12:00:00Z`).getUTCDay() || 7;
+      if (await waterReminderNeeded(db, userId, day, weekday))
+        await queue(`water:${day}`, {
+          kind: "water_reminder",
+          route: "/alimentacao",
         });
     }
     if (local.hour === 9) {

@@ -145,6 +145,8 @@ Por que essa divisão:
 | POST | `/v1/training/form-analyses` | Métricas de pose + quadros (storage paths) → 202 (Premium) |
 | GET | `/v1/training/form-analyses/:id` | Resultado: nota, pontos fortes, ajustes, rep destacada |
 
+**Água (módulo nutrition):** `GET /v1/nutrition/water/days/:date` (registros, total e lembrete), `POST /v1/nutrition/water` `{ id, date, ml }` (50–2.000; exige `health_data`, senão 403 `WATER_CONSENT_REQUIRED`), `DELETE /v1/nutrition/water/logs/:id`, `PUT /v1/nutrition/water/reminder` `{ on }`. Tabelas `water_logs` e `water_settings` (migração 0040); entra na exportação de dados.
+
 **Comandos aceitos em `/commands`:** `log_set`, `update_set`, `delete_set`, `add_set`, `set_effort` (`easy`/`ideal`/`hard`), `swap_exercise` (`reason`: `busy`/`pain`/`unavailable`, `permanent: boolean`), `report_pain` (região, exercício), `skip_exercise`, `set_rest_override`, `log_block` (`blockId`, `minutes` 1–300, `rpe` 1–10, `distanceKm` opcional; bloco de cardio ou mobilidade do dia, ver ADR 0007), `skip_block` (`blockId`; pula um bloco ainda não registrado). Cada um: `{ clientId, type, occurredAt, payload }`.
 
 **Eventos publicados:** `training.session_started`, `training.session_completed` (payload: duração, volume total, séries por músculo, PRs, gymId), `training.pr_achieved`, `training.pain_reported`, `training.session_abandoned`.

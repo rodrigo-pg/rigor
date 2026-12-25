@@ -10,6 +10,7 @@ import { AppError } from "../../platform/http";
 import { getProgram } from "../programming";
 import { dailyPlans, shoppingChecks } from "./meal-plan-schema";
 import { completedWorkouts, logs, profiles, reviews } from "./schema";
+import { exportWater } from "./water";
 
 export { barcodeLookup } from "./barcode";
 export { searchFoods, seedFoods } from "./foods";
@@ -28,6 +29,15 @@ export { mealPlanJobs, scheduleMealPlans } from "./meal-plan-jobs";
 export { analyzeMealPhoto, type MealVision, openAiMealVision } from "./photo";
 export { type MealSelector, openAiMealSelector } from "./selector";
 export { checkShoppingItem, getShoppingList } from "./shopping";
+export {
+  addWater,
+  deleteWater,
+  exportWater,
+  removeWater,
+  setWaterReminder,
+  waterDay,
+  waterReminderNeeded,
+} from "./water";
 export {
   acceptReview,
   getReview,
@@ -167,7 +177,7 @@ export async function removeMeal(db: Db, userId: string, id: string) {
   return { ok: true as const };
 }
 export async function exportNutrition(db: Db | Tx, userId: string) {
-  const [profile, meals, plans, weeklyReviews, checkedItems] =
+  const [profile, meals, plans, weeklyReviews, checkedItems, water] =
     await Promise.all([
       getProfile(db, userId),
       db
@@ -186,6 +196,7 @@ export async function exportNutrition(db: Db | Tx, userId: string) {
         .select({ week: shoppingChecks.week, food: shoppingChecks.food })
         .from(shoppingChecks)
         .where(eq(shoppingChecks.userId, userId)),
+      exportWater(db, userId),
     ]);
   return {
     profile: profile?.preferences ?? null,
@@ -195,6 +206,7 @@ export async function exportNutrition(db: Db | Tx, userId: string) {
     weeklyOffset: profile?.weeklyOffset ?? 0,
     weeklyReviews,
     checkedItems,
+    water,
   };
 }
 export async function disableNutrition(db: Db, userId: string) {

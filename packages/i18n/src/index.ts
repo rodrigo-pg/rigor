@@ -205,6 +205,24 @@ export const ptBR = {
     blocksBody: "Você registrou {count} bloco(s) de cardio e mobilidade.",
     logged: "{minutes} min · esforço {rpe}/10",
   },
+  water: {
+    title: "Água",
+    progress: "{done} de {target} L",
+    glass: "+250 ml",
+    bottle: "+500 ml",
+    other: "Outro",
+    amount: "Quantidade",
+    add: "Adicionar",
+    undo: "Desfazer último",
+    reminder: "Lembrete às 15h se estiver abaixo de 40%",
+    targetHint: "Meta de 35 ml por kg, mais 500 ml por hora de treino no dia.",
+    consent:
+      "Consumo de água é dado de saúde. Autorize o uso para registrar e acompanhar.",
+    allow: "Autorizar e registrar",
+    invalid: "Use de 50 a 2.000 ml.",
+    failed: "Não deu para registrar. Tente de novo.",
+    line: "Água · {done} de {target} L",
+  },
   foodSetup: {
     goalModes: {
       deficit: "Perder peso",
@@ -1726,6 +1744,24 @@ export const en: Copy = {
     blocksBody: "You logged {count} cardio and mobility block(s).",
     logged: "{minutes} min · effort {rpe}/10",
   },
+  water: {
+    title: "Water",
+    progress: "{done} of {target} L",
+    glass: "+250 ml",
+    bottle: "+500 ml",
+    other: "Other",
+    amount: "Amount",
+    add: "Add",
+    undo: "Undo last",
+    reminder: "Reminder at 3 pm if below 40%",
+    targetHint:
+      "Target of 35 ml per kg, plus 500 ml per hour of training that day.",
+    consent: "Water intake is health data. Allow its use to log and track it.",
+    allow: "Allow and log",
+    invalid: "Use 50 to 2,000 ml.",
+    failed: "Couldn't log it. Try again.",
+    line: "Water · {done} of {target} L",
+  },
   foodSetup: {
     goalModes: {
       deficit: "Lose weight",
@@ -3202,6 +3238,24 @@ export const es: Copy = {
     distanceStat: "Distancia",
     blocksBody: "Registraste {count} bloque(s) de cardio y movilidad.",
     logged: "{minutes} min · esfuerzo {rpe}/10",
+  },
+  water: {
+    title: "Agua",
+    progress: "{done} de {target} L",
+    glass: "+250 ml",
+    bottle: "+500 ml",
+    other: "Otro",
+    amount: "Cantidad",
+    add: "Añadir",
+    undo: "Deshacer el último",
+    reminder: "Recordatorio a las 15 h si estás por debajo del 40%",
+    targetHint: "Meta de 35 ml por kg, más 500 ml por hora de entreno ese día.",
+    consent:
+      "El consumo de agua es un dato de salud. Autoriza su uso para registrarlo y seguirlo.",
+    allow: "Autorizar y registrar",
+    invalid: "Usa de 50 a 2.000 ml.",
+    failed: "No se pudo registrar. Inténtalo de nuevo.",
+    line: "Agua · {done} de {target} L",
   },
   foodSetup: {
     goalModes: {

@@ -25,7 +25,8 @@
     "./exercise-progress": "./src/exercise-progress.ts",
     "./hybrid": "./src/hybrid.ts",
     "./mobility": "./src/mobility.ts",
-    "./calisthenics": "./src/calisthenics.ts"
+    "./calisthenics": "./src/calisthenics.ts",
+    "./water": "./src/water.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit"

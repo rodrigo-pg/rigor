@@ -50,7 +50,7 @@ Casos obrigatórios do motor (exemplos que devem existir como testes):
 
 ## LGPD
 
-Dados de saúde (sono, frequência cardíaca, lesões, medidas, fotos corporais, alimentação) são **dados pessoais sensíveis** (art. 5º, II e art. 11).
+Dados de saúde (sono, frequência cardíaca, lesões, medidas, fotos corporais, alimentação, consumo de água) são **dados pessoais sensíveis** (art. 5º, II e art. 11).
 
 - **Base legal:** consentimento específico e destacado por finalidade (`consents`): `health_data` (prontidão, wearables, lesões), `progress_photos`, `ai_processing` (envio de imagens e dados de treino à OpenAI), `marketing`. Termos e privacidade aceitos ao criar conta.
 - **Revogação** a qualquer momento em Perfil › Privacidade: desliga o recurso e apaga os dados da finalidade (ex.: revogar `health_data` apaga `health_daily` e `readiness_scores`).

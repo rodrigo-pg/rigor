@@ -56,6 +56,7 @@ import { useNutrition } from "..";
 import { useMealPlan } from "../plan";
 import { mealSlotLabel, nutritionNumber } from "../presentation";
 import { PacePicker, PaceSummary } from "./pace";
+import { WaterCard, WaterLine } from "./water";
 
 const setup = copy.foodSetup;
 const t = copy.foodDiary;
@@ -497,12 +498,15 @@ export function NutritionSummary() {
   const open = () => router.push("/alimentacao");
   if (!target)
     return (
-      <ListLink
-        glyph={UtensilsCrossed}
-        title={t.todayTitle}
-        subtitle={t.setupHome}
-        onPress={open}
-      />
+      <Card>
+        <ListLink
+          glyph={UtensilsCrossed}
+          title={t.todayTitle}
+          subtitle={t.setupHome}
+          onPress={open}
+        />
+        <WaterLine />
+      </Card>
     );
   return (
     <Pressable
@@ -515,6 +519,7 @@ export function NutritionSummary() {
         <View style={{ ...fill, gap: 8 }}>
           <Label>{t.todayTitle}</Label>
           <MacroBars used={used} target={target} compact />
+          <WaterLine />
         </View>
         <Icon glyph={ChevronRight} tone="muted" size={18} />
       </Card>
@@ -573,13 +578,16 @@ export function FoodToday() {
             />
           </>
         ) : !target ? (
-          <Card>
-            <Text>{t.setupHint}</Text>
-            <Button
-              label={t.setup}
-              onPress={() => router.push("/nutricao/meta")}
-            />
-          </Card>
+          <>
+            <WaterCard />
+            <Card>
+              <Text>{t.setupHint}</Text>
+              <Button
+                label={t.setup}
+                onPress={() => router.push("/nutricao/meta")}
+              />
+            </Card>
+          </>
         ) : (
           <>
             <View style={row}>
@@ -598,6 +606,7 @@ export function FoodToday() {
               <KcalRing used={used.kcal} target={target.kcal} size={116} />
               <MacroBars used={used} target={target} />
             </Card>
+            <WaterCard />
             <Card style={{ gap: 12 }}>
               <Label>{t.logMeal}</Label>
               <View style={{ ...row, gap: 8 }}>

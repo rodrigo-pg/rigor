@@ -27,6 +27,20 @@ const catalog = {
       body: "Descarga tu exportación en la app en un plazo de 7 días.",
     }),
   },
+  water_reminder: {
+    "pt-BR": () => ({
+      title: "Pausa para a água",
+      body: "Que tal um copo agora? Registre na Rigor.",
+    }),
+    en: () => ({
+      title: "Water break",
+      body: "How about a glass now? Log it on Rigor.",
+    }),
+    es: () => ({
+      title: "Pausa para el agua",
+      body: "¿Qué tal un vaso ahora? Regístralo en Rigor.",
+    }),
+  },
   weekly_review: {
     "pt-BR": () => ({
       title: "Revisão da semana",
