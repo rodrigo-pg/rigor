@@ -871,3 +871,42 @@ export function LineChart({
     </View>
   );
 }
+
+/** Shortcut card with an icon on top; use `flex: 1` siblings in a row. */
+export function ActionTile({
+  label,
+  glyph,
+  onPress,
+  height = 96,
+  tone = "accent",
+}: {
+  label: string;
+  glyph: LucideIcon;
+  onPress: () => void;
+  height?: number;
+  tone?: Color;
+}) {
+  const c = useColors();
+  return (
+    <Pressable
+      accessibilityRole="button"
+      onPress={onPress}
+      style={({ pressed }) => ({
+        flex: 1,
+        height,
+        padding: 14,
+        borderRadius: 14,
+        borderWidth: 1,
+        borderColor: c.border,
+        backgroundColor: c.surface,
+        justifyContent: "space-between",
+        opacity: pressed ? 0.7 : 1,
+      })}
+    >
+      <Icon glyph={glyph} tone={tone} />
+      <Text weight="semibold" size={14} numberOfLines={2}>
+        {label}
+      </Text>
+    </Pressable>
+  );
+}

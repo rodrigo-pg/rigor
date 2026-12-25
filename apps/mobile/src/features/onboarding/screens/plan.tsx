@@ -2,6 +2,7 @@ import { kg } from "@rigor/domain";
 import { methodology } from "@rigor/domain/methodology";
 import { nutritionTargets } from "@rigor/domain/nutrition";
 import { contentText, exerciseName, format, planName } from "@rigor/i18n";
+import { useQueryClient } from "@tanstack/react-query";
 import {
   AppleAuthenticationButton,
   AppleAuthenticationButtonStyle,
@@ -39,6 +40,7 @@ import {
   useColors,
 } from "../../../ui";
 import {
+  billingKey,
   confirmSubscription,
   purchaseBeforeAccount,
   useOfferings,
@@ -550,6 +552,7 @@ export function Account({ login = false }: { login?: boolean }) {
   const subscribing = onboarding(
     (s) => !login && Boolean(s.pendingSubscription),
   );
+  const cache = useQueryClient();
   const [purchaseFailed, setPurchaseFailed] = useState(false);
   const [email, setEmail] = useState("");
   const [token, setToken] = useState("");
@@ -574,8 +577,15 @@ export function Account({ login = false }: { login?: boolean }) {
     setPurchaseFailed(false);
     try {
       const result = await confirmSubscription();
+      // Seed the status so the next screen doesn't flash "no subscription".
+      cache.setQueryData(billingKey, result);
       onboarding.setState({ pendingSubscription: undefined });
-      router.replace(result.premium ? "/assinatura-ativa" : "/hoje");
+      if (result.premium)
+        router.replace({
+          pathname: "/assinatura-ativa",
+          params: { inicio: "1" },
+        });
+      else router.replace("/hoje");
     } catch (cause) {
       reportFailure("subscribe_after_signup", cause);
       setPurchaseFailed(true);

@@ -16,6 +16,8 @@ export const ptBR = {
       "Coloque todo o prato no quadro. Não inclua pessoas, documentos ou informações pessoais na imagem.",
     camera: "Abrir câmera",
     shutter: "Tirar foto",
+    closeCamera: "Fechar câmera",
+    retake: "Tirar outra foto",
     gallery: "Galeria",
     galleryFailed: "Não deu para abrir a galeria.",
     captureFailed: "Não deu para tirar a foto.",
@@ -562,16 +564,16 @@ export const ptBR = {
       "Resumos e análise de refeições com IA",
     ],
     account:
-      "Depois de assinar, você cria sua conta com Apple, Google ou e-mail para guardar a assinatura, o plano e suas preferências.",
+      "Depois de assinar, você entra com Apple, Google ou e-mail para guardar a assinatura e o plano.",
     cta: "Assinar",
     free: "Começar com os treinos grátis",
     purchasing: "Confirmando assinatura…",
     accountTitle: "Assinatura confirmada",
     accountIntro:
-      "Agora crie sua conta para guardar a assinatura, o plano e suas preferências.",
+      "Entre com Apple, Google ou e-mail para guardar a assinatura e o plano em qualquer aparelho.",
     purchaseFailed: "A compra não foi concluída. Tente de novo.",
     failed:
-      "Sua conta foi criada, mas ainda não conseguimos confirmar a assinatura. Tente de novo em instantes.",
+      "Você entrou, mas ainda não conseguimos confirmar a assinatura. Tente de novo em instantes.",
   },
   account: {
     continueFailed: "Não deu para continuar.",
@@ -1377,6 +1379,8 @@ export const en: Copy = {
       "Fit the whole plate in the frame. Don't include people, documents, or personal information in the photo.",
     camera: "Open camera",
     shutter: "Take photo",
+    closeCamera: "Close camera",
+    retake: "Take another",
     gallery: "Photo library",
     galleryFailed: "Couldn't open the photo library.",
     captureFailed: "Couldn't take the photo.",
@@ -1906,16 +1910,16 @@ export const en: Copy = {
       "AI summaries and meal analysis",
     ],
     account:
-      "After subscribing, you create your account with Apple, Google or email to keep your subscription, plan and preferences.",
+      "After subscribing, sign in with Apple, Google or email to keep your subscription and plan.",
     cta: "Subscribe",
     free: "Start with the free workouts",
     purchasing: "Confirming subscription…",
     accountTitle: "Subscription confirmed",
     accountIntro:
-      "Now create your account to keep your subscription, plan and preferences.",
+      "Sign in with Apple, Google or email to keep your subscription and plan on any device.",
     purchaseFailed: "The purchase wasn't completed. Try again.",
     failed:
-      "Your account was created, but we couldn't confirm the subscription yet. Try again in a moment.",
+      "You're signed in, but we couldn't confirm the subscription yet. Try again in a moment.",
   },
   account: {
     continueFailed: "Couldn't continue.",
@@ -2699,6 +2703,8 @@ export const es: Copy = {
       "Encuadra todo el plato. No incluyas personas, documentos ni información personal en la foto.",
     camera: "Abrir cámara",
     shutter: "Tomar foto",
+    closeCamera: "Cerrar cámara",
+    retake: "Tomar otra",
     gallery: "Galería",
     galleryFailed: "No se pudo abrir la galería.",
     captureFailed: "No se pudo tomar la foto.",
@@ -3248,16 +3254,16 @@ export const es: Copy = {
       "Resúmenes y análisis de comidas con IA",
     ],
     account:
-      "Después de suscribirte, creas tu cuenta con Apple, Google o correo para guardar la suscripción, el plan y tus preferencias.",
+      "Después de suscribirte, entras con Apple, Google o correo para guardar la suscripción y el plan.",
     cta: "Suscribirme",
     free: "Empezar con los entrenos gratis",
     purchasing: "Confirmando suscripción…",
     accountTitle: "Suscripción confirmada",
     accountIntro:
-      "Ahora crea tu cuenta para guardar la suscripción, el plan y tus preferencias.",
+      "Entra con Apple, Google o correo para guardar la suscripción y el plan en cualquier dispositivo.",
     purchaseFailed: "La compra no se completó. Inténtalo de nuevo.",
     failed:
-      "Tu cuenta se creó, pero aún no pudimos confirmar la suscripción. Inténtalo de nuevo en un momento.",
+      "Entraste, pero aún no pudimos confirmar la suscripción. Inténtalo de nuevo en un momento.",
   },
   account: {
     continueFailed: "No se pudo continuar.",

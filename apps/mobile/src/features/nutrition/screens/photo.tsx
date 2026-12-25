@@ -7,14 +7,22 @@ import { File } from "expo-file-system";
 import { ImageManipulator, SaveFormat } from "expo-image-manipulator";
 import * as ImagePicker from "expo-image-picker";
 import { router, useIsFocused } from "expo-router";
-import { Minus, Plus } from "lucide-react-native";
+import {
+  Camera as CameraIcon,
+  Images,
+  Minus,
+  Plus,
+  X,
+} from "lucide-react-native";
 import { useEffect, useRef, useState } from "react";
-import { Image, Platform, View } from "react-native";
+import { Image, Platform, Pressable, StyleSheet, View } from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
 import { track } from "../../../lib/analytics";
 import { api } from "../../../lib/api";
 import { copy } from "../../../lib/i18n";
 import { backendEnabled } from "../../../lib/supabase";
 import {
+  ActionTile,
   Button,
   Card,
   Chip,
@@ -28,6 +36,7 @@ import {
   Screen,
   Text,
   Toggle,
+  useColors,
 } from "../../../ui";
 import { useNutrition } from "..";
 import { mealSlotLabel, nutritionNumber } from "../presentation";
@@ -50,6 +59,7 @@ export function MealPhoto() {
   const [adjust, setAdjust] = useState<Record<string, number>>({});
   const [cameraError, setCameraError] = useState("");
   const data = useNutrition();
+  const colors = useColors();
   const pending = useRef<AbortController>(null);
   useEffect(() => () => pending.current?.abort(), []);
   const analyze = useMutation({
@@ -164,6 +174,95 @@ export function MealPhoto() {
   const items = estimates.filter((item) => item.grams > 0);
   const back = () =>
     router.canGoBack() ? router.back() : router.replace("/alimentacao");
+  const openCamera = async () => {
+    try {
+      const status = access?.granted ? access : await request();
+      if (status.granted) {
+        setReady(false);
+        setCameraError("");
+        setOpen(true);
+      } else setCameraError(t.permission);
+    } catch {
+      setCameraError(t.galleryOnly);
+    }
+  };
+  // Full-screen camera: preview fills the screen, controls float on top.
+  if (open && focused && access?.granted && !image)
+    return (
+      <View style={{ flex: 1, backgroundColor: "#000" }}>
+        <CameraView
+          ref={camera}
+          style={StyleSheet.absoluteFill}
+          onCameraReady={() => setReady(true)}
+          onMountError={() => {
+            setCameraError(t.cameraFailed);
+            setOpen(false);
+          }}
+        />
+        <SafeAreaView style={{ flex: 1, justifyContent: "space-between" }}>
+          <View style={{ ...row, paddingHorizontal: 8 }}>
+            <IconButton
+              label={t.closeCamera}
+              icon={X}
+              onPress={() => setOpen(false)}
+            />
+            <View style={fill}>
+              <Text weight="semibold" style={{ textAlign: "center" }}>
+                {mealSlotLabel(slot)}
+              </Text>
+            </View>
+            <View style={{ width: 48 }} />
+          </View>
+          <View style={{ paddingHorizontal: 20 }}>
+            <Card tone="raised" style={{ opacity: 0.92 }}>
+              <Label>{t.guide}</Label>
+              <Text size={13}>{t.framing}</Text>
+            </Card>
+          </View>
+          <View
+            style={{
+              ...row,
+              justifyContent: "space-between",
+              paddingHorizontal: 28,
+              paddingBottom: 24,
+            }}
+          >
+            <IconButton
+              label={t.gallery}
+              icon={Images}
+              onPress={() => void gallery()}
+            />
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={t.shutter}
+              accessibilityState={{ disabled: !ready }}
+              disabled={!ready}
+              onPress={() => void capture()}
+              style={({ pressed }) => ({
+                width: 80,
+                height: 80,
+                borderRadius: 40,
+                borderWidth: 4,
+                borderColor: "#fff",
+                alignItems: "center",
+                justifyContent: "center",
+                opacity: !ready ? 0.5 : pressed ? 0.7 : 1,
+              })}
+            >
+              <View
+                style={{
+                  width: 62,
+                  height: 62,
+                  borderRadius: 31,
+                  backgroundColor: colors.primary,
+                }}
+              />
+            </Pressable>
+            <View style={{ width: 48 }} />
+          </View>
+        </SafeAreaView>
+      </View>
+    );
   return (
     <Screen
       header={
@@ -214,20 +313,9 @@ export function MealPhoto() {
             <Image
               accessibilityLabel={t.preview}
               source={{ uri: image.uri }}
-              style={{ height: 170, borderRadius: 14 }}
+              style={{ height: 220, borderRadius: 14 }}
               resizeMode="cover"
             />
-          ) : open && focused && access?.granted ? (
-            <View
-              style={{ aspectRatio: 1, overflow: "hidden", borderRadius: 14 }}
-            >
-              <CameraView
-                ref={camera}
-                style={fill}
-                onCameraReady={() => setReady(true)}
-                onMountError={() => setCameraError(t.cameraFailed)}
-              />
-            </View>
           ) : (
             <Card>
               <Label>{t.guide}</Label>
@@ -239,43 +327,25 @@ export function MealPhoto() {
               {cameraError}
             </Text>
           )}
-          {!image || !analyze.isPending ? (
-            <View style={{ ...row, flexWrap: "wrap" }}>
-              {!image &&
-                (open ? (
-                  <Button
-                    label={t.shutter}
-                    disabled={!ready}
-                    onPress={() => void capture()}
-                  />
-                ) : (
-                  <Button
-                    label={t.camera}
-                    variant="outline"
-                    onPress={() =>
-                      void (async () => {
-                        try {
-                          const status = access?.granted
-                            ? access
-                            : await request();
-                          if (status.granted) {
-                            setReady(false);
-                            setOpen(true);
-                          } else setCameraError(t.permission);
-                        } catch {
-                          setCameraError(t.galleryOnly);
-                        }
-                      })()
-                    }
-                  />
-                ))}
-              <Button
-                variant="outline"
+          {!analyze.isPending && (
+            <View style={{ ...row, gap: 10 }}>
+              <ActionTile
+                label={image ? t.retake : t.camera}
+                glyph={CameraIcon}
+                height={110}
+                onPress={() => {
+                  setImage(undefined);
+                  void openCamera();
+                }}
+              />
+              <ActionTile
                 label={t.gallery}
+                glyph={Images}
+                height={110}
                 onPress={() => void gallery()}
               />
             </View>
-          ) : null}
+          )}
           {image && !analyze.isSuccess && (
             <Card>
               <Toggle label={t.consent} value={consent} onChange={setConsent} />

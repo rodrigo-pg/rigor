@@ -18,6 +18,7 @@ import { onboarding, steps } from "../features/onboarding";
 import { enablePush, pushDevice } from "../features/profile/push";
 import { useWorkoutSync } from "../features/workout";
 import { ActiveWorkoutBar } from "../features/workout/screens/controls";
+import { features } from "../lib/features";
 import { copy } from "../lib/i18n";
 import { Icon, Screen, Text, useColors } from "../ui";
 
@@ -170,6 +171,8 @@ export function TabLayout() {
             key={name}
             name={name}
             options={{
+              // Hidden tabs keep their routes but leave the tab bar.
+              href: name === "social" && !features.social ? null : undefined,
               title,
               tabBarIcon: ({ focused }) => (
                 <Icon

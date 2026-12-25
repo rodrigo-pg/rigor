@@ -17,7 +17,6 @@ import {
   CalendarCheck,
   Camera,
   ChevronRight,
-  type LucideIcon,
   Plus,
   ScanBarcode,
   UtensilsCrossed,
@@ -27,6 +26,7 @@ import { Pressable, View } from "react-native";
 import { copy } from "../../../lib/i18n";
 import { backendEnabled } from "../../../lib/supabase";
 import {
+  ActionTile,
   Button,
   Card,
   Chip,
@@ -44,7 +44,6 @@ import {
   Screen,
   Text,
   Toggle,
-  useColors,
 } from "../../../ui";
 import { onboarding } from "../../onboarding";
 import { useNutrition } from "..";
@@ -292,42 +291,6 @@ export function Preferences() {
     </Screen>
   );
 }
-/** Square shortcut with an icon, laid out two per row. */
-function Tile({
-  label,
-  glyph,
-  onPress,
-}: {
-  label: string;
-  glyph: LucideIcon;
-  onPress: () => void;
-}) {
-  const c = useColors();
-  return (
-    <Pressable
-      accessibilityRole="button"
-      onPress={onPress}
-      style={({ pressed }) => ({
-        flexBasis: "47%",
-        flexGrow: 1,
-        minHeight: 84,
-        padding: 14,
-        gap: 10,
-        borderRadius: 14,
-        borderWidth: 1,
-        borderColor: c.border,
-        backgroundColor: c.surface,
-        justifyContent: "space-between",
-        opacity: pressed ? 0.7 : 1,
-      })}
-    >
-      <Icon glyph={glyph} tone="accent" />
-      <Text weight="semibold" size={14}>
-        {label}
-      </Text>
-    </Pressable>
-  );
-}
 /** Compact summary of today's nutrition for the home screen. */
 export function NutritionSummary() {
   const data = useNutrition();
@@ -359,16 +322,26 @@ export function NutritionSummary() {
       onPress={open}
     >
       <Card style={row}>
-        <Ring size={72} progress={used.kcal / target.kcal} tone="primary">
-          <Display size={20}>
-            {nutritionNumber(Math.abs(target.kcal - used.kcal))}
-          </Display>
-          <Text size={9} tone="muted">
-            {used.kcal > target.kcal ? t.over : t.remaining}
-          </Text>
+        <Ring size={88} progress={used.kcal / target.kcal} tone="primary">
+          <View style={{ width: 64, alignItems: "center" }}>
+            <Display
+              size={22}
+              numberOfLines={1}
+              adjustsFontSizeToFit
+              minimumFontScale={0.6}
+            >
+              {nutritionNumber(Math.abs(target.kcal - used.kcal))}
+            </Display>
+            <Text size={9} tone="muted" numberOfLines={1}>
+              kcal
+            </Text>
+          </View>
         </Ring>
         <View style={{ ...fill, gap: 4 }}>
           <Label>{t.todayTitle}</Label>
+          <Text size={12} weight="semibold">
+            {used.kcal > target.kcal ? t.over : t.remaining}
+          </Text>
           {labels.map(([key, label]) => (
             <Text key={key} size={12} tone="muted">
               {label} · {nutritionNumber(used[key])} /{" "}
@@ -477,23 +450,29 @@ export function FoodToday() {
               ))}
             </View>
           </Card>
-          <View style={{ ...row, flexWrap: "wrap", gap: 10 }}>
-            {(
+          {(
+            [
               [
                 [t.weeklyShort, CalendarCheck, "/nutricao/semana"],
                 [t.menuShort, UtensilsCrossed, "/nutricao/cardapio"],
+              ],
+              [
                 [t.photoShort, Camera, "/nutricao/camera"],
                 [t.barcodeShort, ScanBarcode, "/nutricao/codigo"],
-              ] as const
-            ).map(([label, glyph, href]) => (
-              <Tile
-                key={href}
-                label={label}
-                glyph={glyph}
-                onPress={() => router.push(href)}
-              />
-            ))}
-          </View>
+              ],
+            ] as const
+          ).map((pair) => (
+            <View key={pair[0][2]} style={{ ...row, gap: 10 }}>
+              {pair.map(([label, glyph, href]) => (
+                <ActionTile
+                  key={href}
+                  label={label}
+                  glyph={glyph}
+                  onPress={() => router.push(href)}
+                />
+              ))}
+            </View>
+          ))}
           <Label>{t.meals}</Label>
           {(
             saved?.meals.map((meal) => meal.slot) ??

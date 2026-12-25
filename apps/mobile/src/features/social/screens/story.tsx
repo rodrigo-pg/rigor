@@ -9,6 +9,7 @@ import { type ComponentRef, useRef, useState } from "react";
 import { Image, Platform, StyleSheet, View } from "react-native";
 import { captureRef, releaseCapture } from "react-native-view-shot";
 import { track } from "../../../lib/analytics";
+import { features } from "../../../lib/features";
 import { copy, locale } from "../../../lib/i18n";
 import {
   Bars,
@@ -303,16 +304,18 @@ export function Story() {
               onChangeText={setCustom}
             />
           )}
-          <Button
-            label={t.postGroup}
-            variant="outline"
-            onPress={() =>
-              router.push({
-                pathname: "/social",
-                params: { sessionId: session.id },
-              })
-            }
-          />
+          {features.social && (
+            <Button
+              label={t.postGroup}
+              variant="outline"
+              onPress={() =>
+                router.push({
+                  pathname: "/social",
+                  params: { sessionId: session.id },
+                })
+              }
+            />
+          )}
         </>
       ) : (
         <Card>

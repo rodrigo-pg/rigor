@@ -11,7 +11,7 @@ Estados que **toda** tela com dados implementa: carregando (skeleton com as form
 - Sessão anônima com programa → `(onboarding)/plano` (precisa criar conta).
 - Registrado sem programa → onboarding autenticado (a partir de Objetivo).
 - Registrado com programa → `(tabs)/hoje`. Treino em andamento → barra fixa acima das abas, igual em todas elas (inclusive Hoje): "Voltar ao treino" em destaque e, ao lado, cancelar (com confirmação).
-- Abas: **Hoje**, **Treinos**, **Dieta**, **Progresso**, **Social**, **Perfil**.
+- Abas: **Hoje**, **Treinos**, **Dieta**, **Progresso**, **Social**, **Perfil**. Por enquanto a aba Social fica oculta (`features.social = false` em `apps/mobile/src/lib/features.ts`); rotas e API continuam prontas.
 
 ---
 
@@ -40,7 +40,7 @@ O rascunho das respostas vive em `onboardingStore` (zustand + MMKV) e só é env
 | Por que esse plano (11a) | `ciencia/index` | 6 princípios com referência | — |
 | Detalhe do princípio (11b) | `ciencia/[principio]` | estudo, como aplicamos, citação, DOI | — |
 | Assinatura (11c) | `assinar` | benefícios, planos da loja (RevenueCat com ID anônimo, sem conta), renovação e links legais; "Assinar" compra na hora; confirmada a compra → `conta`. "Começar com os treinos grátis" → Hoje com a cota grátis | RevenueCat |
-| Criar conta (12) | `conta` | Apple, Google, e-mail; após login: claim (ver 06), salva as preferências de alimentação (`POST /v1/nutrition/profile`). Depois de uma compra no onboarding: título "Assinatura confirmada", sem voltar; o `Purchases.logIn` junta a compra anônima à conta e `POST /v1/billing/sync` confirma. Se o app fechar antes, a abertura seguinte volta para esta tela | `POST /v1/auth/claim`, `POST /v1/nutrition/profile`, `POST /v1/billing/sync` |
+| Criar conta (12) | `conta` | Apple, Google, e-mail; após login: claim (ver 06), salva as preferências de alimentação (`POST /v1/nutrition/profile`). Depois de uma compra no onboarding: título "Assinatura confirmada" e convite para **entrar** (botão nativo da Apple primeiro), sem voltar; o `Purchases.logIn` junta a compra anônima à conta e `POST /v1/billing/sync` confirma. Se o app fechar antes, a abertura seguinte volta para esta tela | `POST /v1/auth/claim`, `POST /v1/nutrition/profile`, `POST /v1/billing/sync` |
 
 Consentimentos coletados no onboarding: termos e privacidade (Criar conta), dados de alimentação (Preferências), processamento por IA (no primeiro uso de recurso de IA).
 
@@ -137,7 +137,7 @@ Imagens: [`design/telas/8-alimentacao/`](design/telas/8-alimentacao/) · HTML co
 | Preferências (2) | `nutricao/preferencias` | refeições/dia, restrições, como come, horário do treino | `PUT /v1/nutrition/profile` |
 | Cardápio (3) | `nutricao/cardapio` | refeições do dia com horário, kcal, troca, gerar outra, lista de compras | `POST /v1/nutrition/meal-plans`, `GET …/:date`, `POST …/planned-meals/:id/swap` |
 | Alimentação hoje (4) | `(tabs)/alimentacao` (aba Dieta) | anel de kcal restantes, macros, atalhos em grade com ícones (revisão da semana, cardápio, foto da refeição, código de barras), refeições do dia; registrar abre a tela `nutricao/registrar` (tipo, busca TACO, nome, kcal e macros), pré-preenchida quando vem de uma refeição do cardápio | `GET /v1/nutrition/days/:date` |
-| Foto da refeição (5) | `nutricao/camera` | visor com cantos e régua, etiquetas ao vivo (opcional: detecção leve no aparelho), modos foto/galeria/código de barras | upload + `POST /v1/nutrition/meal-photos/analyze` |
+| Foto da refeição (5) | `nutricao/camera` | tela com dois cartões grandes (Câmera, Galeria); a câmera abre em tela cheia com guia de enquadramento, botão de disparo central e atalho da galeria; depois, revisão da foto, consentimento e reconhecimento | upload + `POST /v1/nutrition/meal-photos/analyze` |
 | Refeição reconhecida (6) | `nutricao/refeicao/[id]` | foto com etiquetas, total, itens com ± gramas e "Confira", adicionar item, salvar, aviso de diferença para o planejado | `GET /v1/nutrition/meal-photos/:id`, `POST /v1/nutrition/meal-logs` |
 | Ajuste semanal (7) | `nutricao/semana` | tendência de peso, aderência, proteína média, decisão | `GET /v1/nutrition/weekly-reviews/latest`, `POST …/accept` |
 | Lista de compras (8) | `nutricao/compras` | semana, itens por categoria, marcar, enviar (share sheet) | `GET/PATCH /v1/nutrition/shopping-lists/:weekStart` |

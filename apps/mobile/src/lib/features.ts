@@ -1,0 +1,8 @@
+/**
+ * Product switches for parts of the app that are built but not offered yet.
+ * Social (feed, groups, level) stays in the code and the API; it is only
+ * hidden from navigation until it launches.
+ */
+export const features = {
+  social: false,
+} as const;

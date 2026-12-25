@@ -1,6 +1,6 @@
 import { sessionVolume } from "@rigor/domain";
 import { format } from "@rigor/i18n";
-import { router } from "expo-router";
+import { router, useLocalSearchParams } from "expo-router";
 import { Check, X } from "lucide-react-native";
 import { useEffect, useState } from "react";
 import { Linking, View } from "react-native";
@@ -209,13 +209,24 @@ export function Paywall() {
   );
 }
 export function ActiveSubscription() {
+  // `inicio` = arrived right after subscribing in onboarding.
+  const { inicio } = useLocalSearchParams<{ inicio?: string }>();
   const status = useBillingStatus();
   const colors = useColors();
   const result = status.data;
+  const start = () => {
+    if (router.canDismiss()) router.dismissAll();
+    router.replace("/hoje");
+  };
   return (
     <Screen
       bodyStyle={{ justifyContent: "center", gap: 24 }}
-      footer={<Button label={b.backToWorkout} onPress={close} />}
+      footer={
+        <Button
+          label={inicio ? copy.plan.start : b.backToWorkout}
+          onPress={inicio ? start : close}
+        />
+      }
     >
       {result?.premium ? (
         <>
@@ -274,7 +285,9 @@ export function ActiveSubscription() {
         <>
           <Display>{b.subscription}</Display>
           <Text tone="muted">
-            {status.isFetching ? b.checking : b.noneConfirmed}
+            {status.isPending || status.isFetching
+              ? b.checking
+              : b.noneConfirmed}
           </Text>
           <Button
             label={b.seePlans}
