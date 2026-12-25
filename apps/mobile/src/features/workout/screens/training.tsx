@@ -708,7 +708,7 @@ export function Series() {
             <View style={row}>
               <Button
                 variant={draft.confirmDelete ? "danger" : "outline"}
-                style={{ flex: 1, flexBasis: 0 }}
+                style={{ flex: 1, flexBasis: 0, minWidth: 0 }}
                 label={draft.confirmDelete ? e.confirmDelete : e.deleteSet}
                 onPress={() => {
                   if (!draft.confirmDelete) {
@@ -733,7 +733,7 @@ export function Series() {
               />
               <Button
                 variant="outline"
-                style={{ flex: 1, flexBasis: 0 }}
+                style={{ flex: 1, flexBasis: 0, minWidth: 0 }}
                 label={e.cancel}
                 onPress={() => {
                   setEditing(undefined);

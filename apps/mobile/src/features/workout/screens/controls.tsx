@@ -24,22 +24,22 @@ export function ConfirmCancel({
       <Text size={13} tone="muted">
         {d.cancelHint}
       </Text>
-      <View style={row}>
-        <Button
-          label={d.keepGoing}
-          variant="outline"
-          style={{ flex: 1, flexBasis: 0 }}
-          onPress={onKeep}
-        />
-        <Button
-          label={d.cancel}
-          variant="danger"
-          style={{ flex: 1, flexBasis: 0 }}
-          onPress={() => {
-            cancelWorkout();
-            onCancelled();
-          }}
-        />
+      {/* Each button sits in an equal-width cell; labels kept short so
+          neither one grows past its half. */}
+      <View style={{ ...row, gap: 10 }}>
+        <View style={{ flex: 1 }}>
+          <Button label={d.keepGoing} variant="outline" onPress={onKeep} />
+        </View>
+        <View style={{ flex: 1 }}>
+          <Button
+            label={d.cancelShort}
+            variant="danger"
+            onPress={() => {
+              cancelWorkout();
+              onCancelled();
+            }}
+          />
+        </View>
       </View>
     </Card>
   );
