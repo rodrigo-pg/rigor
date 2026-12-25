@@ -78,8 +78,8 @@ Imagens: [`design/telas/4-exercicios-e-conteudo/`](design/telas/4-exercicios-e-c
 
 | Tela | Rota | Conteúdo | Dados |
 | --- | --- | --- | --- |
-| Biblioteca (1) | `(tabs)/treinos/index` | abas Exercícios/Planos, busca, filtros por músculo, "Só da minha academia", "Baixados" (local) | `GET /v1/catalog/exercises` (paginado) |
-| Exercício (2) | `(tabs)/treinos/exercicio/[id]` | vídeo (baixar offline), passos, abas Execução/Seu histórico/Variações, analisar execução | `GET /v1/catalog/exercises/:id`, `GET /v1/training/exercises/:id/history` |
+| Biblioteca (1) | `(tabs)/treinos/index` | busca; filtros "Que já fiz", "Do meu plano", "Só da minha academia" e músculo; cada linha com miniatura do mapa muscular, última carga do usuário, tendência (↑/↓/estável, `domain.exerciseProgress`) e selo PR recente | catálogo local + histórico |
+| Exercício (2) | `(tabs)/treinos/exercicio/[id]` | mapa muscular frente/costas (principal e auxiliares, `domain.muscleMap`), recorde, 1RM estimado e variação, gráfico de evolução, últimas sessões, passos de execução e variações. Sem vídeo por enquanto | catálogo local + histórico |
 | Gravando execução (3) | `analise-execucao/gravar` | câmera, guia de posicionamento, reps detectadas ao vivo, parar | local (pose) → upload de quadros |
 | Resultado da análise (4) | `analise-execucao/[id]` | quadro com destaque, nota, achados, dica | `POST /v1/training/form-analyses`, `GET …/:id` |
 | Planos (5) | `(tabs)/treinos/planos/index` | plano atual + sugestão, planos de criadores | `GET /v1/program`, `GET /v1/catalog/creator-plans` |

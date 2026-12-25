@@ -1,5 +1,7 @@
-import { e1rm, exercises, kg } from "@rigor/domain";
+import { exercises, kg } from "@rigor/domain";
 import { muscleGroups, searchExercises } from "@rigor/domain/catalog";
+import { exerciseProgress } from "@rigor/domain/exercise-progress";
+import { strengthTrend } from "@rigor/domain/records";
 import {
   exerciseName,
   exerciseStep,
@@ -7,10 +9,11 @@ import {
   muscleName,
   planName,
 } from "@rigor/i18n";
+import type { Exercise } from "@rigor/shared-types";
 import { router, useLocalSearchParams } from "expo-router";
-import { Dumbbell, Play, Sparkles } from "lucide-react-native";
-import { useState } from "react";
-import { View } from "react-native";
+import { Dumbbell } from "lucide-react-native";
+import { useMemo, useState } from "react";
+import { Pressable, View } from "react-native";
 import { features } from "../../../lib/features";
 import { copy, locale } from "../../../lib/i18n";
 import {
@@ -19,27 +22,134 @@ import {
   Chip,
   Display,
   Field,
+  fill,
   Header,
   Label,
+  LineChart,
   ListLink,
-  NumberWithUnit,
-  Placeholder,
   row,
   Screen,
   Text,
+  useColors,
 } from "../../../ui";
 import { onboarding } from "../../onboarding";
 import { workouts } from "../../workout";
+import { BodyMap } from "../body-map";
 import { CreatorPlanList } from "../creator";
 
 const t = copy.catalog;
 const all = "all";
 
+const loadKind = (ex: Exercise) => t.loadKinds[ex.loadKind];
+const shortDate = (iso: string) =>
+  new Date(iso).toDateString() === new Date().toDateString()
+    ? t.today
+    : new Date(iso).toLocaleDateString(locale, {
+        day: "numeric",
+        month: "short",
+      });
+const signedKg = (value: number) =>
+  `${value > 0 ? "+" : value < 0 ? "−" : ""}${kg(Math.abs(value))}`;
+
+function ExerciseRow({
+  ex,
+  progress,
+}: {
+  ex: Exercise;
+  progress: ReturnType<typeof exerciseProgress>;
+}) {
+  const c = useColors();
+  return (
+    <Pressable
+      accessibilityRole="button"
+      onPress={() => router.push(`/treinos/exercicio/${ex.id}`)}
+      style={({ pressed }) => ({
+        ...row,
+        gap: 12,
+        paddingVertical: 10,
+        borderBottomWidth: 1,
+        borderColor: c.border,
+        opacity: pressed ? 0.7 : 1,
+      })}
+    >
+      <View
+        style={{
+          width: 52,
+          height: 52,
+          borderRadius: 12,
+          backgroundColor: c.surface,
+          borderWidth: 1,
+          borderColor: c.border,
+          alignItems: "center",
+          justifyContent: "center",
+        }}
+      >
+        <BodyMap exercise={ex} width={24} />
+      </View>
+      <View style={fill}>
+        <View style={{ ...row, gap: 6 }}>
+          <Text weight="semibold" style={{ flexShrink: 1 }} numberOfLines={1}>
+            {exerciseName(locale, ex)}
+          </Text>
+          {progress?.record && (
+            <View
+              style={{
+                backgroundColor: c.dangerSurface,
+                borderRadius: 99,
+                paddingHorizontal: 7,
+                paddingVertical: 2,
+              }}
+            >
+              <Text size={10} weight="semibold" tone="accent">
+                {t.pr}
+              </Text>
+            </View>
+          )}
+        </View>
+        <Text size={12} tone="muted">
+          {muscleName(locale, ex.muscle)} · {loadKind(ex)}
+        </Text>
+      </View>
+      <View style={{ alignItems: "flex-end", gap: 3 }}>
+        {progress ? (
+          <>
+            <Text size={14} weight="semibold">
+              {kg(progress.last.loadKg)} kg × {progress.last.reps}
+            </Text>
+            {progress.change !== null && (
+              <Text size={12} tone={progress.change > 0 ? "success" : "muted"}>
+                {progress.change === 0
+                  ? t.steady
+                  : `${progress.change > 0 ? "↑" : "↓"} ${signedKg(progress.change)} kg`}
+              </Text>
+            )}
+          </>
+        ) : (
+          <Text size={12} tone="muted">
+            {t.notDone}
+          </Text>
+        )}
+      </View>
+    </Pressable>
+  );
+}
 export function Library() {
   const [query, setQuery] = useState("");
   const [muscle, setMuscle] = useState<string>(all);
   const [only, setOnly] = useState(false);
+  const [done, setDone] = useState(false);
+  const [inPlan, setInPlan] = useState(false);
   const profile = onboarding((s) => s.profile);
+  const program = onboarding((s) => s.program);
+  const history = workouts((s) => s.history);
+  const progress = useMemo(
+    () =>
+      new Map(exercises.map((ex) => [ex.id, exerciseProgress(history, ex.id)])),
+    [history],
+  );
+  const planIds = new Set(
+    program?.days.flatMap((day) => day.exercises.map((p) => p.exercise.id)),
+  );
   const result = searchExercises(
     {
       q: query,
@@ -50,7 +160,9 @@ export function Library() {
     locale === "pt-BR"
       ? undefined
       : (exercise) => exerciseName(locale, exercise),
-  ).items;
+  ).items.filter(
+    (ex) => (!done || progress.get(ex.id)) && (!inPlan || planIds.has(ex.id)),
+  );
   return (
     <Screen tab>
       <Display>{t.title}</Display>
@@ -75,6 +187,23 @@ export function Library() {
         onChangeText={setQuery}
       />
       <View style={{ ...row, flexWrap: "wrap", gap: 6 }}>
+        <Chip label={t.done} selected={done} onPress={() => setDone(!done)} />
+        {program && (
+          <Chip
+            label={t.inPlan}
+            selected={inPlan}
+            onPress={() => setInPlan(!inPlan)}
+          />
+        )}
+        {profile && (
+          <Chip
+            label={t.myGym}
+            selected={only}
+            onPress={() => setOnly(!only)}
+          />
+        )}
+      </View>
+      <View style={{ ...row, flexWrap: "wrap", gap: 6 }}>
         {[all, ...muscleGroups].map((name) => (
           <Chip
             key={name}
@@ -84,24 +213,13 @@ export function Library() {
           />
         ))}
       </View>
-      {profile && (
-        <View style={{ ...row, alignSelf: "flex-start" }}>
-          <Chip
-            label={t.myGym}
-            selected={only}
-            onPress={() => setOnly(!only)}
-          />
-        </View>
-      )}
       <View>
         {result.length ? (
           result.map((ex) => (
-            <ListLink
+            <ExerciseRow
               key={ex.id}
-              glyph={Play}
-              title={exerciseName(locale, ex)}
-              subtitle={`${muscleName(locale, ex.muscle)} · ${ex.loadKind === "body" ? t.loadKinds.body : ex.loadKind === "bar" ? t.loadKinds.bar : ex.loadKind === "stack" ? t.loadKinds.stack : t.loadKinds.dumbbell}`}
-              onPress={() => router.push(`/treinos/exercicio/${ex.id}`)}
+              ex={ex}
+              progress={progress.get(ex.id) ?? null}
             />
           ))
         ) : (
@@ -111,14 +229,26 @@ export function Library() {
     </Screen>
   );
 }
+function Legend({ tone, label }: { tone: string; label: string }) {
+  return (
+    <View style={{ ...row, gap: 6 }}>
+      <View
+        style={{ width: 9, height: 9, borderRadius: 5, backgroundColor: tone }}
+      />
+      <Text size={12} tone="muted">
+        {label}
+      </Text>
+    </View>
+  );
+}
 export function ExerciseScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const ex = exercises.find((item) => item.id === id);
-  const [tab, setTab] = useState<"form" | "history" | "variations">("form");
   const history = workouts((s) => s.history);
-  const entries = history.flatMap((session) =>
-    session.entries.filter((entry) => entry.exerciseId === id),
-  );
+  const c = useColors();
+  const progress = ex ? exerciseProgress(history, ex.id) : null;
+  const trend = ex ? strengthTrend(history, ex.id) : [];
+  const first = progress?.sessions.at(-1);
   return (
     <Screen
       header={
@@ -127,56 +257,129 @@ export function ExerciseScreen() {
     >
       {ex ? (
         <>
-          <Placeholder label={t.noVideo} height={206} />
+          <Label tone="accent">
+            {muscleName(locale, ex.muscle)} · {loadKind(ex)}
+          </Label>
           <Display>{exerciseName(locale, ex)}</Display>
-          <Text tone="muted">{muscleName(locale, ex.muscle)}</Text>
-          <View style={{ ...row, flexWrap: "wrap" }}>
-            {(["form", "history", "variations"] as const).map((key, i) => (
-              <Chip
-                key={key}
-                label={t.tabs[i] ?? key}
-                selected={key === tab}
-                onPress={() => setTab(key)}
-              />
-            ))}
+          <View style={{ ...row, gap: 14 }}>
+            <Legend tone={c.primary} label={t.primary} />
+            <Legend tone="#8A3337" label={t.secondary} />
           </View>
-          {tab === "form" ? (
+          <Card
+            style={{
+              ...row,
+              justifyContent: "center",
+              gap: 28,
+              paddingVertical: 16,
+            }}
+          >
+            {(["front", "back"] as const).map((view) => (
+              <View key={view} style={{ alignItems: "center", gap: 6 }}>
+                <BodyMap exercise={ex} view={view} width={88} />
+                <Text size={12} tone="muted">
+                  {view === "front" ? t.front : t.back}
+                </Text>
+              </View>
+            ))}
+          </Card>
+          {progress ? (
             <>
-              {ex.steps.map((step, i) => (
-                <View key={step} style={row}>
-                  <Display size={25} tone="accent">
-                    {i + 1}
+              <View style={{ ...row, alignItems: "stretch" }}>
+                <Card style={{ flex: 1, flexBasis: 0, gap: 2 }}>
+                  <Text size={12} tone="muted">
+                    {t.record}
+                  </Text>
+                  <Display size={28}>{kg(progress.best.loadKg)} kg</Display>
+                  <Text size={12} tone="muted">
+                    × {progress.best.reps} · {shortDate(progress.best.date)}
+                  </Text>
+                </Card>
+                <Card style={{ flex: 1, flexBasis: 0, gap: 2 }}>
+                  <Text size={12} tone="muted">
+                    {t.oneRm}
+                  </Text>
+                  <Display size={28} tone="accent">
+                    {kg(progress.e1rm)}
                   </Display>
-                  <Text style={{ flex: 1 }}>{exerciseStep(locale, step)}</Text>
-                </View>
-              ))}
-              <Card tone="iceSurface" style={row}>
-                <Sparkles size={18} />
-                <Text>{t.noAnalysis}</Text>
+                  {progress.e1rmChange !== null && first ? (
+                    <Text
+                      size={12}
+                      tone={progress.e1rmChange > 0 ? "success" : "muted"}
+                    >
+                      {format(t.sinceStart, {
+                        change: signedKg(progress.e1rmChange),
+                        date: shortDate(first.date),
+                      })}
+                    </Text>
+                  ) : (
+                    <Text size={12} tone="muted">
+                      kg
+                    </Text>
+                  )}
+                </Card>
+              </View>
+              {trend.length > 1 && (
+                <Card>
+                  <Label>{t.evolution}</Label>
+                  <LineChart
+                    label={t.evolution}
+                    unit="kg"
+                    points={trend.map((point) => ({
+                      label: shortDate(point.date),
+                      value: point.value,
+                    }))}
+                  />
+                </Card>
+              )}
+              <Card style={{ gap: 0 }}>
+                <Label>{t.recent}</Label>
+                {progress.sessions.slice(0, 5).map((session, index) => (
+                  <View
+                    key={session.date}
+                    style={{
+                      ...row,
+                      justifyContent: "space-between",
+                      paddingVertical: 10,
+                      borderTopWidth: index ? 1 : 0,
+                      borderColor: c.border,
+                    }}
+                  >
+                    <Text>{shortDate(session.date)}</Text>
+                    <Text tone="muted">
+                      {kg(session.loadKg)} kg · {session.reps.join(", ")}
+                    </Text>
+                  </View>
+                ))}
               </Card>
             </>
-          ) : tab === "variations" ? (
-            exercises
+          ) : (
+            <Card>
+              <Text tone="muted">{t.noSets}</Text>
+            </Card>
+          )}
+          <Label>{t.howTo}</Label>
+          {ex.steps.map((step, i) => (
+            <View key={step} style={{ ...row, alignItems: "flex-start" }}>
+              <Display size={25} tone="accent">
+                {i + 1}
+              </Display>
+              <Text style={{ flex: 1 }}>{exerciseStep(locale, step)}</Text>
+            </View>
+          ))}
+          <Label>{t.variations}</Label>
+          <Card style={{ paddingVertical: 4, gap: 0 }}>
+            {exercises
               .filter((x) => x.id !== id && x.pattern === ex.pattern)
+              .slice(0, 6)
               .map((x) => (
                 <ListLink
                   key={x.id}
                   title={exerciseName(locale, x)}
+                  subtitle={`${muscleName(locale, x.muscle)} · ${loadKind(x)}`}
                   onPress={() => router.push(`/treinos/exercicio/${x.id}`)}
                 />
-              ))
-          ) : entries.length ? (
-            <NumberWithUnit
-              value={kg(
-                Math.max(
-                  ...entries.map((entry) => e1rm(entry.loadKg, entry.reps)),
-                ),
-              )}
-              unit={t.estimated}
-            />
-          ) : (
-            <Text tone="muted">{t.noSets}</Text>
-          )}
+              ))}
+          </Card>
         </>
       ) : (
         <Text tone="muted">{t.notFound}</Text>

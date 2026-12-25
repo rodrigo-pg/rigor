@@ -20,7 +20,9 @@
     "./muscle-volume": "./src/muscle-volume.ts",
     "./creator-plans": "./src/creator-plans.ts",
     "./challenge": "./src/challenge.ts",
-    "./location": "./src/location.ts"
+    "./location": "./src/location.ts",
+    "./muscle-map": "./src/muscle-map.ts",
+    "./exercise-progress": "./src/exercise-progress.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit"
