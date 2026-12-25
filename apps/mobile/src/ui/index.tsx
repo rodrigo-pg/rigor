@@ -587,6 +587,7 @@ export function Ring({
           r={r}
           strokeWidth={9}
           stroke={c.border}
+          fill="none"
         />
         <Circle
           cx={size / 2}
@@ -594,6 +595,7 @@ export function Ring({
           r={r}
           strokeWidth={9}
           stroke={c[tone]}
+          fill="none"
           strokeLinecap="round"
           strokeDasharray={[length, length]}
           strokeDashoffset={length * (1 - Math.max(0, Math.min(1, progress)))}

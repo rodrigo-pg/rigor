@@ -83,16 +83,20 @@ export function MealLog() {
       }
     >
       <Label>{t.mealType}</Label>
-      <View style={{ ...row, flexWrap: "wrap" }}>
-        {slots.map((item) => (
-          <Chip
-            key={item}
-            label={mealSlotLabel(item)}
-            selected={slot === item}
-            onPress={() => setSlot(item)}
-          />
-        ))}
-      </View>
+      {/* 3 × 2 grid so no slot ends up alone on a line. */}
+      {[slots.slice(0, 3), slots.slice(3)].map((line) => (
+        <View key={line.join()} style={{ ...row, gap: 8 }}>
+          {line.map((item) => (
+            <View key={item} style={{ flex: 1, flexBasis: 0 }}>
+              <Chip
+                label={mealSlotLabel(item)}
+                selected={slot === item}
+                onPress={() => setSlot(item)}
+              />
+            </View>
+          ))}
+        </View>
+      ))}
       <FoodSearch
         onAdd={(item) => {
           const add = (current: string, value: number) =>

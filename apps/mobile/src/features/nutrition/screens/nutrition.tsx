@@ -44,6 +44,7 @@ import {
   Screen,
   Text,
   Toggle,
+  useColors,
 } from "../../../ui";
 import { onboarding } from "../../onboarding";
 import { useNutrition } from "..";
@@ -291,6 +292,88 @@ export function Preferences() {
     </Screen>
   );
 }
+const macroTone = { protein: "accent", carbs: "ice", fat: "muted" } as const;
+/** Macro progress bars: label, "used g / target" and a colored bar. */
+function MacroBars({
+  used,
+  target,
+  compact = false,
+}: {
+  used: Macros;
+  target: Macros;
+  compact?: boolean;
+}) {
+  const c = useColors();
+  return (
+    <View style={{ ...fill, gap: compact ? 8 : 12 }}>
+      {labels.map(([key, label]) => (
+        <View
+          key={key}
+          style={{ gap: 5 }}
+          accessible
+          accessibilityLabel={`${label}: ${nutritionNumber(used[key])} / ${nutritionNumber(target[key])} g`}
+        >
+          <View style={{ ...row, justifyContent: "space-between" }}>
+            <Text size={compact ? 12 : 13} tone="muted">
+              {label}
+            </Text>
+            <Text size={compact ? 12 : 13} tone="muted">
+              <Text size={compact ? 12 : 13} weight="semibold">
+                {nutritionNumber(used[key])} g
+              </Text>{" "}
+              / {nutritionNumber(target[key])}
+            </Text>
+          </View>
+          <View
+            style={{
+              height: compact ? 5 : 6,
+              borderRadius: 3,
+              backgroundColor: c.border,
+              overflow: "hidden",
+            }}
+          >
+            <View
+              style={{
+                height: "100%",
+                width: `${Math.min(100, target[key] ? (used[key] / target[key]) * 100 : 0)}%`,
+                borderRadius: 3,
+                backgroundColor: c[macroTone[key]],
+              }}
+            />
+          </View>
+        </View>
+      ))}
+    </View>
+  );
+}
+/** Calories ring: remaining (or excess) kcal in the middle. */
+function KcalRing({
+  used,
+  target,
+  size,
+}: {
+  used: number;
+  target: number;
+  size: number;
+}) {
+  return (
+    <Ring size={size} progress={used / target} tone="primary">
+      <View style={{ width: size - 30, alignItems: "center" }}>
+        <Display
+          size={Math.round(size / 3.6)}
+          numberOfLines={1}
+          adjustsFontSizeToFit
+          minimumFontScale={0.6}
+        >
+          {nutritionNumber(Math.abs(target - used))}
+        </Display>
+        <Text size={11} tone="muted" numberOfLines={1}>
+          {used > target ? t.overShort : t.left}
+        </Text>
+      </View>
+    </Ring>
+  );
+}
 /** Compact summary of today's nutrition for the home screen. */
 export function NutritionSummary() {
   const data = useNutrition();
@@ -322,32 +405,10 @@ export function NutritionSummary() {
       onPress={open}
     >
       <Card style={row}>
-        <Ring size={88} progress={used.kcal / target.kcal} tone="primary">
-          <View style={{ width: 64, alignItems: "center" }}>
-            <Display
-              size={22}
-              numberOfLines={1}
-              adjustsFontSizeToFit
-              minimumFontScale={0.6}
-            >
-              {nutritionNumber(Math.abs(target.kcal - used.kcal))}
-            </Display>
-            <Text size={9} tone="muted" numberOfLines={1}>
-              kcal
-            </Text>
-          </View>
-        </Ring>
-        <View style={{ ...fill, gap: 4 }}>
+        <KcalRing used={used.kcal} target={target.kcal} size={92} />
+        <View style={{ ...fill, gap: 8 }}>
           <Label>{t.todayTitle}</Label>
-          <Text size={12} weight="semibold">
-            {used.kcal > target.kcal ? t.over : t.remaining}
-          </Text>
-          {labels.map(([key, label]) => (
-            <Text key={key} size={12} tone="muted">
-              {label} · {nutritionNumber(used[key])} /{" "}
-              {nutritionNumber(target[key])} g
-            </Text>
-          ))}
+          <MacroBars used={used} target={target} compact />
         </View>
         <Icon glyph={ChevronRight} tone="muted" size={18} />
       </Card>
@@ -425,23 +486,9 @@ export function FoodToday() {
               onPress={() => setTraining(false)}
             />
           </View>
-          <Card style={row}>
-            <Ring size={104} progress={used.kcal / target.kcal} tone="primary">
-              <Display size={30}>
-                {nutritionNumber(Math.abs(target.kcal - used.kcal))}
-              </Display>
-              <Text size={10} tone="muted">
-                {used.kcal > target.kcal ? t.over : t.remaining}
-              </Text>
-            </Ring>
-            <View style={{ ...fill, gap: 8 }}>
-              {labels.map(([key, label]) => (
-                <Text key={key} tone="muted" size={12}>
-                  {label} · {nutritionNumber(used[key])} /{" "}
-                  {nutritionNumber(target[key])} g
-                </Text>
-              ))}
-            </View>
+          <Card style={{ ...row, gap: 18 }}>
+            <KcalRing used={used.kcal} target={target.kcal} size={116} />
+            <MacroBars used={used} target={target} />
           </Card>
           <Button label={t.logMeal} icon={Plus} onPress={() => logMeal()} />
           {(

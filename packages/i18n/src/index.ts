@@ -222,6 +222,8 @@ export const ptBR = {
     rest: "Descanso",
     over: "kcal acima",
     remaining: "kcal restantes",
+    left: "restam",
+    overShort: "acima",
     macros: { protein: "Proteína", carbs: "Carboidrato", fat: "Gordura" },
     slots: {
       Café: "Café",
@@ -1596,6 +1598,8 @@ export const en: Copy = {
     rest: "Rest day",
     over: "kcal over target",
     remaining: "kcal left",
+    left: "left",
+    overShort: "over",
     macros: { protein: "Protein", carbs: "Carbs", fat: "Fat" },
     slots: {
       Café: "Breakfast",
@@ -2931,6 +2935,8 @@ export const es: Copy = {
     rest: "Descanso",
     over: "kcal por encima",
     remaining: "kcal restantes",
+    left: "restan",
+    overShort: "de más",
     macros: { protein: "Proteína", carbs: "Carbohidratos", fat: "Grasa" },
     slots: {
       Café: "Desayuno",
