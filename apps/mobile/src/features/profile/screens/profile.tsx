@@ -4,6 +4,7 @@ import { equipment, regions } from "@rigor/shared-types";
 import { router } from "expo-router";
 import { BookOpen, Dumbbell, House, Shield } from "lucide-react-native";
 import { View } from "react-native";
+import { features } from "../../../lib/features";
 import { copy } from "../../../lib/i18n";
 import {
   Avatar,
@@ -44,12 +45,14 @@ export function Profile() {
           title={t.subscription}
           onPress={() => router.push("/assinatura-ativa")}
         />
-        <ListLink
-          glyph={Dumbbell}
-          title={t.plan}
-          subtitle={program?.name}
-          onPress={() => router.push("/treinos/planos")}
-        />
+        {features.creatorPlans && (
+          <ListLink
+            glyph={Dumbbell}
+            title={t.plan}
+            subtitle={program?.name}
+            onPress={() => router.push("/treinos/planos")}
+          />
+        )}
         <ListLink
           glyph={House}
           title={t.gyms}

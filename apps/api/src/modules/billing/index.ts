@@ -4,6 +4,7 @@ import { and, eq, gt, isNull, lt, or } from "drizzle-orm";
 import { z } from "zod";
 import type { Db, Tx } from "../../platform/db";
 import { AppError } from "../../platform/http";
+import { createLogger } from "../../platform/logger";
 import { enqueue, publish } from "../../platform/work";
 import { lockUser } from "../identity";
 import { billingCustomers, billingEvents } from "./schema";
@@ -42,8 +43,18 @@ const response = z.object({
     subscriptions: z.record(z.string(), subscription),
   }),
 });
-export function revenueCat(key: string, fetcher = fetch) {
+const log = createLogger("Billing");
+/**
+ * Reads the subscriber from RevenueCat. `entitlementId` must match the
+ * entitlement identifier in the RevenueCat dashboard (default "premium").
+ */
+export function revenueCat(
+  key: string,
+  fetcher = fetch,
+  entitlementId = "premium",
+) {
   return async (userId: string): Promise<Subscriber> => {
+    let stage = "request";
     try {
       const res = await fetcher(
         `https://api.revenuecat.com/v1/subscribers/${encodeURIComponent(userId)}`,
@@ -55,11 +66,27 @@ export function revenueCat(key: string, fetcher = fetch) {
           signal: AbortSignal.timeout(8000),
         },
       );
-      if (res.status === 404) return null;
-      if (!res.ok) throw new Error();
+      if (res.status === 404) {
+        log.warn("revenuecat_subscriber_not_found");
+        return null;
+      }
+      if (!res.ok) {
+        stage = `http_${res.status}`;
+        throw new Error();
+      }
+      stage = "response_invalid";
       const { subscriber } = response.parse(await res.json());
-      const entitlement = subscriber.entitlements.premium;
-      if (!entitlement) return null;
+      const entitlement = subscriber.entitlements[entitlementId];
+      if (!entitlement) {
+        // Ids only (no personal data): tells a misnamed entitlement apart from
+        // a purchase that never reached this user.
+        log.warn("revenuecat_entitlement_missing", {
+          expected: entitlementId,
+          found: Object.keys(subscriber.entitlements).join(",") || "none",
+          subscriptions: Object.keys(subscriber.subscriptions).length,
+        });
+        return null;
+      }
       const sub = subscriber.subscriptions[entitlement.product_identifier];
       const expiration = entitlement.expires_date;
       const expiresAt = expiration
@@ -84,6 +111,7 @@ export function revenueCat(key: string, fetcher = fetch) {
         billingIssue: Boolean(sub?.billing_issues_detected_at),
       };
     } catch {
+      log.warn("revenuecat_unavailable", { reason: stage });
       throw new AppError(
         503,
         "BILLING_STORE_UNAVAILABLE",

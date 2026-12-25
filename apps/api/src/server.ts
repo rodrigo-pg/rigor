@@ -92,7 +92,11 @@ const app = makeApp({
   billing: {
     enforce: env.BILLING_ENFORCE_QUOTA === "true",
     subscriber: env.REVENUECAT_SECRET_API_KEY
-      ? revenueCat(env.REVENUECAT_SECRET_API_KEY)
+      ? revenueCat(
+          env.REVENUECAT_SECRET_API_KEY,
+          fetch,
+          env.REVENUECAT_ENTITLEMENT,
+        )
       : undefined,
     webhookAuth: env.REVENUECAT_WEBHOOK_AUTH,
   },

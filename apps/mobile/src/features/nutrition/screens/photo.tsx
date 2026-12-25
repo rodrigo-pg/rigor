@@ -7,16 +7,9 @@ import { File } from "expo-file-system";
 import { ImageManipulator, SaveFormat } from "expo-image-manipulator";
 import * as ImagePicker from "expo-image-picker";
 import { router, useIsFocused } from "expo-router";
-import {
-  Camera as CameraIcon,
-  Images,
-  Minus,
-  Plus,
-  X,
-} from "lucide-react-native";
+import { Camera as CameraIcon, Images, Minus, Plus } from "lucide-react-native";
 import { useEffect, useRef, useState } from "react";
-import { Image, Platform, Pressable, StyleSheet, View } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { Image, Platform, Pressable, View } from "react-native";
 import { track } from "../../../lib/analytics";
 import { api } from "../../../lib/api";
 import { copy } from "../../../lib/i18n";
@@ -40,6 +33,7 @@ import {
 } from "../../../ui";
 import { useNutrition } from "..";
 import { mealSlotLabel, nutritionNumber } from "../presentation";
+import { FullCamera } from "./full-camera";
 
 const t = copy.foodCapture;
 
@@ -189,44 +183,24 @@ export function MealPhoto() {
   // Full-screen camera: preview fills the screen, controls float on top.
   if (open && focused && access?.granted && !image)
     return (
-      <View style={{ flex: 1, backgroundColor: "#000" }}>
-        <CameraView
-          ref={camera}
-          style={StyleSheet.absoluteFill}
-          onCameraReady={() => setReady(true)}
-          onMountError={() => {
-            setCameraError(t.cameraFailed);
-            setOpen(false);
-          }}
-        />
-        <SafeAreaView style={{ flex: 1, justifyContent: "space-between" }}>
-          <View style={{ ...row, paddingHorizontal: 8 }}>
-            <IconButton
-              label={t.closeCamera}
-              icon={X}
-              onPress={() => setOpen(false)}
-            />
-            <View style={fill}>
-              <Text weight="semibold" style={{ textAlign: "center" }}>
-                {mealSlotLabel(slot)}
-              </Text>
-            </View>
-            <View style={{ width: 48 }} />
-          </View>
-          <View style={{ paddingHorizontal: 20 }}>
-            <Card tone="raised" style={{ opacity: 0.92 }}>
-              <Label>{t.guide}</Label>
-              <Text size={13}>{t.framing}</Text>
-            </Card>
-          </View>
-          <View
-            style={{
-              ...row,
-              justifyContent: "space-between",
-              paddingHorizontal: 28,
-              paddingBottom: 24,
+      <FullCamera
+        title={mealSlotLabel(slot)}
+        closeLabel={t.closeCamera}
+        onClose={() => setOpen(false)}
+        frame="square"
+        camera={
+          <CameraView
+            ref={camera}
+            style={fill}
+            onCameraReady={() => setReady(true)}
+            onMountError={() => {
+              setCameraError(t.cameraFailed);
+              setOpen(false);
             }}
-          >
+          />
+        }
+        footer={
+          <View style={{ ...row, justifyContent: "space-between" }}>
             <IconButton
               label={t.gallery}
               icon={Images}
@@ -260,8 +234,8 @@ export function MealPhoto() {
             </Pressable>
             <View style={{ width: 48 }} />
           </View>
-        </SafeAreaView>
-      </View>
+        }
+      />
     );
   return (
     <Screen

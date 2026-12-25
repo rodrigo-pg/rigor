@@ -19,6 +19,7 @@ const schema = z.object({
   BILLING_ENFORCE_QUOTA: z.enum(["true", "false"]).default("false"),
   REVENUECAT_SECRET_API_KEY: z.string().min(1).optional(),
   REVENUECAT_WEBHOOK_AUTH: z.string().min(16).optional(),
+  REVENUECAT_ENTITLEMENT: z.string().min(1).max(60).default("premium"),
   OPENAI_API_KEY: z.string().min(1).optional(),
   OPENAI_MODEL_TEXT: z.string().min(1).optional(),
   OPENAI_MODEL_VISION: z.string().min(1).optional(),

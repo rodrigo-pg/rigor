@@ -11,6 +11,7 @@ import { router, useLocalSearchParams } from "expo-router";
 import { Dumbbell, Play, Sparkles } from "lucide-react-native";
 import { useState } from "react";
 import { View } from "react-native";
+import { features } from "../../../lib/features";
 import { copy, locale } from "../../../lib/i18n";
 import {
   Button,
@@ -53,18 +54,20 @@ export function Library() {
   return (
     <Screen tab>
       <Display>{t.title}</Display>
-      <View style={row}>
-        <Chip
-          label={t.exercises}
-          selected
-          onPress={() => router.replace("/treinos")}
-        />
-        <Chip
-          label={t.plans}
-          selected={false}
-          onPress={() => router.push("/treinos/planos")}
-        />
-      </View>
+      {features.creatorPlans && (
+        <View style={row}>
+          <Chip
+            label={t.exercises}
+            selected
+            onPress={() => router.replace("/treinos")}
+          />
+          <Chip
+            label={t.plans}
+            selected={false}
+            onPress={() => router.push("/treinos/planos")}
+          />
+        </View>
+      )}
       <Field
         label={t.search}
         placeholder={t.searchExample}

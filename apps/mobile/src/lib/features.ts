@@ -5,4 +5,6 @@
  */
 export const features = {
   social: false,
+  /** Creator plans (Treinos › Planos): no creators published yet. */
+  creatorPlans: false,
 } as const;

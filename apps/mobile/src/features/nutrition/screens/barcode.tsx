@@ -2,23 +2,28 @@ import { format } from "@rigor/i18n";
 import { useMutation } from "@tanstack/react-query";
 import { CameraView, useCameraPermissions } from "expo-camera";
 import { router } from "expo-router";
+import { ScanBarcode } from "lucide-react-native";
 import { useState } from "react";
 import { Platform, View } from "react-native";
 import { api } from "../../../lib/api";
 import { copy } from "../../../lib/i18n";
 import { backendEnabled } from "../../../lib/supabase";
 import {
+  ActionTile,
   Button,
   Card,
   Display,
   Field,
   Header,
+  Label,
+  row,
   Screen,
   Text,
 } from "../../../ui";
 import { decimal } from "../../onboarding";
 import { useNutrition } from "..";
 import { nutritionNumber } from "../presentation";
+import { FullCamera } from "./full-camera";
 
 const t = copy.foodCapture;
 
@@ -49,6 +54,31 @@ export function Barcode() {
   const measured = (value: number) => Math.round((value * grams) / 10) / 10;
   const back = () =>
     router.canGoBack() ? router.back() : router.replace("/alimentacao");
+  const openScanner = async () => {
+    const access = permission?.granted ? permission : await request();
+    if (access.granted) setCamera(true);
+  };
+  if (camera && permission?.granted)
+    return (
+      <FullCamera
+        title={t.barcode}
+        closeLabel={t.closeCamera}
+        onClose={() => setCamera(false)}
+        frame="barcode"
+        hint={t.aim}
+        camera={
+          <CameraView
+            style={{ flex: 1 }}
+            barcodeScannerSettings={{
+              barcodeTypes: ["ean13", "ean8", "upc_a", "upc_e"],
+            }}
+            onBarcodeScanned={({ data: value }) => {
+              if (!lookup.isPending && /^\d{8,14}$/.test(value)) find(value);
+            }}
+          />
+        }
+      />
+    );
   return (
     <Screen
       header={
@@ -65,34 +95,18 @@ export function Barcode() {
       ) : (
         <>
           <Text tone="muted">{t.barcodeHint}</Text>
-          {camera && permission?.granted ? (
-            <View style={{ height: 250, overflow: "hidden", borderRadius: 12 }}>
-              <CameraView
-                style={{ flex: 1 }}
-                barcodeScannerSettings={{
-                  barcodeTypes: ["ean13", "ean8", "upc_a", "upc_e"],
-                }}
-                onBarcodeScanned={({ data: value }) => {
-                  if (!lookup.isPending && /^\d{8,14}$/.test(value))
-                    find(value);
-                }}
-              />
-            </View>
-          ) : (
-            Platform.OS !== "web" && (
-              <Button
-                label={t.scanner}
-                variant="outline"
-                onPress={() =>
-                  void (async () => {
-                    const access = permission?.granted
-                      ? permission
-                      : await request();
-                    if (access.granted) setCamera(true);
-                  })()
-                }
-              />
-            )
+          {Platform.OS !== "web" && (
+            <>
+              <View style={row}>
+                <ActionTile
+                  label={t.scanWide}
+                  glyph={ScanBarcode}
+                  height={110}
+                  onPress={() => void openScanner()}
+                />
+              </View>
+              <Label>{t.orType}</Label>
+            </>
           )}
           <Field
             label={t.code}

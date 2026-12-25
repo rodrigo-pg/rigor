@@ -10,7 +10,7 @@ import { api } from "../../lib/api";
 import { backendEnabled } from "../../lib/supabase";
 import { onboarding } from "../onboarding";
 import { deviceZone, metrics } from "../progress/weights";
-import { nutritionLocal } from ".";
+import { nutritionLocal, useNutrition } from ".";
 
 export function useWeeklyReview() {
   const zone = deviceZone();
@@ -63,9 +63,10 @@ export function useWeeklyReview() {
       const result = await api.v1.nutrition["weekly-reviews"].latest.get({
         query: { zone },
       });
-      if (result.error || !result.data || !("review" in result.data))
+      if (result.error || !result.data || "error" in result.data)
         throw new Error("Revisão indisponível.");
-      return result.data.review;
+      // No review yet (first week): the API omits it; show the empty state.
+      return "review" in result.data ? (result.data.review ?? null) : null;
     },
   });
   const review = backendEnabled ? query.data : localReview();
@@ -109,5 +110,11 @@ export function useWeeklyReview() {
       ]);
     },
   });
-  return { review, query, save };
+  const nutrition = useNutrition();
+  return {
+    review,
+    query,
+    save,
+    hasProfile: Boolean(backendEnabled ? nutrition.profile : profile),
+  };
 }

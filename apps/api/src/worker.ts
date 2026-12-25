@@ -33,7 +33,7 @@ configureAiPricing(aiPricing(env));
 initErrorReporting(env.SENTRY_DSN, "worker", env.NODE_ENV);
 const db = connect(env.DATABASE_URL);
 const billingSubscriber = env.REVENUECAT_SECRET_API_KEY
-  ? revenueCat(env.REVENUECAT_SECRET_API_KEY)
+  ? revenueCat(env.REVENUECAT_SECRET_API_KEY, fetch, env.REVENUECAT_ENTITLEMENT)
   : undefined;
 const billingHandlers = billingJobs({ subscriber: billingSubscriber });
 const exportArchives = env.SUPABASE_SERVICE_ROLE_KEY

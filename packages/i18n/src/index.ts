@@ -42,6 +42,9 @@ export const ptBR = {
     barcodeConnect: "Conecte o app à API para consultar produtos.",
     barcodeHint: "Leia o código da embalagem ou digite os números.",
     scanner: "Abrir leitor",
+    scanWide: "Ler com a câmera",
+    aim: "Aponte a câmera para o código de barras.",
+    orType: "ou digite os números",
     code: "Código da embalagem",
     searching: "Buscando…",
     search: "Buscar produto",
@@ -87,7 +90,9 @@ export const ptBR = {
     saveFailed:
       "Não deu para salvar a decisão. Atualize a revisão e tente novamente.",
     loadFailed: "Não deu para carregar a revisão.",
-    loading: "Carregando…",
+    loading: "Calculando sua semana…",
+    empty:
+      "Sua primeira revisão fica pronta depois de uma semana registrando peso e refeições.",
     setup: "Configure a alimentação para ver sua revisão.",
   },
   menu: {
@@ -340,6 +345,11 @@ export const ptBR = {
   continue: "Continuar",
   login: "Já tenho conta",
   retry: "Tentar de novo",
+  crash: {
+    title: "Algo deu errado",
+    body: "Essa tela teve um problema. Seus dados estão salvos.",
+    home: "Voltar para Hoje",
+  },
   welcome: {
     title: "Motivação\nacaba.",
     punchline: "Rigor fica.",
@@ -1406,6 +1416,9 @@ export const en: Copy = {
     barcodeConnect: "Connect the app to the API to look up products.",
     barcodeHint: "Scan the barcode on the package or enter the digits.",
     scanner: "Open scanner",
+    scanWide: "Scan with camera",
+    aim: "Point the camera at the barcode.",
+    orType: "or type the numbers",
     code: "Package barcode",
     searching: "Searching…",
     search: "Find product",
@@ -1451,7 +1464,9 @@ export const en: Copy = {
     back: "Back to nutrition",
     saveFailed: "Couldn't save the decision. Refresh the review and try again.",
     loadFailed: "Couldn't load the review.",
-    loading: "Loading…",
+    loading: "Calculating your week…",
+    empty:
+      "Your first review is ready after a week of logging weight and meals.",
     setup: "Set up nutrition to see your review.",
   },
   menu: {
@@ -1703,6 +1718,11 @@ export const en: Copy = {
   continue: "Continue",
   login: "I already have an account",
   retry: "Try again",
+  crash: {
+    title: "Something went wrong",
+    body: "This screen hit a problem. Your data is safe.",
+    home: "Back to Today",
+  },
   welcome: {
     title: "Motivation\nfades.",
     punchline: "Rigor stays.",
@@ -2730,6 +2750,9 @@ export const es: Copy = {
     barcodeConnect: "Conecta la app a la API para consultar productos.",
     barcodeHint: "Escanea el código del envase o escribe los números.",
     scanner: "Abrir lector",
+    scanWide: "Leer con la cámara",
+    aim: "Apunta la cámara al código de barras.",
+    orType: "o escribe los números",
     code: "Código del envase",
     searching: "Buscando…",
     search: "Buscar producto",
@@ -2776,7 +2799,9 @@ export const es: Copy = {
     saveFailed:
       "No se pudo guardar la decisión. Actualiza la revisión e inténtalo de nuevo.",
     loadFailed: "No se pudo cargar la revisión.",
-    loading: "Cargando…",
+    loading: "Calculando tu semana…",
+    empty:
+      "Tu primera revisión estará lista tras una semana registrando peso y comidas.",
     setup: "Configura la alimentación para ver tu revisión.",
   },
   menu: {
@@ -3029,6 +3054,11 @@ export const es: Copy = {
   continue: "Continuar",
   login: "Ya tengo cuenta",
   retry: "Intentar de nuevo",
+  crash: {
+    title: "Algo salió mal",
+    body: "Esta pantalla tuvo un problema. Tus datos están guardados.",
+    home: "Volver a Hoy",
+  },
   welcome: {
     title: "La motivación\nse acaba.",
     punchline: "Rigor se queda.",

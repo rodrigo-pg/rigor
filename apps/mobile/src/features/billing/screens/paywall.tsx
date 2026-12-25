@@ -1,7 +1,7 @@
 import { sessionVolume } from "@rigor/domain";
 import { format } from "@rigor/i18n";
 import { router, useLocalSearchParams } from "expo-router";
-import { Check, X } from "lucide-react-native";
+import { Check, RefreshCw, RotateCcw, X } from "lucide-react-native";
 import { useEffect, useState } from "react";
 import { Linking, View } from "react-native";
 import { track } from "../../../lib/analytics";
@@ -167,20 +167,22 @@ export function Paywall() {
         <Text tone="muted">{b.noPlans}</Text>
       ) : null}
       {purchasesAvailable && status.data?.purchasesEnabled && (
-        <>
-          <Button
-            label={b.restore}
-            variant="ghost"
-            disabled={buy.isPending}
-            onPress={() => perform({ type: "restore" })}
+        <Card style={{ paddingVertical: 4, gap: 0 }}>
+          <ListLink
+            glyph={RotateCcw}
+            title={b.restore}
+            onPress={() => {
+              if (!buy.isPending) perform({ type: "restore" });
+            }}
           />
-          <Button
-            label={b.verify}
-            variant="ghost"
-            disabled={buy.isPending}
-            onPress={() => perform({ type: "sync" })}
+          <ListLink
+            glyph={RefreshCw}
+            title={b.verify}
+            onPress={() => {
+              if (!buy.isPending) perform({ type: "sync" });
+            }}
           />
-        </>
+        </Card>
       )}
       <Text size={12} tone="muted">
         {b.renewal}

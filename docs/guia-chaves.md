@@ -109,7 +109,7 @@ Pré-requisito: conta **Apple Developer Program** paga e App ID `app.rigor.mobil
    - App Store: em App Store Connect → Users and Access → Integrations → **In-App Purchase** key (`.p8`) e App-Specific Shared Secret; cole no RevenueCat.
    - Play: conta de serviço do Google Cloud com acesso à Play Console (Financial data/Manage orders), JSON colado no RevenueCat.
 2. Crie os produtos nas lojas (mensal/anual) e no RevenueCat:
-   - **Entitlement com identificador exatamente `premium`** (a API lê `entitlements.premium`).
+   - **Entitlement com identificador `premium`** (padrão). Se usar outro identificador, defina `REVENUECAT_ENTITLEMENT` na API e no worker. Os dois produtos precisam estar **anexados** a esse entitlement. Quando a API não acha o entitlement, o log mostra `revenuecat_entitlement_missing expected=… found=…`.
    - Uma **Offering** atual com os pacotes.
 3. **Chaves:**
    - Project settings → API keys → **Public app-specific** (iOS `appl_…`, Android `goog_…`) → `EXPO_PUBLIC_REVENUECAT_IOS_KEY` e `EXPO_PUBLIC_REVENUECAT_ANDROID_KEY`.

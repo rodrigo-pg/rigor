@@ -1,8 +1,9 @@
 import { format } from "@rigor/i18n";
 import { router } from "expo-router";
-import { Sparkles } from "lucide-react-native";
-import { View } from "react-native";
+import { CalendarClock, Sparkles } from "lucide-react-native";
+import { ActivityIndicator, View } from "react-native";
 import { copy, locale } from "../../../lib/i18n";
+import { backendEnabled } from "../../../lib/supabase";
 import {
   Bars,
   Button,
@@ -15,23 +16,25 @@ import {
   row,
   Screen,
   Text,
+  useColors,
 } from "../../../ui";
 import { useWeeklyReview } from "../week";
 
 const t = copy.nutritionWeek;
 const number = new Intl.NumberFormat(locale, { maximumFractionDigits: 2 })
   .format;
-const signed = new Intl.NumberFormat(locale, {
-  maximumFractionDigits: 2,
-  signDisplay: "exceptZero",
-}).format;
+// Explicit sign instead of Intl `signDisplay`, which Hermes doesn't support
+// everywhere (it threw when the screen opened).
+const signed = (value: number) =>
+  `${value > 0 ? "+" : value < 0 ? "−" : ""}${number(Math.abs(value))}`;
 const date = new Intl.DateTimeFormat(locale, {
   day: "numeric",
   month: "short",
   timeZone: "UTC",
 }).format;
 export function Week() {
-  const { review, query, save } = useWeeklyReview();
+  const { review, query, save, hasProfile } = useWeeklyReview();
+  const colors = useColors();
   const back = () =>
     router.canGoBack() ? router.back() : router.replace("/alimentacao");
   return (
@@ -215,12 +218,21 @@ export function Week() {
             {t.advice}
           </Text>
         </>
+      ) : query.isPending && query.fetchStatus !== "idle" ? (
+        <View
+          accessibilityLiveRegion="polite"
+          style={{ alignItems: "center", gap: 14, paddingTop: 80 }}
+        >
+          <ActivityIndicator color={colors.primary} />
+          <Text tone="muted">{t.loading}</Text>
+        </View>
       ) : (
-        <Text tone="muted">
-          {query.isPending && query.fetchStatus !== "idle"
-            ? t.loading
-            : t.setup}
-        </Text>
+        <Card style={{ ...row, alignItems: "flex-start" }}>
+          <Icon glyph={CalendarClock} tone="ice" size={20} />
+          <Text style={fill}>
+            {backendEnabled && hasProfile ? t.empty : t.setup}
+          </Text>
+        </Card>
       )}
     </Screen>
   );
