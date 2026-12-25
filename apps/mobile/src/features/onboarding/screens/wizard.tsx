@@ -1,24 +1,14 @@
 import { kg, plateSizes } from "@rigor/domain";
 import { defaultPace, nutritionTargets } from "@rigor/domain/nutrition";
 import { format } from "@rigor/i18n";
-import {
-  cardioTypes,
-  equipment,
-  experiences,
-  goals,
-  modalities,
-  presets,
-} from "@rigor/shared-types";
+import { equipment, experiences, goals, presets } from "@rigor/shared-types";
 import { router } from "expo-router";
 import {
   ArrowUp,
   Dumbbell,
   Heart,
-  HeartPulse,
   House,
   Lock,
-  PersonStanding,
-  StretchHorizontal,
   Target,
 } from "lucide-react-native";
 import { type ReactNode, useState } from "react";
@@ -57,6 +47,7 @@ import {
   type Step,
   steps,
 } from "../store";
+import { RoutinePicker } from "./routine";
 
 const t = copy.onboarding;
 export const goalNames = t.goals;
@@ -64,12 +55,6 @@ export const experienceNames = t.experiences;
 export const dayNames = t.days;
 const food = copy.foodSetup;
 const h = copy.hybrid;
-const modalityIcons = {
-  strength: Dumbbell,
-  calisthenics: PersonStanding,
-  cardio: HeartPulse,
-  mobility: StretchHorizontal,
-} as const;
 const defaultDays: Record<number, number[]> = {
   2: [1, 4],
   3: [1, 3, 5],
@@ -394,73 +379,18 @@ export function Wizard({ step }: { step: Step }) {
         </>
       );
       break;
-    case "modalidades": {
-      const chosen = draft.modalities ?? ["strength"];
-      const priority =
-        draft.priority && chosen.includes(draft.priority)
-          ? draft.priority
-          : chosen[0];
+    case "modalidades":
       content = (
-        <>
-          {modalities.map((item) => (
-            <Option
-              key={item}
-              check
-              icon={modalityIcons[item]}
-              title={h.modalities[item]}
-              description={h.modalityHints[item]}
-              selected={chosen.includes(item)}
-              onPress={() => {
-                const next = chosen.includes(item)
-                  ? chosen.filter((value) => value !== item)
-                  : [...chosen, item];
-                patch({
-                  modalities: modalities.filter((value) =>
-                    next.includes(value),
-                  ),
-                  priority:
-                    priority && next.includes(priority) ? priority : next[0],
-                });
-              }}
-            />
-          ))}
-          {chosen.length > 1 && (
-            <>
-              <Label>{h.priority}</Label>
-              <Text size={13} tone="muted">
-                {h.priorityHint}
-              </Text>
-              <View style={chips}>
-                {chosen.map((item) => (
-                  <Chip
-                    key={item}
-                    label={h.modalities[item]}
-                    selected={priority === item}
-                    onPress={() => patch({ priority: item })}
-                  />
-                ))}
-              </View>
-            </>
-          )}
-          {chosen.includes("cardio") && (
-            <>
-              <Label>{h.cardioType}</Label>
-              <View style={chips}>
-                {cardioTypes.map((item) => (
-                  <Chip
-                    key={item}
-                    label={h.cardioTypes[item]}
-                    selected={(draft.cardio ?? "run") === item}
-                    onPress={() => patch({ cardio: item })}
-                  />
-                ))}
-              </View>
-            </>
-          )}
-        </>
+        <RoutinePicker
+          value={{
+            modalities: draft.modalities ?? ["strength"],
+            priority: draft.priority,
+            cardio: draft.cardio,
+          }}
+          onChange={(routine) => patch(routine)}
+        />
       );
       break;
-    }
     case "academia":
       content = (
         <>

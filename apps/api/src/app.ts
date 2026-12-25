@@ -8,7 +8,13 @@ import { methodologyStudies } from "@rigor/domain/methodology";
 import { progressOverview } from "@rigor/domain/muscle-volume";
 import { defaultRecapZone, monthlyRecap } from "@rigor/domain/recap";
 import { trainingRecords } from "@rigor/domain/records";
-import { equipment, presets, regions } from "@rigor/shared-types";
+import {
+  cardioTypes,
+  equipment,
+  modalities,
+  presets,
+  regions,
+} from "@rigor/shared-types";
 import { Elysia, t } from "elysia";
 import {
   assertQuota,
@@ -85,6 +91,7 @@ import {
   revokeHealthData,
   saveProgram,
   startCreatorPlan,
+  updateRoutine,
 } from "./modules/programming";
 import {
   addPhoto,
@@ -1494,6 +1501,27 @@ export function makeApp({
             });
           },
           { params: t.Object({ id: t.String({ maxLength: 60 }) }) },
+        )
+        .put(
+          "/program/routine",
+          ({ auth, body }) =>
+            db.transaction(async (tx) => {
+              await lockUser(tx, auth.userId);
+              return updateRoutine(tx, auth.userId, body, (work) =>
+                hasActiveSession(work, auth.userId),
+              );
+            }),
+          {
+            body: t.Object({
+              modalities: t.Array(literals(modalities), {
+                minItems: 1,
+                maxItems: modalities.length,
+                uniqueItems: true,
+              }),
+              priority: t.Optional(literals(modalities)),
+              cardio: t.Optional(literals(cardioTypes)),
+            }),
+          },
         )
         .get("/program", async ({ auth }) => {
           const result = await getProgram(db, auth.userId);

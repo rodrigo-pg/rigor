@@ -192,6 +192,17 @@ export const ptBR = {
     done: "Feito · {minutes} min",
     invalid: "Confira o tempo e o esforço.",
     next: "Próximo: {name}",
+    settingsTitle: "Rotina de treino",
+    settingsHint:
+      "Ao salvar, a semana é montada de novo com o que você escolher. Seu histórico continua.",
+    save: "Salvar e montar a semana",
+    saving: "Montando…",
+    saveFailed: "Não deu para salvar. Tente de novo.",
+    finishFirst: "Finalize o treino em andamento antes de mudar a rotina.",
+    skip: "Pular hoje",
+    cardioStat: "Cardio",
+    distanceStat: "Distância",
+    blocksBody: "Você registrou {count} bloco(s) de cardio e mobilidade.",
     logged: "{minutes} min · esforço {rpe}/10",
   },
   foodSetup: {
@@ -1064,6 +1075,11 @@ export const ptBR = {
     activityEmpty:
       "Registre cardio ou mobilidade no treino para ver sua semana.",
     weeksAgo: "Últimas 6 semanas",
+    easyLegend: "Leve (zona 2)",
+    intervalLegend: "Intervalado",
+    easyShare:
+      "{percent}% do cardio foi leve nas últimas 6 semanas (referência: cerca de 80%).",
+    weekBar: "{easy} min leve e {intervals} min intervalado",
     strengthChart: "Força estimada (1RM)",
     strengthEmpty: "Conclua treinos para ver a evolução da sua força.",
     weightChart: "Peso corporal",
@@ -1248,6 +1264,25 @@ export const ptBR = {
     none: "Nenhuma restrição encontrada.",
   },
   catalog: {
+    kinds: {
+      exercises: "Exercícios",
+      mobility: "Mobilidade",
+      cardio: "Cardio",
+    },
+    areas: {
+      lower: "Membros inferiores",
+      upper: "Membros superiores",
+      spine: "Coluna e tronco",
+    },
+    zone2:
+      "Zona 2: ritmo leve em que dá para conversar. É a maior parte do cardio da semana.",
+    intervals:
+      "Intervalado: 1 min forte e 2 min leve, de 4 a 10 vezes, com aquecimento e volta à calma. No máximo uma vez por semana.",
+    walkOnly: "Caminhada fica sempre no ritmo leve.",
+    howToLog:
+      "No fim do treino, registre o tempo, a distância (opcional) e o esforço de 1 a 10. O tempo do próximo treino sobe ou desce conforme o esforço.",
+    whenMobility:
+      "Faça no fim do treino, sem dor. Alongamentos longos logo antes de séries pesadas reduzem um pouco a força.",
     done: "Que já fiz",
     inPlan: "Do meu plano",
     notDone: "Ainda não feito",
@@ -1676,6 +1711,17 @@ export const en: Copy = {
     done: "Done · {minutes} min",
     invalid: "Check the time and effort.",
     next: "Next: {name}",
+    settingsTitle: "Training routine",
+    settingsHint:
+      "Saving rebuilds your week with what you choose. Your history stays.",
+    save: "Save and rebuild the week",
+    saving: "Building…",
+    saveFailed: "Couldn't save. Try again.",
+    finishFirst: "Finish the workout in progress before changing your routine.",
+    skip: "Skip today",
+    cardioStat: "Cardio",
+    distanceStat: "Distance",
+    blocksBody: "You logged {count} cardio and mobility block(s).",
     logged: "{minutes} min · effort {rpe}/10",
   },
   foodSetup: {
@@ -2525,6 +2571,11 @@ export const en: Copy = {
     mobilityWeek: "Mobility this week: {count} (2 to 3 is recommended)",
     activityEmpty: "Log cardio or mobility in your workouts to see your week.",
     weeksAgo: "Last 6 weeks",
+    easyLegend: "Easy (zone 2)",
+    intervalLegend: "Intervals",
+    easyShare:
+      "{percent}% of your cardio was easy over the last 6 weeks (reference: about 80%).",
+    weekBar: "{easy} min easy and {intervals} min intervals",
     strengthChart: "Estimated strength (1RM)",
     strengthEmpty: "Finish workouts to see how your strength evolves.",
     weightChart: "Body weight",
@@ -2703,6 +2754,21 @@ export const en: Copy = {
     none: "No restriction found.",
   },
   catalog: {
+    kinds: { exercises: "Exercises", mobility: "Mobility", cardio: "Cardio" },
+    areas: {
+      lower: "Lower body",
+      upper: "Upper body",
+      spine: "Spine and trunk",
+    },
+    zone2:
+      "Zone 2: an easy pace where you can talk. It's most of the week's cardio.",
+    intervals:
+      "Intervals: 1 min hard and 2 min easy, 4 to 10 times, with a warm-up and cool-down. At most once a week.",
+    walkOnly: "Walking always stays at an easy pace.",
+    howToLog:
+      "At the end of the workout, log the time, distance (optional) and effort from 1 to 10. Next time goes up or down with your effort.",
+    whenMobility:
+      "Do it at the end of the workout, without pain. Long stretches right before heavy sets slightly reduce strength.",
     done: "Done before",
     inPlan: "In my plan",
     notDone: "Not done yet",
@@ -3120,6 +3186,17 @@ export const es: Copy = {
     done: "Hecho · {minutes} min",
     invalid: "Revisa el tiempo y el esfuerzo.",
     next: "Siguiente: {name}",
+    settingsTitle: "Rutina de entrenamiento",
+    settingsHint:
+      "Al guardar, la semana se arma de nuevo con lo que elijas. Tu historial se mantiene.",
+    save: "Guardar y armar la semana",
+    saving: "Armando…",
+    saveFailed: "No se pudo guardar. Inténtalo de nuevo.",
+    finishFirst: "Termina el entreno en curso antes de cambiar tu rutina.",
+    skip: "Omitir hoy",
+    cardioStat: "Cardio",
+    distanceStat: "Distancia",
+    blocksBody: "Registraste {count} bloque(s) de cardio y movilidad.",
     logged: "{minutes} min · esfuerzo {rpe}/10",
   },
   foodSetup: {
@@ -3995,6 +4072,11 @@ export const es: Copy = {
     activityEmpty:
       "Registra cardio o movilidad en tus entrenos para ver tu semana.",
     weeksAgo: "Últimas 6 semanas",
+    easyLegend: "Suave (zona 2)",
+    intervalLegend: "Intervalos",
+    easyShare:
+      "El {percent}% de tu cardio fue suave en las últimas 6 semanas (referencia: cerca del 80%).",
+    weekBar: "{easy} min suave y {intervals} min por intervalos",
     strengthChart: "Fuerza estimada (1RM)",
     strengthEmpty: "Completa entrenos para ver la evolución de tu fuerza.",
     weightChart: "Peso corporal",
@@ -4180,6 +4262,21 @@ export const es: Copy = {
     none: "No se encontró ninguna restricción.",
   },
   catalog: {
+    kinds: { exercises: "Ejercicios", mobility: "Movilidad", cardio: "Cardio" },
+    areas: {
+      lower: "Tren inferior",
+      upper: "Tren superior",
+      spine: "Columna y tronco",
+    },
+    zone2:
+      "Zona 2: un ritmo suave en el que puedes conversar. Es la mayor parte del cardio de la semana.",
+    intervals:
+      "Intervalos: 1 min fuerte y 2 min suave, de 4 a 10 veces, con calentamiento y vuelta a la calma. Como máximo una vez por semana.",
+    walkOnly: "Caminar siempre va a ritmo suave.",
+    howToLog:
+      "Al final del entreno, registra el tiempo, la distancia (opcional) y el esfuerzo de 1 a 10. La próxima vez sube o baja según tu esfuerzo.",
+    whenMobility:
+      "Hazlo al final del entreno, sin dolor. Los estiramientos largos justo antes de series pesadas reducen un poco la fuerza.",
     done: "Ya hechos",
     inPlan: "De mi plan",
     notDone: "Aún no hecho",

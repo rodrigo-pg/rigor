@@ -162,6 +162,39 @@ export async function checkInInjury(
     return { program, profile };
   });
 }
+/**
+ * Changes the hybrid routine (modalities, priority, cardio type) and rebuilds
+ * the week from the stored profile. Blocked while a workout is in progress.
+ */
+export async function updateRoutine(
+  tx: Tx,
+  userId: string,
+  routine: Pick<OnboardingInput, "modalities" | "priority" | "cardio">,
+  hasActive: (tx: Tx) => Promise<boolean>,
+) {
+  const current = await getProgram(tx, userId);
+  if (!current)
+    throw new AppError(404, "PROGRAM_NOT_FOUND", "Monte seu plano primeiro.");
+  if (await hasActive(tx))
+    throw new AppError(
+      409,
+      "TRAINING_IN_PROGRESS",
+      "Finalize o treino antes de trocar de plano.",
+    );
+  const profile: OnboardingInput = { ...current.profile, ...routine };
+  const program = makeProgram(profile);
+  if (!program.days.some((day) => day.exercises.length || day.blocks?.length))
+    throw new AppError(
+      422,
+      "PROGRAM_NO_EXERCISES",
+      "Não há exercícios compatíveis.",
+    );
+  await tx
+    .update(programs)
+    .set({ profile, program })
+    .where(eq(programs.userId, userId));
+  return { ...program, profile };
+}
 export async function updateProgramGym(
   tx: Tx,
   userId: string,

@@ -1,4 +1,5 @@
 import type {
+  Block,
   Command,
   Equipment,
   Exercise,
@@ -7,9 +8,10 @@ import type {
   Prescription,
   Program,
   Session,
+  TrainingDay,
 } from "@rigor/shared-types";
 import { libraryExercises } from "./exercise-library";
-import { planHybrid } from "./hybrid";
+import { intervalRounds, planHybrid } from "./hybrid";
 import { roundStack, stackLoads } from "./stack";
 
 export const e1rm = (load: number, reps: number, rir = 0) =>
@@ -384,6 +386,53 @@ export function startingPrescription(
     ...(trial ? { rir: 3 } : {}),
   };
 }
+/**
+ * Fits a whole day (lifting + cardio + mobility) into `minutes`. Mobility
+ * keeps its time (up to a third of the session); a cardio-only day gives the
+ * rest to cardio; on lifting days a cardio finisher shrinks first (dropped
+ * under 10 min) and lifting fits what is left.
+ */
+export function fitDay(
+  day: TrainingDay,
+  minutes: number,
+  inventory: readonly number[] = [],
+): TrainingDay {
+  const mobility = (day.blocks ?? []).filter(
+    (block) => block.kind === "mobility",
+  );
+  const mobilityMin = mobility.reduce(
+    (sum, block) => sum + Math.min(block.minutes, Math.floor(minutes / 3)),
+    0,
+  );
+  const lifting = day.exercises.length > 0;
+  const blocks = (day.blocks ?? []).flatMap((block): Block[] => {
+    if (block.kind === "mobility")
+      return [
+        { ...block, minutes: Math.min(block.minutes, Math.floor(minutes / 3)) },
+      ];
+    const room = lifting
+      ? Math.min(block.minutes, minutes - mobilityMin - 25)
+      : minutes - mobilityMin;
+    if (room < 10) return [];
+    return [
+      block.intensity === "intervals"
+        ? { ...block, minutes: room, rounds: intervalRounds(room) }
+        : { ...block, minutes: room },
+    ];
+  });
+  const extra = blocks.reduce((sum, block) => sum + block.minutes, 0);
+  const exercises = fitDuration(
+    day.exercises,
+    Math.max(15, minutes - extra),
+    inventory,
+  );
+  return {
+    ...day,
+    exercises,
+    ...(day.blocks ? { blocks } : {}),
+    durationMin: estimateDuration(exercises, inventory) + extra,
+  };
+}
 /** Builds the plan: lifting only, or the hybrid week when modalities are set. */
 export function makeProgram(input: OnboardingInput): Program {
   const modalities = input.modalities ?? [];
@@ -522,6 +571,17 @@ export function applyCommand(
     if (!session.entries.length && !Object.keys(session.blockLogs ?? {}).length)
       throw new Error("Registre pelo menos uma série.");
     return { ...session, completedAt: cmd.occurredAt };
+  }
+  if (cmd.type === "skip_block") {
+    if (
+      !session.day.blocks?.some((block) => block.id === cmd.blockId) ||
+      session.blockLogs?.[cmd.blockId]
+    )
+      throw new Error("Bloco indisponível.");
+    return {
+      ...session,
+      skipped: [...new Set([...(session.skipped ?? []), cmd.blockId])],
+    };
   }
   if (cmd.type === "log_block") {
     const block = session.day.blocks?.find((item) => item.id === cmd.blockId);

@@ -12,8 +12,13 @@ import {
   spread,
   weeklyActivity,
 } from "./hybrid";
-import { applyCommand, makeProgram } from "./index";
-import { itemSeconds, mobilityLibrary, mobilityRoutine } from "./mobility";
+import { applyCommand, fitDay, makeProgram } from "./index";
+import {
+  itemSeconds,
+  type MobilityItem,
+  mobilityLibrary,
+  mobilityRoutine,
+} from "./mobility";
 import { prescribeDay } from "./progression";
 
 const base: OnboardingInput = {
@@ -298,9 +303,11 @@ describe("blocks", () => {
     const seconds = items.reduce(
       (sum, id) =>
         sum +
-        itemSeconds(
-          mobilityLibrary.find((item) => item.id === id) ?? mobilityLibrary[0]!,
-        ),
+        (mobilityLibrary.find((item) => item.id === id)
+          ? itemSeconds(
+              mobilityLibrary.find((item) => item.id === id) as MobilityItem,
+            )
+          : 0),
       0,
     );
     expect(seconds).toBeLessThanOrEqual(8 * 60);
@@ -381,5 +388,92 @@ describe("weeklyActivity", () => {
     });
     expect(weeks[1]?.cardioMinutes).toBe(20);
     expect(weeks[0]?.cardioMinutes).toBe(0);
+  });
+});
+
+describe("fitDay and skip_block", () => {
+  const program = makeProgram({
+    ...base,
+    modalities: ["strength", "cardio", "mobility"],
+    priority: "strength",
+  });
+  const upper = program.days.find((day) => day.focus === "Superior");
+  const cardioDay = program.days.find((day) => !day.exercises.length);
+  test("cardio-only day gives the time to cardio; mobility capped to a third", () => {
+    if (!cardioDay) throw new Error("no cardio day");
+    const short = fitDay(cardioDay, 30);
+    expect(short.blocks?.find((b) => b.kind === "cardio")?.minutes).toBe(22);
+    expect(short.blocks?.find((b) => b.kind === "mobility")?.minutes).toBe(8);
+    expect(short.durationMin).toBe(30);
+    const tiny = fitDay(cardioDay, 15);
+    expect(tiny.blocks?.find((b) => b.kind === "mobility")?.minutes).toBe(5);
+    expect(tiny.blocks?.find((b) => b.kind === "cardio")?.minutes).toBe(10);
+  });
+  test("lifting days drop the finisher first, then cut accessories", () => {
+    if (!upper) throw new Error("no upper day");
+    const full = fitDay(upper, 60);
+    expect(full.blocks?.some((b) => b.kind === "cardio")).toBe(true);
+    const short = fitDay(upper, 40);
+    expect(short.blocks?.some((b) => b.kind === "cardio")).toBe(false);
+    expect(short.exercises.length).toBeGreaterThan(0);
+    const plain = fitDay({ ...upper, blocks: undefined }, 45);
+    expect(plain.blocks).toBeUndefined();
+    const intervals = fitDay(
+      {
+        ...upper,
+        exercises: [],
+        blocks: [
+          {
+            id: "x",
+            kind: "cardio",
+            cardio: "run",
+            intensity: "intervals",
+            minutes: 40,
+            rounds: 9,
+          },
+        ],
+      },
+      30,
+    );
+    expect(intervals.blocks?.[0]).toMatchObject({ minutes: 30, rounds: 5 });
+  });
+  test("a block can be skipped once and not after logging", () => {
+    if (!cardioDay) throw new Error("no cardio day");
+    const block = cardioDay.blocks?.[0];
+    const session = {
+      id: "s",
+      startedAt: "2026-12-01T10:00:00Z",
+      day: cardioDay,
+      entries: [],
+      efforts: {},
+      pain: [],
+    } as Session;
+    const command = (rest: object) =>
+      ({ clientId: "c", occurredAt: "2026-12-01T10:30:00Z", ...rest }) as never;
+    const skipped = applyCommand(
+      session,
+      command({ type: "skip_block", blockId: block?.id }),
+      base,
+    );
+    expect(skipped.skipped).toContain(block?.id);
+    expect(() =>
+      applyCommand(
+        session,
+        command({ type: "skip_block", blockId: "nope" }),
+        base,
+      ),
+    ).toThrow();
+    const logged = applyCommand(
+      session,
+      command({ type: "log_block", blockId: block?.id, minutes: 20, rpe: 5 }),
+      base,
+    );
+    expect(() =>
+      applyCommand(
+        logged,
+        command({ type: "skip_block", blockId: block?.id }),
+        base,
+      ),
+    ).toThrow();
   });
 });

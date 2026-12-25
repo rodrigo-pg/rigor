@@ -33,7 +33,9 @@ import {
   ProgressBar,
   row,
   Screen,
+  StackedBars,
   Text,
+  useColors,
 } from "../../../ui";
 import { decimal, onboarding } from "../../onboarding";
 import { useGyms } from "../../profile/gyms";
@@ -103,6 +105,11 @@ function ActivityCard() {
   const modalities = onboarding((s) => s.profile?.modalities ?? []);
   const weeks = weeklyActivity(history, 6);
   const current = weeks.at(-1);
+  const colors = useColors();
+  // 80/20 over the period shown (Seiler 2010).
+  const total = weeks.reduce((sum, week) => sum + week.cardioMinutes, 0);
+  const hard = weeks.reduce((sum, week) => sum + week.intervalMinutes, 0);
+  const easyShare = total ? Math.round(((total - hard) / total) * 100) : null;
   const any = weeks.some(
     (week) => week.cardioMinutes > 0 || week.mobilitySessions > 0,
   );
@@ -122,20 +129,55 @@ function ActivityCard() {
       </View>
       {any && current ? (
         <>
-          <Bars values={weeks.map((week) => week.cardioMinutes)} />
+          <StackedBars
+            bars={weeks.map((week) => [
+              week.cardioMinutes - week.intervalMinutes,
+              week.intervalMinutes,
+            ])}
+            tones={["ice", "primary"]}
+            label={(index) => {
+              const week = weeks[index];
+              return week
+                ? format(t.weekBar, {
+                    easy: week.cardioMinutes - week.intervalMinutes,
+                    intervals: week.intervalMinutes,
+                  })
+                : "";
+            }}
+          />
+          <View style={{ ...row, gap: 14 }}>
+            {(
+              [
+                ["ice", t.easyLegend],
+                ["primary", t.intervalLegend],
+              ] as const
+            ).map(([tone, legend]) => (
+              <View key={tone} style={{ ...row, gap: 6 }}>
+                <View
+                  style={{
+                    width: 9,
+                    height: 9,
+                    borderRadius: 5,
+                    backgroundColor: colors[tone],
+                  }}
+                />
+                <Text size={12} tone="muted">
+                  {legend}
+                </Text>
+              </View>
+            ))}
+          </View>
           <Text weight="semibold">
             {format(t.cardioWeek, { minutes: current.cardioMinutes })}
             {current.distanceKm > 0
               ? ` · ${format(t.distanceWeek, { km: kg(current.distanceKm) })}`
               : ""}
-            {current.intervalMinutes > 0
-              ? ` · ${format(t.intervalShare, {
-                  percent: Math.round(
-                    (current.intervalMinutes / current.cardioMinutes) * 100,
-                  ),
-                })}`
-              : ""}
           </Text>
+          {easyShare !== null && (
+            <Text size={13} tone={easyShare >= 75 ? "success" : "warning"}>
+              {format(t.easyShare, { percent: easyShare })}
+            </Text>
+          )}
           <ProgressBar
             progress={current.cardioMinutes / 150}
             tone={current.cardioMinutes >= 150 ? "success" : "primary"}

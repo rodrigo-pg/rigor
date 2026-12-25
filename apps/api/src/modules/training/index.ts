@@ -1,7 +1,7 @@
 import {
   applyCommand,
   estimateDuration,
-  fitDuration,
+  fitDay,
   sessionVolume,
 } from "@rigor/domain";
 import { blockMinutes } from "@rigor/domain/hybrid";
@@ -194,12 +194,10 @@ export async function startSession(
     }
     const access = await gate?.(tx);
     const { day, position, inventory } = await prescription(tx, userId);
-    // Lifting fits the time left after cardio and mobility.
-    const extra = blockMinutes(day);
-    const exercises = duration
-      ? fitDuration(day.exercises, Math.max(15, duration - extra), inventory)
-      : day.exercises;
-    if (!exercises.length && !day.blocks?.length)
+    // Lifting, cardio and mobility fit the chosen time together.
+    const fitted = duration ? fitDay(day, duration, inventory) : day;
+    const { exercises } = fitted;
+    if (!exercises.length && !fitted.blocks?.length)
       throw new AppError(
         422,
         "TRAINING_NO_EXERCISES",
@@ -210,9 +208,9 @@ export async function startSession(
       startedAt: new Date().toISOString(),
       ...(access?.gymId ? { gymId: access.gymId } : {}),
       day: {
-        ...day,
-        exercises,
-        durationMin: estimateDuration(exercises, inventory) + extra,
+        ...fitted,
+        durationMin:
+          estimateDuration(exercises, inventory) + blockMinutes(fitted),
       },
       entries: [],
       efforts: {},

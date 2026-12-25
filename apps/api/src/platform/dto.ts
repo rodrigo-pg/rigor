@@ -122,6 +122,15 @@ export const commandBody = t.Object({
       }),
       t.Object({
         ...commandBase,
+        type: t.Literal("skip_block"),
+        blockId: t.String({
+          minLength: 1,
+          maxLength: 40,
+          pattern: "^[a-z0-9-]+$",
+        }),
+      }),
+      t.Object({
+        ...commandBase,
         type: t.Literal("log_block"),
         blockId: t.String({
           minLength: 1,

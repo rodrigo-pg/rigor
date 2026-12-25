@@ -1,2 +1,2 @@
 export { useWorkoutSync } from "./api";
-export { workouts } from "./store";
+export { cardioTotals, workouts } from "./store";

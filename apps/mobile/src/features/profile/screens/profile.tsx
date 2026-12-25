@@ -6,6 +6,7 @@ import {
   BookOpen,
   Crown,
   Dumbbell,
+  HeartPulse,
   House,
   UserRound,
 } from "lucide-react-native";
@@ -89,6 +90,14 @@ export function Profile() {
                 : undefined
           }
           onPress={() => router.push("/assinatura-ativa")}
+        />
+        <ListLink
+          glyph={HeartPulse}
+          title={copy.hybrid.settingsTitle}
+          subtitle={(profile?.modalities ?? ["strength"])
+            .map((item) => copy.hybrid.modalities[item])
+            .join(" · ")}
+          onPress={() => router.push("/perfil/rotina")}
         />
         {features.creatorPlans && (
           <ListLink

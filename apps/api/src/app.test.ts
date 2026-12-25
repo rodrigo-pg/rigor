@@ -3477,5 +3477,24 @@ describe.skipIf(!url)("Postgres: onboarding and sync", () => {
       rpe: 6,
       distanceKm: 18.5,
     });
+    const changed = await call(
+      "/v1/program/routine",
+      owner,
+      { modalities: ["strength", "mobility"], priority: "strength" },
+      "PUT",
+    );
+    expect(changed.status).toBe(200);
+    const routine = (await changed.json()) as {
+      name: string;
+      profile: { modalities: string[] };
+      days: { exercises: unknown[] }[];
+    };
+    expect(routine.name).toBe("Musculação + Mobilidade");
+    expect(routine.profile.modalities).toEqual(["strength", "mobility"]);
+    expect(routine.days.every((day) => day.exercises.length > 0)).toBe(true);
+    expect(
+      (await call("/v1/program/routine", owner, { modalities: [] }, "PUT"))
+        .status,
+    ).toBe(400);
   });
 });

@@ -1,4 +1,4 @@
-import { applyCommand, estimateDuration, fitDuration } from "@rigor/domain";
+import { applyCommand, estimateDuration, fitDay } from "@rigor/domain";
 import { blockMinutes } from "@rigor/domain/hybrid";
 import type {
   Command,
@@ -59,15 +59,11 @@ export function adjusted(
   duration?: number,
   inventory: readonly number[] = [],
 ): TrainingDay {
-  // Lifting fits the time left after cardio and mobility blocks.
-  const extra = blockMinutes(day);
-  const exercises = duration
-    ? fitDuration(day.exercises, Math.max(15, duration - extra), inventory)
-    : day.exercises;
+  // Lifting, cardio and mobility fit the chosen time together.
+  if (duration) return fitDay(day, duration, inventory);
   return {
     ...day,
-    exercises,
-    durationMin: estimateDuration(exercises, inventory) + extra,
+    durationMin: estimateDuration(day.exercises, inventory) + blockMinutes(day),
   };
 }
 export function command(
@@ -105,7 +101,10 @@ export function command(
 }
 /** First cardio/mobility block not logged yet (done after lifting). */
 export function nextBlock(session: Session) {
-  return session.day.blocks?.find((block) => !session.blockLogs?.[block.id]);
+  return session.day.blocks?.find(
+    (block) =>
+      !session.blockLogs?.[block.id] && !session.skipped?.includes(block.id),
+  );
 }
 export function nextExercise(session: Session) {
   return session.day.exercises.find(
@@ -147,4 +146,17 @@ export function togglePause(now = Date.now()) {
 /** Cancels the workout in progress (recorded as abandoned). */
 export function cancelWorkout() {
   command({ type: "abandon" });
+}
+
+/** Logged cardio minutes and distance in a session. */
+export function cardioTotals(session: Session) {
+  let minutes = 0;
+  let km = 0;
+  for (const block of session.day.blocks ?? []) {
+    const log = session.blockLogs?.[block.id];
+    if (block.kind !== "cardio" || !log) continue;
+    minutes += log.minutes;
+    km += log.distanceKm ?? 0;
+  }
+  return { minutes, km: Math.round(km * 10) / 10 };
 }

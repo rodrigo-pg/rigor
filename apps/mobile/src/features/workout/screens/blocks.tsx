@@ -142,6 +142,17 @@ export function BlockStep({
         label={block.kind === "mobility" ? h.logMobility : h.logCardio}
         onPress={save}
       />
+      <Button
+        label={h.skip}
+        variant="ghost"
+        onPress={() => {
+          try {
+            command({ type: "skip_block", blockId: block.id });
+          } catch {
+            setError(h.invalid);
+          }
+        }}
+      />
     </>
   );
   const body = (

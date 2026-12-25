@@ -63,6 +63,7 @@ import { useWorkoutSummary } from "../api/summary";
 import { useRestNotification } from "../rest-notification";
 import {
   adjusted,
+  cardioTotals,
   command,
   elapsed,
   inProgress,
@@ -427,6 +428,14 @@ export function Adjust() {
             <View style={row} key={item.exercise.id}>
               <Text style={fill}>{exerciseName(locale, item.exercise)}</Text>
               <Text tone="muted">{format(d.sets, { count: item.sets })}</Text>
+            </View>
+          ))}
+          {preview.blocks?.map((block) => (
+            <View style={row} key={block.id}>
+              <Text style={fill}>{blockTitle(block)}</Text>
+              <Text tone="muted">
+                {format(copy.hybrid.minutes, { minutes: block.minutes })}
+              </Text>
             </View>
           ))}
           {preview.durationMin > minutes && (
@@ -1136,6 +1145,7 @@ export function Summary() {
   );
   if (!active?.session.completedAt) return <NoWorkout />;
   const { session } = active;
+  const cardio = cardioTotals(session);
   const share = () =>
     router.push({
       pathname: "/editor-story",
@@ -1177,8 +1187,19 @@ export function Summary() {
             ),
             "min",
           ],
-          [f.volume, kg(sessionVolume(session)), "kg"],
-          [f.sets, String(session.entries.length), ""],
+          ...(session.entries.length || !cardio.minutes
+            ? [
+                [f.volume, kg(sessionVolume(session)), "kg"],
+                [f.sets, String(session.entries.length), ""],
+              ]
+            : [
+                [copy.hybrid.cardioStat, String(cardio.minutes), "min"],
+                [
+                  copy.hybrid.distanceStat,
+                  cardio.km ? kg(cardio.km) : "—",
+                  cardio.km ? "km" : "",
+                ],
+              ]),
         ].map(([title, value, unit]) => (
           <Card style={{ flex: 1, flexBasis: 0, gap: 2 }} key={title}>
             <Text size={12} tone="muted" numberOfLines={1}>
@@ -1201,11 +1222,16 @@ export function Summary() {
       <Card tone="iceSurface">
         <Label tone="ice">{f.summary}</Label>
         <Text>
-          {format(f.summaryBody, {
-            sets: session.entries.length,
-            exercises: new Set(session.entries.map((entry) => entry.exerciseId))
-              .size,
-          })}
+          {!session.entries.length
+            ? format(copy.hybrid.blocksBody, {
+                count: Object.keys(session.blockLogs ?? {}).length,
+              })
+            : format(f.summaryBody, {
+                sets: session.entries.length,
+                exercises: new Set(
+                  session.entries.map((entry) => entry.exerciseId),
+                ).size,
+              })}
         </Text>
         {ai.query.data?.status === "ready" ? (
           <>
@@ -1214,7 +1240,8 @@ export function Summary() {
             <Text>{ai.query.data.body}</Text>
           </>
         ) : (
-          ai.enabled && (
+          ai.enabled &&
+          session.entries.length > 0 && (
             <>
               <Text tone="muted" size={12}>
                 {f.aiConsent}

@@ -17,3 +17,5 @@ O Rigor montava só treinos de musculação. Parte do público combina musculaç
 ## Consequências
 
 Plano e sessão continuam em JSON (`programs.program`, `sessions.data`), então não há migração de banco. Clientes antigos ignoram `blocks`. A API valida `log_block` e aceita sessões sem exercícios quando o dia tem blocos. Sem integração de saúde, o cardio é registrado à mão. A progressão de calistenia por variação, o acompanhamento semanal de cardio e mobilidade e os estudos de Robineau 2016, Wewege 2017, Behm 2016, Afonso 2021 e Kotarsky 2018 entraram na segunda entrega (`docs/09` §9). Os DOIs foram informados de memória e precisam ser conferidos antes do lançamento.
+
+Terceira entrega: troca de rotina pelo Perfil (`PUT /v1/program/routine`, bloqueada com treino em andamento), "Pular hoje" para blocos (`skip_block`), ajuste de tempo que encaixa cardio e mobilidade (`fitDay`), resumo e story com minutos e distância em dias de cardio e abas de Mobilidade e Cardio na biblioteca.

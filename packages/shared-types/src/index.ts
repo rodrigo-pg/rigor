@@ -178,6 +178,7 @@ export type Command = { clientId: string; occurredAt: string } & (
   | { type: "set_effort"; exerciseId: string; effort: Effort }
   | { type: "swap_exercise"; exerciseId: string; replacementId: string }
   | { type: "report_pain"; exerciseId: string }
+  | { type: "skip_block"; blockId: string }
   | {
       type: "log_block";
       blockId: string;

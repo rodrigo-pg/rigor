@@ -27,7 +27,7 @@ import {
   Text,
   useColors,
 } from "../../../ui";
-import { workouts } from "../../workout";
+import { cardioTotals, workouts } from "../../workout";
 
 const t = copy.story;
 const templates = ["story", "progression", "feed"] as const;
@@ -128,12 +128,19 @@ export function Story() {
   };
   const count = session?.entries.length ?? 0;
   const sets = format(count === 1 ? t.set : t.sets, { count });
+  const cardio = session ? cardioTotals(session) : { minutes: 0, km: 0 };
+  // Cardio days (no sets) show time and distance instead of volume.
+  const cardioOnly = Boolean(session && !count && cardio.minutes);
   const number = session
-    ? isSquare
-      ? sets
-      : record
-        ? `${kg(record.entry.loadKg)} kg × ${record.entry.reps}`
-        : `${kg(sessionVolume(session))} kg`
+    ? cardioOnly
+      ? cardio.km
+        ? `${kg(cardio.km)} km`
+        : `${cardio.minutes} min`
+      : isSquare
+        ? sets
+        : record
+          ? `${kg(record.entry.loadKg)} kg × ${record.entry.reps}`
+          : `${kg(sessionVolume(session))} kg`
     : "";
   return (
     <Screen
@@ -256,7 +263,9 @@ export function Story() {
                   <Bars values={record.trend} />
                 ) : (
                   <Text tone="muted" size={12}>
-                    {format(t.caption, { day: session.day.label, sets })}
+                    {cardioOnly
+                      ? `${contentText(locale, session.day.focus)} · ${cardio.minutes} min`
+                      : format(t.caption, { day: session.day.label, sets })}
                   </Text>
                 )}
                 <View style={row}>

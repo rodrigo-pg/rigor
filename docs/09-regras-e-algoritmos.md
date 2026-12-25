@@ -223,6 +223,8 @@ Dias de cardio e de mobilidade são espalhados de forma uniforme na semana; o re
 - Atividade semanal de referência: 150–300 min moderados e força em 2+ dias (Bull et al., 2020, *BJSM*, doi 10.1136/bjsports-2020-102955).
 - Mobilidade no fim de cada treino (8 min; 10 min quando é prioridade) e dia próprio de até 30 min; posições de 20–30 s (Garber et al., 2011, *MSSE*, doi 10.1249/MSS.0b013e318213fefb). A rotina favorece a região treinada no dia (`mobilityRoutine`).
 
+**Ajuste de tempo** (`fitDay`, tela "Ajustar treino"): a mobilidade mantém o tempo (até 1/3 da sessão); em dia só de cardio o resto vai para o cardio; em dia de força o cardio depois da musculação encolhe primeiro (sai abaixo de 10 min) e a musculação ocupa o que sobra.
+
 **Tempo:** cardio depois da musculação = 15 min (quando há prioridade de cardio, treino de 60+ min ou nenhum dia de cardio); a musculação usa o tempo restante (mín. 25 min). Dia de cardio = duração − mobilidade. Intervalado: 8 min de aquecimento, rounds de 1 min forte + 2 min leve (4 a 10), 5 min de volta à calma.
 
 **Calistenia:** mesmos padrões de movimento da §1, só com exercícios de peso do corpo e com barra (rack), banco ou elástico se existirem. Com musculação e calistenia, os dias de força se alternam (a prioridade fica com a metade maior).

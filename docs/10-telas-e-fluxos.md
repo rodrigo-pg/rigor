@@ -30,7 +30,7 @@ O rascunho das respostas vive em `onboardingStore` (zustand + MMKV) e só é env
 | Experiência (2) | `experiencia` | 4 opções | — |
 | Sobre você (3) | `sobre-voce` | sexo, idade, altura, peso; teclado numérico; vírgula decimal | — |
 | Rotina (4) | `rotina` | dias/semana (2–6), quais dias (deve bater com o nº escolhido), duração; mostra estimativa de séries | — |
-| Modalidades (5) | `modalidades` | musculação, calistenia, cardio, alongamento e mobilidade (marca várias); "O que vem primeiro?" define a prioridade; tipo de cardio (corrida, bike, natação, remo, caminhada). Monta a semana híbrida (`domain.makeProgram` → `planHybrid`) | — |
+| Modalidades (5) | `modalidades` (também em Perfil › Rotina de treino, `perfil/rotina`, que remonta a semana com `PUT /v1/program/routine`) | musculação, calistenia, cardio, alongamento e mobilidade (marca várias); "O que vem primeiro?" define a prioridade; tipo de cardio (corrida, bike, natação, remo, caminhada). Monta a semana híbrida (`domain.makeProgram` → `planHybrid`) | — |
 | Onde treina (6) | `academia` | preset + nome da academia | — |
 | Equipamentos (6) | `equipamentos` | lista pré-marcada pelo preset, anilhas | — |
 | Foco na alimentação (7) | `dieta` | Perder, manter ou ganhar peso (padrão pelo objetivo) e metas calculadas (`domain.nutritionTargets`); "Manter" pula o ritmo; "Pular alimentação" vai direto ao plano | — |
@@ -53,13 +53,13 @@ Imagens: [`design/telas/2-motor-de-treino/`](design/telas/2-motor-de-treino/) ·
 | --- | --- | --- | --- |
 | Hoje (1) | `(tabs)/hoje` | data/semana, treino do dia, "Sua semana" (iniciais dos dias com feito, não feito, previsto, hoje e descanso; dias antes do início do plano não contam como falta), resumo com "min · Ajustar" compacto, exercícios (toque → Por que), resumo da alimentação do dia (kcal restantes e macros; toque → aba Dieta), aviso de cota, Começar treino. Prontidão e dica fixa saíram por enquanto (sem integração de saúde); alimentação tem aba própria | `GET /v1/training/today`, `GET /v1/gamification/summary`, `GET /v1/nutrition/days/:date` |
 | Ajustar treino (2) | `(modals)/ajustar-treino` | duração (recalcula com `domain.fitDuration` local e mostra diff), trocar academia | `PUT /v1/training-profile` (se "sempre"), `POST /v1/gyms/:id/activate` |
-| Série em andamento (3) | `treino/[sessionId]/index` | depois dos exercícios, os blocos do dia (cardio: orientação de zona 2 ou intervalado, tempo, distância opcional e esforço 1–10; mobilidade: posições com tempo e passos) registrados com `log_block`; dia só de cardio/mobilidade começa direto no bloco; cabeçalho com progresso, cronômetro tocável (pausa/retoma; para durante a pausa, só no aparelho) e X para cancelar (confirmação; registra abandono); abaixo do nome, ações em pílula: Ver execução, Trocar, Modo foco; Vídeo, Analisar execução, sugestão (toque → Por que), tabela de séries editável, anilhas por lado, Registrar série | `POST /v1/training/sessions` (início), `POST …/commands` (fila offline) |
+| Série em andamento (3) | `treino/[sessionId]/index` | depois dos exercícios, os blocos do dia (cardio: orientação de zona 2 ou intervalado, tempo, distância opcional e esforço 1–10; mobilidade: posições com tempo e passos) registrados com `log_block` ou pulados ("Pular hoje", `skip_block`); dia só de cardio/mobilidade começa direto no bloco; cabeçalho com progresso, cronômetro tocável (pausa/retoma; para durante a pausa, só no aparelho) e X para cancelar (confirmação; registra abandono); abaixo do nome, ações em pílula: Ver execução, Trocar, Modo foco; Vídeo, Analisar execução, sugestão (toque → Por que), tabela de séries editável, anilhas por lado, Registrar série | `POST /v1/training/sessions` (início), `POST …/commands` (fila offline) |
 | Por que esse peso (4) | `(modals)/porque-carga` | dados do `rationale` + botões "Usar X kg" / "Manter" + link da metodologia | `GET …/rationale` (com fallback local a partir de `prescription.rationaleInputs`) |
 | Calculadora de anilhas (5) | `(modals)/anilhas` | desenho da barra, por lado, inventário da academia, tipo de barra | local (`domain.plates`) |
 | Descanso (6) | `treino/[sessionId]/descanso` | anel, ±15 s, pular, próxima série, aviso do modo foco; notificação local quando acabar (app em background) | local |
 | Avaliação de esforço (7) | `treino/[sessionId]/esforco` | aparece após a última série do exercício; Fácil/Ideal/Difícil; texto do efeito (regra prevista); "Sentiu dor? Avisar" → `report_pain` | comando `set_effort` |
 | Trocar exercício (8) | `treino/[sessionId]/trocar` | motivo, alternativas com carga sugerida, "só hoje" | `GET …/substitutes`, comando `swap_exercise` |
-| Treino concluído (9) | `treino/[sessionId]/resumo` | XP, três cards do mesmo tamanho (tempo, volume, séries; número numa linha e unidade embaixo), resumo da IA (polling até `ready`), lista com PRs, Compartilhar, Concluir | `POST …/complete`, `GET …/summary` |
+| Treino concluído (9) | `treino/[sessionId]/resumo` | XP, três cards do mesmo tamanho (tempo, volume, séries; em dia só de cardio: tempo, minutos de cardio e distância), blocos registrados, resumo da IA (polling até `ready`), lista com PRs, Compartilhar, Concluir | `POST …/complete`, `GET …/summary` |
 
 Regras de UX do treino: tudo funciona offline; registrar série vibra e inicia o descanso; editar carga de uma série atualiza as seguintes daquele exercício se o usuário confirmar ("Aplicar às próximas?").
 
@@ -79,7 +79,7 @@ Imagens: [`design/telas/4-exercicios-e-conteudo/`](design/telas/4-exercicios-e-c
 
 | Tela | Rota | Conteúdo | Dados |
 | --- | --- | --- | --- |
-| Biblioteca (1) | `(tabs)/treinos/index` | busca; filtros "Que já fiz", "Do meu plano", "Só da minha academia" e músculo; cada linha com miniatura do mapa muscular, última carga do usuário, tendência (↑/↓/estável, `domain.exerciseProgress`) e selo PR recente | catálogo local + histórico |
+| Biblioteca (1) | `(tabs)/treinos/index` | abas Exercícios / Mobilidade / Cardio (alongamentos com região e tempo → `treinos/mobilidade/[id]`; tipos de cardio com orientação de zona 2 e intervalado → `treinos/cardio/[id]`); busca; filtros "Que já fiz", "Do meu plano", "Só da minha academia" e músculo; cada linha com miniatura do mapa muscular, última carga do usuário, tendência (↑/↓/estável, `domain.exerciseProgress`) e selo PR recente | catálogo local + histórico |
 | Exercício (2) | `(tabs)/treinos/exercicio/[id]` | mapa muscular frente/costas (principal e auxiliares, `domain.muscleMap`), recorde, 1RM estimado e variação, gráfico de evolução, últimas sessões, passos de execução e variações. Sem vídeo por enquanto | catálogo local + histórico |
 | Gravando execução (3) | `analise-execucao/gravar` | câmera, guia de posicionamento, reps detectadas ao vivo, parar | local (pose) → upload de quadros |
 | Resultado da análise (4) | `analise-execucao/[id]` | quadro com destaque, nota, achados, dica | `POST /v1/training/form-analyses`, `GET …/:id` |
@@ -92,7 +92,7 @@ Imagens: [`design/telas/5-progresso-e-saude/`](design/telas/5-progresso-e-saude/
 
 | Tela | Rota | Conteúdo | Dados |
 | --- | --- | --- | --- |
-| Visão geral (1) | `(tabs)/progresso/index` | sequência, anéis musculares da semana, gráfico de força (1RM estimado por sessão dos exercícios mais feitos, `domain.strengthTrend`), gráfico de peso corporal, fotos, atalho da retrospectiva | `GET /v1/progress/overview` |
+| Visão geral (1) | `(tabs)/progresso/index` | sequência, anéis musculares da semana, gráfico de força (1RM estimado por sessão dos exercícios mais feitos, `domain.strengthTrend`), gráfico de peso corporal, card de cardio e mobilidade (barras empilhadas por semana: leve/zona 2 e intervalado, % leve nas 6 semanas vs. referência 80/20, minutos vs. OMS, sessões de mobilidade), fotos, atalho da retrospectiva | `GET /v1/progress/overview` |
 | Força (2) | `progresso/forca` | total, nível, histórico, por grupo | `GET /v1/progress/strength` |
 | Prontidão (3) | — | fora do app por enquanto (sem integração de saúde) | — |
 | Medidas (4) | `progresso/medidas` | tipo, valor, variação, gráfico, histórico, adicionar | `GET/POST /v1/progress/body-metrics` |

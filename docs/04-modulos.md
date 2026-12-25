@@ -145,7 +145,7 @@ Por que essa divisão:
 | POST | `/v1/training/form-analyses` | Métricas de pose + quadros (storage paths) → 202 (Premium) |
 | GET | `/v1/training/form-analyses/:id` | Resultado: nota, pontos fortes, ajustes, rep destacada |
 
-**Comandos aceitos em `/commands`:** `log_set`, `update_set`, `delete_set`, `add_set`, `set_effort` (`easy`/`ideal`/`hard`), `swap_exercise` (`reason`: `busy`/`pain`/`unavailable`, `permanent: boolean`), `report_pain` (região, exercício), `skip_exercise`, `set_rest_override`, `log_block` (`blockId`, `minutes` 1–300, `rpe` 1–10, `distanceKm` opcional; bloco de cardio ou mobilidade do dia, ver ADR 0007). Cada um: `{ clientId, type, occurredAt, payload }`.
+**Comandos aceitos em `/commands`:** `log_set`, `update_set`, `delete_set`, `add_set`, `set_effort` (`easy`/`ideal`/`hard`), `swap_exercise` (`reason`: `busy`/`pain`/`unavailable`, `permanent: boolean`), `report_pain` (região, exercício), `skip_exercise`, `set_rest_override`, `log_block` (`blockId`, `minutes` 1–300, `rpe` 1–10, `distanceKm` opcional; bloco de cardio ou mobilidade do dia, ver ADR 0007), `skip_block` (`blockId`; pula um bloco ainda não registrado). Cada um: `{ clientId, type, occurredAt, payload }`.
 
 **Eventos publicados:** `training.session_started`, `training.session_completed` (payload: duração, volume total, séries por músculo, PRs, gymId), `training.pr_achieved`, `training.pain_reported`, `training.session_abandoned`.
 **Assina:** `programming.program_generated` (cria estimativas a partir das cargas informadas no onboarding e inicializa progressões; o handler roda também de forma síncrona no fim do `POST /v1/onboarding` via `runInline` para que `GET /v1/training/today` já tenha cargas), `identity.user_deletion_requested`.

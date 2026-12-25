@@ -1,6 +1,7 @@
 import { exercises, kg } from "@rigor/domain";
 import { muscleGroups, searchExercises } from "@rigor/domain/catalog";
 import { exerciseProgress } from "@rigor/domain/exercise-progress";
+import { mobilityLibrary } from "@rigor/domain/mobility";
 import { strengthTrend } from "@rigor/domain/records";
 import {
   exerciseName,
@@ -9,9 +10,9 @@ import {
   muscleName,
   planName,
 } from "@rigor/i18n";
-import type { Exercise } from "@rigor/shared-types";
+import { cardioTypes, type Exercise } from "@rigor/shared-types";
 import { router, useLocalSearchParams } from "expo-router";
-import { Dumbbell } from "lucide-react-native";
+import { Dumbbell, HeartPulse, StretchHorizontal } from "lucide-react-native";
 import { useMemo, useState } from "react";
 import { Pressable, View } from "react-native";
 import { features } from "../../../lib/features";
@@ -139,6 +140,9 @@ export function Library() {
   const [only, setOnly] = useState(false);
   const [done, setDone] = useState(false);
   const [inPlan, setInPlan] = useState(false);
+  const [kind, setKind] = useState<"exercises" | "mobility" | "cardio">(
+    "exercises",
+  );
   const profile = onboarding((s) => s.profile);
   const program = onboarding((s) => s.program);
   const history = workouts((s) => s.history);
@@ -180,52 +184,182 @@ export function Library() {
           />
         </View>
       )}
-      <Field
-        label={t.search}
-        placeholder={t.searchExample}
-        value={query}
-        onChangeText={setQuery}
-      />
-      <View style={{ ...row, flexWrap: "wrap", gap: 6 }}>
-        <Chip label={t.done} selected={done} onPress={() => setDone(!done)} />
-        {program && (
-          <Chip
-            label={t.inPlan}
-            selected={inPlan}
-            onPress={() => setInPlan(!inPlan)}
-          />
-        )}
-        {profile && (
-          <Chip
-            label={t.myGym}
-            selected={only}
-            onPress={() => setOnly(!only)}
-          />
-        )}
-      </View>
-      <View style={{ ...row, flexWrap: "wrap", gap: 6 }}>
-        {[all, ...muscleGroups].map((name) => (
-          <Chip
-            key={name}
-            label={name === all ? t.all : muscleName(locale, name)}
-            selected={muscle === name}
-            onPress={() => setMuscle(name)}
-          />
+      <View style={{ ...row, gap: 6 }}>
+        {(["exercises", "mobility", "cardio"] as const).map((item) => (
+          <View key={item} style={{ flex: 1, flexBasis: 0 }}>
+            <Chip
+              label={t.kinds[item]}
+              selected={kind === item}
+              onPress={() => setKind(item)}
+            />
+          </View>
         ))}
       </View>
-      <View>
-        {result.length ? (
-          result.map((ex) => (
-            <ExerciseRow
-              key={ex.id}
-              ex={ex}
-              progress={progress.get(ex.id) ?? null}
+      {kind === "mobility" ? (
+        <MobilityList />
+      ) : kind === "cardio" ? (
+        <CardioList />
+      ) : (
+        <>
+          <Field
+            label={t.search}
+            placeholder={t.searchExample}
+            value={query}
+            onChangeText={setQuery}
+          />
+          <View style={{ ...row, flexWrap: "wrap", gap: 6 }}>
+            <Chip
+              label={t.done}
+              selected={done}
+              onPress={() => setDone(!done)}
             />
-          ))
-        ) : (
-          <Text tone="muted">{t.empty}</Text>
-        )}
-      </View>
+            {program && (
+              <Chip
+                label={t.inPlan}
+                selected={inPlan}
+                onPress={() => setInPlan(!inPlan)}
+              />
+            )}
+            {profile && (
+              <Chip
+                label={t.myGym}
+                selected={only}
+                onPress={() => setOnly(!only)}
+              />
+            )}
+          </View>
+          <View style={{ ...row, flexWrap: "wrap", gap: 6 }}>
+            {[all, ...muscleGroups].map((name) => (
+              <Chip
+                key={name}
+                label={name === all ? t.all : muscleName(locale, name)}
+                selected={muscle === name}
+                onPress={() => setMuscle(name)}
+              />
+            ))}
+          </View>
+          <View>
+            {result.length ? (
+              result.map((ex) => (
+                <ExerciseRow
+                  key={ex.id}
+                  ex={ex}
+                  progress={progress.get(ex.id) ?? null}
+                />
+              ))
+            ) : (
+              <Text tone="muted">{t.empty}</Text>
+            )}
+          </View>
+        </>
+      )}
+    </Screen>
+  );
+}
+function MobilityList() {
+  return (
+    <Card style={{ paddingVertical: 4, gap: 0 }}>
+      {mobilityLibrary.map((item) => (
+        <ListLink
+          key={item.id}
+          glyph={StretchHorizontal}
+          title={exerciseName(locale, item)}
+          subtitle={`${t.areas[item.area]} · ${format(
+            item.sides === 2 ? copy.hybrid.holdSides : copy.hybrid.hold,
+            { seconds: item.holdSec },
+          )}`}
+          onPress={() => router.push(`/treinos/mobilidade/${item.id}`)}
+        />
+      ))}
+    </Card>
+  );
+}
+function CardioList() {
+  return (
+    <>
+      <Card style={{ paddingVertical: 4, gap: 0 }}>
+        {cardioTypes.map((type) => (
+          <ListLink
+            key={type}
+            glyph={HeartPulse}
+            title={copy.hybrid.cardioTypes[type]}
+            subtitle={type === "walk" ? t.walkOnly : t.zone2}
+            onPress={() => router.push(`/treinos/cardio/${type}`)}
+          />
+        ))}
+      </Card>
+      <Text size={12} tone="muted">
+        {t.howToLog}
+      </Text>
+    </>
+  );
+}
+/** Detail of a stretch from the mobility library. */
+export function MobilityScreen() {
+  const { id } = useLocalSearchParams<{ id: string }>();
+  const item = mobilityLibrary.find((entry) => entry.id === id);
+  return (
+    <Screen
+      header={
+        <Header back={() => router.back()} backLabel={copy.groups.back} />
+      }
+    >
+      {item ? (
+        <>
+          <Label tone="ice">{t.areas[item.area]}</Label>
+          <Display>{exerciseName(locale, item)}</Display>
+          <Text tone="muted">
+            {format(
+              item.sides === 2 ? copy.hybrid.holdSides : copy.hybrid.hold,
+              { seconds: item.holdSec },
+            )}
+          </Text>
+          <Label>{t.howTo}</Label>
+          {item.steps.map((step, i) => (
+            <View key={step} style={{ ...row, alignItems: "flex-start" }}>
+              <Display size={25} tone="ice">
+                {i + 1}
+              </Display>
+              <Text style={{ flex: 1 }}>{exerciseStep(locale, step)}</Text>
+            </View>
+          ))}
+          <Card tone="iceSurface">
+            <Text size={13}>{t.whenMobility}</Text>
+          </Card>
+        </>
+      ) : (
+        <Text tone="muted">{t.notFound}</Text>
+      )}
+    </Screen>
+  );
+}
+/** Guidance for a cardio type: easy zone 2 and intervals. */
+export function CardioScreen() {
+  const { id } = useLocalSearchParams<{ id: string }>();
+  const type = cardioTypes.find((entry) => entry === id);
+  return (
+    <Screen
+      header={
+        <Header back={() => router.back()} backLabel={copy.groups.back} />
+      }
+    >
+      {type ? (
+        <>
+          <Label tone="accent">{t.kinds.cardio}</Label>
+          <Display>{copy.hybrid.cardioTypes[type]}</Display>
+          <Card>
+            <Text>{t.zone2}</Text>
+          </Card>
+          <Card>
+            <Text>{type === "walk" ? t.walkOnly : t.intervals}</Text>
+          </Card>
+          <Text size={13} tone="muted">
+            {t.howToLog}
+          </Text>
+        </>
+      ) : (
+        <Text tone="muted">{t.notFound}</Text>
+      )}
     </Screen>
   );
 }

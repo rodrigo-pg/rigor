@@ -1088,3 +1088,59 @@ export function AddButton({
     </Pressable>
   );
 }
+
+/**
+ * Stacked weekly bars: each bar splits into parts (bottom first), e.g. easy
+ * and interval cardio minutes. `label` describes each bar for screen readers.
+ */
+export function StackedBars({
+  bars,
+  tones,
+  label,
+  height = 104,
+}: {
+  bars: readonly (readonly number[])[];
+  tones: readonly Color[];
+  label: (index: number) => string;
+  height?: number;
+}) {
+  const c = useColors();
+  const max = Math.max(
+    1,
+    ...bars.map((parts) => parts.reduce((a, b) => a + b, 0)),
+  );
+  return (
+    <View style={{ ...row, alignItems: "flex-end", height, gap: 6 }}>
+      {bars.map((parts, i) => {
+        const total = parts.reduce((a, b) => a + b, 0);
+        return (
+          <View
+            key={`${i}-${total}`}
+            accessible
+            accessibilityLabel={label(i)}
+            style={{
+              flex: 1,
+              height: Math.max(3, (total / max) * (height - 4)),
+              borderTopLeftRadius: 4,
+              borderTopRightRadius: 4,
+              overflow: "hidden",
+              backgroundColor: c.border,
+              flexDirection: "column-reverse",
+            }}
+          >
+            {total > 0 &&
+              parts.map((part, index) => (
+                <View
+                  key={tones[index] ?? index}
+                  style={{
+                    height: `${(part / total) * 100}%`,
+                    backgroundColor: c[tones[index] ?? "border"],
+                  }}
+                />
+              ))}
+          </View>
+        );
+      })}
+    </View>
+  );
+}
