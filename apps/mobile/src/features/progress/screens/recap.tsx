@@ -14,6 +14,7 @@ import {
   fill,
   IconButton,
   Label,
+  Loading,
   ProgressSegments,
   row,
   Screen,
@@ -131,7 +132,7 @@ export function Recap() {
       {!valid ? (
         <Text>{t.invalid}</Text>
       ) : loading ? (
-        <Text tone="muted">{t.loading}</Text>
+        <Loading label={t.loading} block />
       ) : query.isError ? (
         <>
           <Text tone="warning">{t.failed}</Text>

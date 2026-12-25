@@ -17,6 +17,7 @@ import {
   IconButton,
   Label,
   ListLink,
+  Loading,
   Option,
   row,
   Screen,
@@ -299,7 +300,7 @@ export function Shopping() {
           <Button label={copy.retry} onPress={() => void query.refetch()} />
         </>
       ) : query.isFetching && !query.data ? (
-        <Text tone="muted">{t.loading}</Text>
+        <Loading label={t.loading} block />
       ) : items.length ? (
         [...new Set(items.map((item) => item.category))].map((category) => (
           <View key={category} style={{ gap: 8 }}>

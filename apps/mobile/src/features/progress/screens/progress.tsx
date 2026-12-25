@@ -3,7 +3,13 @@ import { monthKey } from "@rigor/domain/recap";
 import { strengthTrend, trackedExercises } from "@rigor/domain/records";
 import { exerciseName, format } from "@rigor/i18n";
 import { router } from "expo-router";
-import { Camera, ChartNoAxesColumn, Ruler } from "lucide-react-native";
+import {
+  Camera,
+  ChartNoAxesColumn,
+  Plus,
+  Ruler,
+  Sparkles,
+} from "lucide-react-native";
 import { useState } from "react";
 import { View } from "react-native";
 import { copy, locale } from "../../../lib/i18n";
@@ -20,8 +26,10 @@ import {
   Label,
   LineChart,
   ListLink,
+  Loading,
   NumberWithUnit,
-  Ring,
+  PillButton,
+  ProgressBar,
   row,
   Screen,
   Text,
@@ -39,6 +47,10 @@ export { resetMeasures } from "../weights";
 
 const t = copy.progress;
 const initial = "initial";
+const monthLabel = (date: Date) => {
+  const name = date.toLocaleDateString(locale, { month: "long" });
+  return name.charAt(0).toUpperCase() + name.slice(1);
+};
 const shortDate = (iso: string) =>
   new Date(iso).toLocaleDateString(locale, { day: "numeric", month: "short" });
 const nameOf = (id: string) => {
@@ -98,9 +110,9 @@ function WeightChart() {
     <Card>
       <View style={{ ...row, justifyContent: "space-between" }}>
         <Label>{t.weightChart}</Label>
-        <Button
+        <PillButton
           label={t.logWeight}
-          variant="ghost"
+          icon={Plus}
           onPress={() => router.push("/progresso/medidas")}
         />
       </View>
@@ -125,25 +137,32 @@ export function Progress() {
   const { items } = useWeights();
   const weight = onboarding((s) => s.profile?.weightKg);
   const overview = useProgressOverview();
+  // Monthly recap: current month when connected, else the last workout's.
+  const recapDate =
+    backendEnabled || history[0]?.completedAt
+      ? new Date(
+          backendEnabled ? Date.now() : (history[0]?.completedAt ?? Date.now()),
+        )
+      : undefined;
   return (
     <Screen tab>
-      <Display>{t.title}</Display>
+      <View style={row}>
+        <Display style={fill}>{t.title}</Display>
+        {recapDate && (
+          <PillButton
+            label={monthLabel(recapDate)}
+            accessibilityLabel={`${t.recap} · ${monthLabel(recapDate)}`}
+            icon={Sparkles}
+            onPress={() =>
+              router.push({
+                pathname: "/retrospectiva/[mes]",
+                params: { mes: monthKey(recapDate, deviceZone()) },
+              })
+            }
+          />
+        )}
+      </View>
       <StreakLink />
-      {(backendEnabled || history[0]?.completedAt) && (
-        <ListLink
-          title={t.recap}
-          subtitle={backendEnabled ? t.recapMonth : t.recapLast}
-          onPress={() => {
-            const date = new Date(
-              backendEnabled
-                ? Date.now()
-                : (history[0]?.completedAt ?? Date.now()),
-            );
-            const mes = monthKey(date, deviceZone());
-            router.push({ pathname: "/retrospectiva/[mes]", params: { mes } });
-          }}
-        />
-      )}
       <Card>
         <View
           style={{ ...row, flexWrap: "wrap", justifyContent: "space-between" }}
@@ -160,34 +179,41 @@ export function Progress() {
             onPress={() => void overview.query.refetch()}
           />
         ) : overview.query.isLoading ? (
-          <Text tone="muted">{t.loading}</Text>
+          <Loading label={t.loading} />
         ) : overview.data?.muscles.length ? (
-          <View
-            style={{
-              ...row,
-              flexWrap: "wrap",
-              justifyContent: "space-between",
-            }}
-          >
-            {overview.data.muscles.map(({ name, done, goal }) => (
-              <View
-                key={name}
-                style={{ width: 59, alignItems: "center", gap: 5 }}
-              >
-                <Ring
-                  size={50}
-                  tone={goal > 0 && done >= goal ? "success" : "ice"}
-                  progress={goal > 0 ? Math.min(1, done / goal) : 0}
+          <View style={{ ...row, flexWrap: "wrap", rowGap: 14, columnGap: 18 }}>
+            {overview.data.muscles.map(({ name, done, goal }) => {
+              const met = goal > 0 && done >= goal;
+              return (
+                <View
+                  key={name}
+                  accessible
+                  accessibilityLabel={`${name}: ${done}/${goal || "—"}`}
+                  style={{ width: "45%", flexGrow: 1, gap: 6 }}
                 >
-                  <Text size={10}>
-                    {done}/{goal || "—"}
-                  </Text>
-                </Ring>
-                <Text tone="muted" size={11} style={{ textAlign: "center" }}>
-                  {name}
-                </Text>
-              </View>
-            ))}
+                  <View style={{ ...row, justifyContent: "space-between" }}>
+                    <Text size={13} weight="semibold">
+                      {name}
+                    </Text>
+                    <Text size={12} tone={met ? "success" : "muted"}>
+                      <Text
+                        size={12}
+                        weight="semibold"
+                        tone={met ? "success" : "text"}
+                      >
+                        {done}
+                      </Text>
+                      /{goal || "—"}
+                    </Text>
+                  </View>
+                  <ProgressBar
+                    progress={goal > 0 ? done / goal : 0}
+                    tone={met ? "success" : "ice"}
+                    height={8}
+                  />
+                </View>
+              );
+            })}
           </View>
         ) : (
           <Text tone="muted">{t.empty}</Text>
@@ -358,7 +384,7 @@ export function Strength() {
           onPress={() => void query.refetch()}
         />
       ) : query.isLoading ? (
-        <Text tone="muted">{t.loadingRecords}</Text>
+        <Loading label={t.loadingRecords} />
       ) : records.length ? (
         <Card>
           {records.map(({ exerciseId, value }) => (

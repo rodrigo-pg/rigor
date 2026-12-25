@@ -17,6 +17,7 @@ import {
   IconButton,
   Label,
   ListLink,
+  Loading,
   row,
   Text,
   useColors,
@@ -191,7 +192,7 @@ export function Streak() {
               onPress={() => void query.refetch()}
             />
           ) : (
-            <Text>{t.loadingStreak}</Text>
+            <Loading label={t.loadingStreak} />
           )}
           <Button
             label={t.todayWorkout}

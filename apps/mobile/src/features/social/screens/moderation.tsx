@@ -3,7 +3,7 @@ import { useState } from "react";
 import { View } from "react-native";
 import { api } from "../../../lib/api";
 import { copy } from "../../../lib/i18n";
-import { Button, Card, Label, row, Text } from "../../../ui";
+import { Button, Card, Label, Loading, row, Text } from "../../../ui";
 
 type Decision = { postId: string; targetId: string; decision: "hide" | "keep" };
 const t = copy.social;
@@ -39,7 +39,7 @@ export function ModerationQueue({ id }: { id: string }) {
     <Card>
       <Label>{t.reports}</Label>
       {query.isPending ? (
-        <Text tone="muted">{t.loadingReports}</Text>
+        <Loading label={t.loadingReports} />
       ) : query.isError ? (
         <Button
           variant="outline"

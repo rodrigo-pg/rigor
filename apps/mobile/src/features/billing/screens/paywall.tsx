@@ -17,6 +17,7 @@ import {
   IconButton,
   Label,
   ListLink,
+  Loading,
   Option,
   Ring,
   row,
@@ -149,9 +150,7 @@ export function Paywall() {
           <Text tone="muted">{b.storeOnly}</Text>
         </Card>
       ) : offers.isFetching ? (
-        <Text tone="muted" accessibilityLiveRegion="polite">
-          {b.loadingPrices}
-        </Text>
+        <Loading label={b.loadingPrices} />
       ) : offers.isError ? (
         <>
           <Button

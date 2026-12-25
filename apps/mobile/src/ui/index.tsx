@@ -7,6 +7,7 @@ import {
 } from "lucide-react-native";
 import { createContext, type ReactNode, useContext, useState } from "react";
 import {
+  ActivityIndicator,
   KeyboardAvoidingView,
   Text as NativeText,
   Platform,
@@ -907,6 +908,150 @@ export function ActionTile({
     >
       <Icon glyph={glyph} tone={tone} />
       <Text weight="semibold" size={14} numberOfLines={2}>
+        {label}
+      </Text>
+    </Pressable>
+  );
+}
+
+/**
+ * Loading state: spinner + short text. `block` centers it in the screen for
+ * full-page loads; the inline form sits inside cards and lists.
+ */
+export function Loading({
+  label,
+  block = false,
+}: {
+  label: string;
+  block?: boolean;
+}) {
+  const c = useColors();
+  return (
+    <View
+      accessibilityLiveRegion="polite"
+      accessibilityLabel={label}
+      style={
+        block
+          ? { alignItems: "center", gap: 14, paddingVertical: 72 }
+          : { ...row, gap: 10, paddingVertical: 6 }
+      }
+    >
+      <ActivityIndicator color={c.primary} size={block ? "large" : "small"} />
+      <Text tone="muted" size={block ? 15 : 13}>
+        {label}
+      </Text>
+    </View>
+  );
+}
+/** Compact pill action (icon + label) for secondary actions in headers. */
+export function PillButton({
+  label,
+  icon,
+  onPress,
+  tone = "accent",
+  accessibilityLabel,
+}: {
+  label: string;
+  icon?: LucideIcon;
+  onPress: () => void;
+  tone?: "accent" | "text";
+  accessibilityLabel?: string;
+}) {
+  const c = useColors();
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={accessibilityLabel}
+      onPress={onPress}
+      hitSlop={6}
+      style={({ pressed }) => ({
+        ...row,
+        gap: 6,
+        minHeight: 36,
+        paddingHorizontal: 14,
+        borderRadius: 999,
+        backgroundColor: tone === "accent" ? c.dangerSurface : c.raised,
+        opacity: pressed ? 0.7 : 1,
+      })}
+    >
+      {icon && <Icon glyph={icon} size={16} tone={tone} />}
+      <Text size={14} weight="semibold" tone={tone}>
+        {label}
+      </Text>
+    </Pressable>
+  );
+}
+/** Thin horizontal progress bar. */
+export function ProgressBar({
+  progress,
+  tone = "primary",
+  height = 6,
+}: {
+  progress: number;
+  tone?: Color;
+  height?: number;
+}) {
+  const c = useColors();
+  return (
+    <View
+      style={{
+        height,
+        borderRadius: height / 2,
+        backgroundColor: c.border,
+        overflow: "hidden",
+      }}
+    >
+      <View
+        style={{
+          height: "100%",
+          width: `${Math.round(Math.max(0, Math.min(1, progress)) * 100)}%`,
+          borderRadius: height / 2,
+          backgroundColor: c[tone],
+        }}
+      />
+    </View>
+  );
+}
+
+/**
+ * Floating action button in the bottom-right corner of a screen (render it
+ * after the Screen, inside a flex: 1 wrapper). Icon + short label.
+ */
+export function Fab({
+  label,
+  icon,
+  onPress,
+}: {
+  label: string;
+  icon: LucideIcon;
+  onPress: () => void;
+}) {
+  const c = useColors();
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      onPress={onPress}
+      style={({ pressed }) => ({
+        position: "absolute",
+        right: 20,
+        bottom: 16,
+        ...row,
+        gap: 8,
+        height: 52,
+        paddingHorizontal: 18,
+        borderRadius: 26,
+        backgroundColor: c.primary,
+        shadowColor: "#000",
+        shadowOpacity: 0.35,
+        shadowRadius: 10,
+        shadowOffset: { width: 0, height: 4 },
+        elevation: 6,
+        opacity: pressed ? 0.8 : 1,
+      })}
+    >
+      <Icon glyph={icon} tone="onPrimary" size={20} />
+      <Text weight="semibold" tone="onPrimary">
         {label}
       </Text>
     </Pressable>

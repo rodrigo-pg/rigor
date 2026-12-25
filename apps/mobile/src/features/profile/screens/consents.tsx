@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { api } from "../../../lib/api";
 import { copy } from "../../../lib/i18n";
-import { Button, Card, Label, Text } from "../../../ui";
+import { Button, Card, Label, Loading, Text } from "../../../ui";
 
 const s = copy.settings;
 const labels = s.purposes;
@@ -36,7 +36,7 @@ export function Consents() {
     <Card>
       <Label>{s.consents}</Label>
       {query.isPending ? (
-        <Text tone="muted">{s.loading}</Text>
+        <Loading label={s.loading} block />
       ) : query.isError ? (
         <Button
           variant="outline"

@@ -19,6 +19,7 @@ import {
   ChevronRight,
   Plus,
   ScanBarcode,
+  Target,
   UtensilsCrossed,
 } from "lucide-react-native";
 import { useState } from "react";
@@ -31,13 +32,16 @@ import {
   Card,
   Chip,
   Display,
+  Fab,
   fill,
   Header,
   Icon,
   Label,
   ListLink,
+  Loading,
   NumberWithUnit,
   Option,
+  PillButton,
   ProgressSegments,
   Ring,
   row,
@@ -443,148 +447,153 @@ export function FoodToday() {
   const logMeal = (params?: Record<string, string>) =>
     router.push({ pathname: "/nutricao/registrar", params });
   return (
-    <Screen tab>
-      <View style={row}>
-        <Display style={fill}>{copy.today.nutrition}</Display>
-        <Button
-          label={t.goal}
-          variant="ghost"
-          onPress={() => router.push("/nutricao/meta")}
-        />
-      </View>
-      {data.query.isFetching && !data.profile ? (
-        <Text tone="muted">{t.loading}</Text>
-      ) : data.query.isError ? (
-        <>
-          <Text accessibilityRole="alert">{t.loadFailed}</Text>
-          <Button
-            label={copy.retry}
-            onPress={() => {
-              void data.query.refetch();
-            }}
-          />
-        </>
-      ) : !target ? (
-        <Card>
-          <Text>{t.setupHint}</Text>
-          <Button
-            label={t.setup}
+    <View style={fill}>
+      <Screen tab bodyStyle={{ paddingBottom: target ? 96 : 20 }}>
+        <View style={row}>
+          <Display style={fill}>{copy.today.nutrition}</Display>
+          <PillButton
+            label={t.goal}
+            icon={Target}
+            tone="text"
             onPress={() => router.push("/nutricao/meta")}
           />
-        </Card>
-      ) : (
-        <>
-          <View style={row}>
-            <Chip
-              label={t.training}
-              selected={training}
-              onPress={() => setTraining(true)}
+        </View>
+        {data.query.isFetching && !data.profile ? (
+          <Loading label={t.loading} block />
+        ) : data.query.isError ? (
+          <>
+            <Text accessibilityRole="alert">{t.loadFailed}</Text>
+            <Button
+              label={copy.retry}
+              onPress={() => {
+                void data.query.refetch();
+              }}
             />
-            <Chip
-              label={t.rest}
-              selected={!training}
-              onPress={() => setTraining(false)}
+          </>
+        ) : !target ? (
+          <Card>
+            <Text>{t.setupHint}</Text>
+            <Button
+              label={t.setup}
+              onPress={() => router.push("/nutricao/meta")}
             />
-          </View>
-          <Card style={{ ...row, gap: 18 }}>
-            <KcalRing used={used.kcal} target={target.kcal} size={116} />
-            <MacroBars used={used} target={target} />
           </Card>
-          <Button label={t.logMeal} icon={Plus} onPress={() => logMeal()} />
-          {(
-            [
-              [
-                [t.weeklyShort, CalendarCheck, "/nutricao/semana"],
-                [t.menuShort, UtensilsCrossed, "/nutricao/cardapio"],
-              ],
-              [
-                [t.photoShort, Camera, "/nutricao/camera"],
-                [t.barcodeShort, ScanBarcode, "/nutricao/codigo"],
-              ],
-            ] as const
-          ).map((pair) => (
-            <View key={pair[0][2]} style={{ ...row, gap: 10 }}>
-              {pair.map(([label, glyph, href]) => (
-                <ActionTile
-                  key={href}
-                  label={label}
-                  glyph={glyph}
-                  onPress={() => router.push(href)}
-                />
-              ))}
-            </View>
-          ))}
-          <Label>{t.meals}</Label>
-          {(
-            saved?.meals.map((meal) => meal.slot) ??
-            mealsForDay(data.profile?.meals ?? 4)
-          ).map((item) => {
-            const postWorkout = item === "Jantar" && suggestDinner;
-            const meal =
-              saved?.meals.find((entry) => entry.slot === item) ??
-              (postWorkout ? postWorkoutDinner : undefined);
-            return (
-              <Card key={item}>
-                <View style={row}>
-                  <Text weight="semibold" style={fill}>
-                    {postWorkout ? t.dinner : mealSlotLabel(item)}
-                  </Text>
-                  <Button
-                    label={t.log}
-                    variant="ghost"
-                    onPress={() =>
-                      logMeal(
-                        meal
-                          ? {
-                              slot: item,
-                              title: meal.items
-                                .map((ingredient) => ingredient.name)
-                                .join(", ")
-                                .slice(0, 100),
-                              kcal: String(meal.kcal),
-                              protein: String(meal.protein),
-                              carbs: String(meal.carbs),
-                              fat: String(meal.fat),
-                            }
-                          : { slot: item },
-                      )
-                    }
-                  />
-                </View>
-                {meal && (
-                  <Text size={12} tone="muted">
-                    {meal.items
-                      .map(
-                        (ingredient) =>
-                          `${ingredient.name} · ${nutritionNumber(ingredient.grams)} g`,
-                      )
-                      .join(" · ")}
-                  </Text>
-                )}
-              </Card>
-            );
-          })}
-          {data.meals.map((meal) => (
-            <Card key={meal.id}>
-              <Text weight="semibold">{meal.title}</Text>
-              <Text tone="muted">
-                {mealSlotLabel(meal.slot)} · {nutritionNumber(meal.kcal)} kcal
-              </Text>
-              <Button
-                label={t.remove}
-                variant="ghost"
-                disabled={data.remove.isPending}
-                onPress={() => data.remove.mutate(meal.id)}
+        ) : (
+          <>
+            <View style={row}>
+              <Chip
+                label={t.training}
+                selected={training}
+                onPress={() => setTraining(true)}
               />
+              <Chip
+                label={t.rest}
+                selected={!training}
+                onPress={() => setTraining(false)}
+              />
+            </View>
+            <Card style={{ ...row, gap: 18 }}>
+              <KcalRing used={used.kcal} target={target.kcal} size={116} />
+              <MacroBars used={used} target={target} />
             </Card>
-          ))}
-          {data.remove.isError && (
-            <Text tone="warning" accessibilityRole="alert">
-              {t.removeFailed}
-            </Text>
-          )}
-        </>
+            {(
+              [
+                [
+                  [t.weeklyShort, CalendarCheck, "/nutricao/semana"],
+                  [t.menuShort, UtensilsCrossed, "/nutricao/cardapio"],
+                ],
+                [
+                  [t.photoShort, Camera, "/nutricao/camera"],
+                  [t.barcodeShort, ScanBarcode, "/nutricao/codigo"],
+                ],
+              ] as const
+            ).map((pair) => (
+              <View key={pair[0][2]} style={{ ...row, gap: 10 }}>
+                {pair.map(([label, glyph, href]) => (
+                  <ActionTile
+                    key={href}
+                    label={label}
+                    glyph={glyph}
+                    onPress={() => router.push(href)}
+                  />
+                ))}
+              </View>
+            ))}
+            <Label>{t.meals}</Label>
+            {(
+              saved?.meals.map((meal) => meal.slot) ??
+              mealsForDay(data.profile?.meals ?? 4)
+            ).map((item) => {
+              const postWorkout = item === "Jantar" && suggestDinner;
+              const meal =
+                saved?.meals.find((entry) => entry.slot === item) ??
+                (postWorkout ? postWorkoutDinner : undefined);
+              return (
+                <Card key={item}>
+                  <View style={row}>
+                    <Text weight="semibold" style={fill}>
+                      {postWorkout ? t.dinner : mealSlotLabel(item)}
+                    </Text>
+                    <Button
+                      label={t.log}
+                      variant="ghost"
+                      onPress={() =>
+                        logMeal(
+                          meal
+                            ? {
+                                slot: item,
+                                title: meal.items
+                                  .map((ingredient) => ingredient.name)
+                                  .join(", ")
+                                  .slice(0, 100),
+                                kcal: String(meal.kcal),
+                                protein: String(meal.protein),
+                                carbs: String(meal.carbs),
+                                fat: String(meal.fat),
+                              }
+                            : { slot: item },
+                        )
+                      }
+                    />
+                  </View>
+                  {meal && (
+                    <Text size={12} tone="muted">
+                      {meal.items
+                        .map(
+                          (ingredient) =>
+                            `${ingredient.name} · ${nutritionNumber(ingredient.grams)} g`,
+                        )
+                        .join(" · ")}
+                    </Text>
+                  )}
+                </Card>
+              );
+            })}
+            {data.meals.map((meal) => (
+              <Card key={meal.id}>
+                <Text weight="semibold">{meal.title}</Text>
+                <Text tone="muted">
+                  {mealSlotLabel(meal.slot)} · {nutritionNumber(meal.kcal)} kcal
+                </Text>
+                <Button
+                  label={t.remove}
+                  variant="ghost"
+                  disabled={data.remove.isPending}
+                  onPress={() => data.remove.mutate(meal.id)}
+                />
+              </Card>
+            ))}
+            {data.remove.isError && (
+              <Text tone="warning" accessibilityRole="alert">
+                {t.removeFailed}
+              </Text>
+            )}
+          </>
+        )}
+      </Screen>
+      {target && (
+        <Fab label={t.logMeal} icon={Plus} onPress={() => logMeal()} />
       )}
-    </Screen>
+    </View>
   );
 }

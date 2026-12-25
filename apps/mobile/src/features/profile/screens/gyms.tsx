@@ -15,6 +15,7 @@ import {
   Header,
   Label,
   ListLink,
+  Loading,
   Option,
   row,
   Screen,
@@ -80,7 +81,7 @@ export function Gyms() {
         </Card>
       )}
       {query.isFetching && !items.length ? (
-        <Text>{t.loading}</Text>
+        <Loading label={t.loading} />
       ) : query.isError ? (
         <Button
           label={t.retry}
@@ -148,7 +149,11 @@ export function Gym() {
       }
     >
       {!creating && !item ? (
-        <Text tone="muted">{query.isFetching ? t.loading : t.notFound}</Text>
+        query.isFetching ? (
+          <Loading label={t.loading} />
+        ) : (
+          <Text tone="muted">{t.notFound}</Text>
+        )
       ) : (
         <>
           <Field
@@ -213,7 +218,7 @@ export function Gym() {
                 onPress={() => void records.query.refetch()}
               />
             ) : records.query.isLoading ? (
-              <Text tone="muted">{t.loadingRecords}</Text>
+              <Loading label={t.loadingRecords} />
             ) : records.items.some((record) => record.metric === "heaviest") ? (
               <Card>
                 {records.items

@@ -16,6 +16,7 @@ import {
   Field,
   fill,
   Label,
+  Loading,
   row,
   Symbol,
   Text,
@@ -125,7 +126,7 @@ function PostCard({ post }: { post: Post }) {
               onPress={() => void comments.refetch()}
             />
           ) : comments.isPending ? (
-            <Text tone="muted">{t.loadingComments}</Text>
+            <Loading label={t.loadingComments} />
           ) : (
             comments.data?.items.map((item) => (
               <View key={item.id}>
@@ -403,7 +404,7 @@ export function Feed() {
         />
       )}
       {feed.isPending ? (
-        <Text tone="muted">{t.loading}</Text>
+        <Loading label={t.loading} />
       ) : feed.isError ? (
         <Button
           label={t.retry}

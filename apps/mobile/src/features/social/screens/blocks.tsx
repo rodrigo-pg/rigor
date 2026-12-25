@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "../../../lib/api";
 import { copy } from "../../../lib/i18n";
-import { Button, Card, Label, Text } from "../../../ui";
+import { Button, Card, Label, Loading, Text } from "../../../ui";
 
 const t = copy.social;
 
@@ -33,7 +33,7 @@ export function Blocks() {
       <Label>{t.blocked}</Label>
       <Text tone="muted">{t.blockHint}</Text>
       {query.isPending ? (
-        <Text>{t.loading}</Text>
+        <Loading label={t.loading} />
       ) : query.isError ? (
         <Button label={t.retryLoad} onPress={() => void query.refetch()} />
       ) : query.data.length ? (

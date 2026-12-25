@@ -20,6 +20,7 @@ import {
   IconButton,
   Label,
   ListLink,
+  Loading,
   Ring,
   row,
   Screen,
@@ -101,7 +102,7 @@ export function GroupList() {
     <>
       <Label>{t.mine}</Label>
       {groups.isPending ? (
-        <Text tone="muted">{t.loading}</Text>
+        <Loading label={t.loading} />
       ) : groups.isError ? (
         <Button
           label={t.retry}
@@ -299,7 +300,7 @@ export function GroupDetail() {
       }
     >
       {detail.isPending ? (
-        <Text tone="muted">{t.loadingChallenge}</Text>
+        <Loading label={t.loadingChallenge} />
       ) : !group ? (
         <>
           <Text tone="muted">{t.openFailed}</Text>

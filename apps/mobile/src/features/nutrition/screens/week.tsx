@@ -1,7 +1,7 @@
 import { format } from "@rigor/i18n";
 import { router } from "expo-router";
 import { CalendarClock, Sparkles } from "lucide-react-native";
-import { ActivityIndicator, View } from "react-native";
+import { View } from "react-native";
 import { copy, locale } from "../../../lib/i18n";
 import { backendEnabled } from "../../../lib/supabase";
 import {
@@ -13,6 +13,7 @@ import {
   Header,
   Icon,
   Label,
+  Loading,
   row,
   Screen,
   Text,
@@ -34,7 +35,7 @@ const date = new Intl.DateTimeFormat(locale, {
 }).format;
 export function Week() {
   const { review, query, save, hasProfile } = useWeeklyReview();
-  const colors = useColors();
+  const _colors = useColors();
   const back = () =>
     router.canGoBack() ? router.back() : router.replace("/alimentacao");
   return (
@@ -219,13 +220,7 @@ export function Week() {
           </Text>
         </>
       ) : query.isPending && query.fetchStatus !== "idle" ? (
-        <View
-          accessibilityLiveRegion="polite"
-          style={{ alignItems: "center", gap: 14, paddingTop: 80 }}
-        >
-          <ActivityIndicator color={colors.primary} />
-          <Text tone="muted">{t.loading}</Text>
-        </View>
+        <Loading label={t.loading} block />
       ) : (
         <Card style={{ ...row, alignItems: "flex-start" }}>
           <Icon glyph={CalendarClock} tone="ice" size={20} />
