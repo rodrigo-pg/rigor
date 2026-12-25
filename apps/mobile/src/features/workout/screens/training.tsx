@@ -18,6 +18,7 @@ import { useKeepAwake } from "expo-keep-awake";
 import { router, useLocalSearchParams } from "expo-router";
 import {
   ArrowLeftRight,
+  Bell,
   Check,
   Dumbbell,
   Play,
@@ -610,7 +611,7 @@ export function Series() {
         </Card>
       ) : null}
       <Display>{exerciseName(locale, item.exercise)}</Display>
-      <View style={{ ...row, flexWrap: "wrap", gap: 8 }}>
+      <View style={{ ...row, gap: 8 }}>
         <Pill
           glyph={Play}
           label={e.viewForm}
@@ -704,9 +705,10 @@ export function Series() {
                 }
               }}
             />
-            <View style={{ ...row, flexWrap: "wrap" }}>
+            <View style={row}>
               <Button
-                variant="ghost"
+                variant={draft.confirmDelete ? "danger" : "outline"}
+                style={{ flex: 1, flexBasis: 0 }}
                 label={draft.confirmDelete ? e.confirmDelete : e.deleteSet}
                 onPress={() => {
                   if (!draft.confirmDelete) {
@@ -730,7 +732,8 @@ export function Series() {
                 }}
               />
               <Button
-                variant="ghost"
+                variant="outline"
+                style={{ flex: 1, flexBasis: 0 }}
                 label={e.cancel}
                 onPress={() => {
                   setEditing(undefined);
@@ -848,7 +851,8 @@ export function Rest() {
       </View>
       {remaining > 0 && notice.canEnable && (
         <Button
-          variant="ghost"
+          variant="outline"
+          icon={Bell}
           label={f.notifyRest}
           onPress={() =>
             void notice.enable().then((granted) => setNoticeDenied(!granted))

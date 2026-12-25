@@ -28,13 +28,13 @@ export function ConfirmCancel({
         <Button
           label={d.keepGoing}
           variant="outline"
-          style={{ flex: 1 }}
+          style={{ flex: 1, flexBasis: 0 }}
           onPress={onKeep}
         />
         <Button
           label={d.cancel}
           variant="danger"
-          style={{ flex: 1 }}
+          style={{ flex: 1, flexBasis: 0 }}
           onPress={() => {
             cancelWorkout();
             onCancelled();
@@ -161,7 +161,7 @@ export function ClockPill({
   );
 }
 
-/** Rounded secondary action used under the exercise name. */
+/** Secondary action under the exercise name; three share one row. */
 export function Pill({
   label,
   glyph,
@@ -177,17 +177,23 @@ export function Pill({
       accessibilityRole="button"
       onPress={onPress}
       style={({ pressed }) => ({
-        ...row,
-        gap: 8,
-        minHeight: 40,
-        paddingHorizontal: 14,
-        borderRadius: 999,
+        flex: 1,
+        flexBasis: 0,
+        alignItems: "center",
+        justifyContent: "center",
+        gap: 4,
+        minHeight: 58,
+        paddingHorizontal: 6,
+        paddingVertical: 8,
+        borderRadius: 14,
         backgroundColor: c.raised,
         opacity: pressed ? 0.7 : 1,
       })}
     >
-      <Icon glyph={glyph} size={16} />
-      <Text size={14}>{label}</Text>
+      <Icon glyph={glyph} size={18} />
+      <Text size={12} weight="semibold" numberOfLines={1}>
+        {label}
+      </Text>
     </Pressable>
   );
 }

@@ -382,14 +382,7 @@ export function FoodToday() {
   const logMeal = (params?: Record<string, string>) =>
     router.push({ pathname: "/nutricao/registrar", params });
   return (
-    <Screen
-      tab
-      footer={
-        target ? (
-          <Button label={t.logMeal} icon={Plus} onPress={() => logMeal()} />
-        ) : undefined
-      }
-    >
+    <Screen tab>
       <View style={row}>
         <Display style={fill}>{copy.today.nutrition}</Display>
         <Button
@@ -450,6 +443,7 @@ export function FoodToday() {
               ))}
             </View>
           </Card>
+          <Button label={t.logMeal} icon={Plus} onPress={() => logMeal()} />
           {(
             [
               [
