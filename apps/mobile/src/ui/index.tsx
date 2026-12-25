@@ -4,6 +4,7 @@ import {
   Check,
   ChevronRight,
   type LucideIcon,
+  Plus,
 } from "lucide-react-native";
 import { createContext, type ReactNode, useContext, useState } from "react";
 import {
@@ -1054,6 +1055,36 @@ export function Fab({
       <Text weight="semibold" tone="onPrimary">
         {label}
       </Text>
+    </Pressable>
+  );
+}
+
+/** Round "+" in the accent color, for adding an item to a row. */
+export function AddButton({
+  label,
+  onPress,
+}: {
+  label: string;
+  onPress: () => void;
+}) {
+  const c = useColors();
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      onPress={onPress}
+      hitSlop={8}
+      style={({ pressed }) => ({
+        width: 40,
+        height: 40,
+        borderRadius: 20,
+        alignItems: "center",
+        justifyContent: "center",
+        backgroundColor: c.primary,
+        opacity: pressed ? 0.7 : 1,
+      })}
+    >
+      <Icon glyph={Plus} tone="onPrimary" size={22} />
     </Pressable>
   );
 }

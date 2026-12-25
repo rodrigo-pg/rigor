@@ -1,4 +1,4 @@
-import { slots, sumMeals } from "@rigor/domain/nutrition";
+import { sumMeals } from "@rigor/domain/nutrition";
 import { format } from "@rigor/i18n";
 import { useMutation } from "@tanstack/react-query";
 import { fetch as expoFetch } from "expo/fetch";
@@ -18,7 +18,6 @@ import {
   ActionTile,
   Button,
   Card,
-  Chip,
   Display,
   fill,
   Header,
@@ -34,6 +33,7 @@ import {
 import { useNutrition } from "..";
 import { mealSlotLabel, nutritionNumber } from "../presentation";
 import { FullCamera } from "./full-camera";
+import { SlotPicker } from "./slot-picker";
 
 const t = copy.foodCapture;
 
@@ -273,16 +273,7 @@ export function MealPhoto() {
         </Card>
       ) : (
         <>
-          <View style={{ ...row, flexWrap: "wrap" }}>
-            {slots.map((name) => (
-              <Chip
-                key={name}
-                label={mealSlotLabel(name)}
-                selected={slot === name}
-                onPress={() => setSlot(name)}
-              />
-            ))}
-          </View>
+          <SlotPicker value={slot} onChange={setSlot} />
           {image ? (
             <Image
               accessibilityLabel={t.preview}

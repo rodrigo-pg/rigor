@@ -236,18 +236,23 @@ export function Gym() {
               <Text tone="muted">{t.noRecords}</Text>
             )
           ) : (
-            <View style={{ ...row, flexWrap: "wrap" }}>
-              {plateSizes.map((value) => (
-                <Chip
-                  key={value}
-                  label={`${kg(value)} kg`}
-                  selected={current.plates.includes(value)}
-                  onPress={() =>
-                    set({ ...draft, plates: toggle(current.plates, value) })
-                  }
-                />
-              ))}
-            </View>
+            <>
+              <View style={{ ...row, flexWrap: "wrap" }}>
+                {plateSizes.map((value) => (
+                  <Chip
+                    key={value}
+                    label={`${kg(value)} kg`}
+                    selected={current.plates.includes(value)}
+                    onPress={() =>
+                      set({ ...draft, plates: toggle(current.plates, value) })
+                    }
+                  />
+                ))}
+              </View>
+              <Text size={12} tone="muted">
+                {copy.profile.units}
+              </Text>
+            </>
           )}
           {item && <GymLocation item={item} />}
           {item && !item.active && (

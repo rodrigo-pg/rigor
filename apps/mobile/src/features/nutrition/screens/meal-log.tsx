@@ -1,23 +1,14 @@
-import { slots } from "@rigor/domain/nutrition";
 import { format } from "@rigor/i18n";
 import { router, useLocalSearchParams } from "expo-router";
 import { useState } from "react";
 import { View } from "react-native";
 import { copy } from "../../../lib/i18n";
-import {
-  Button,
-  Chip,
-  Field,
-  Header,
-  Label,
-  row,
-  Screen,
-  Text,
-} from "../../../ui";
+import { Button, Field, Header, Label, row, Screen, Text } from "../../../ui";
 import { decimal } from "../../onboarding";
 import { useNutrition } from "..";
 import { mealSlotLabel } from "../presentation";
 import { FoodSearch } from "./food-search";
+import { SlotPicker } from "./slot-picker";
 
 const t = copy.foodDiary;
 const labels = [
@@ -83,20 +74,7 @@ export function MealLog() {
       }
     >
       <Label>{t.mealType}</Label>
-      {/* 3 × 2 grid so no slot ends up alone on a line. */}
-      {[slots.slice(0, 3), slots.slice(3)].map((line) => (
-        <View key={line.join()} style={{ ...row, gap: 8 }}>
-          {line.map((item) => (
-            <View key={item} style={{ flex: 1, flexBasis: 0 }}>
-              <Chip
-                label={mealSlotLabel(item)}
-                selected={slot === item}
-                onPress={() => setSlot(item)}
-              />
-            </View>
-          ))}
-        </View>
-      ))}
+      <SlotPicker value={slot} onChange={setSlot} />
       <FoodSearch
         onAdd={(item) => {
           const add = (current: string, value: number) =>

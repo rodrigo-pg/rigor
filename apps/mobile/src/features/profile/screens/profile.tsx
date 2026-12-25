@@ -2,10 +2,18 @@ import { kg } from "@rigor/domain";
 import { format } from "@rigor/i18n";
 import { equipment, regions } from "@rigor/shared-types";
 import { router } from "expo-router";
-import { BookOpen, Dumbbell, House, Shield } from "lucide-react-native";
+import {
+  BookOpen,
+  Crown,
+  Dumbbell,
+  House,
+  UserRound,
+} from "lucide-react-native";
+import { useEffect, useState } from "react";
 import { View } from "react-native";
 import { features } from "../../../lib/features";
 import { copy } from "../../../lib/i18n";
+import { supabase } from "../../../lib/supabase";
 import {
   Avatar,
   Card,
@@ -18,13 +26,38 @@ import {
   Screen,
   Text,
 } from "../../../ui";
+import { useBillingStatus } from "../../billing";
 import { onboarding } from "../../onboarding";
 
 const t = copy.profile;
 
+/** Account line under "Minha conta": e-mail when signed in. */
+function useAccountLine() {
+  const [line, setLine] = useState<string>();
+  useEffect(() => {
+    let active = true;
+    if (!supabase) setLine(t.accountGuest);
+    void supabase?.auth.getSession().then(({ data }) => {
+      if (!active) return;
+      const user = data.session?.user;
+      setLine(
+        user && !user.is_anonymous
+          ? (user.email ?? t.accountSigned)
+          : t.accountGuest,
+      );
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
+  return line;
+}
 export function Profile() {
   const profile = onboarding((s) => s.profile);
   const program = onboarding((s) => s.program);
+  const account = useAccountLine();
+  const registered = Boolean(account && account !== t.accountGuest);
+  const billing = useBillingStatus(registered);
   return (
     <Screen tab>
       <View style={row}>
@@ -38,11 +71,23 @@ export function Profile() {
       </View>
       <Card>
         <ListLink
+          glyph={UserRound}
           title={t.account}
+          subtitle={account}
           onPress={() => router.push("/perfil/conta")}
         />
         <ListLink
+          glyph={Crown}
           title={t.subscription}
+          subtitle={
+            billing.data
+              ? billing.data.premium
+                ? t.premiumActive
+                : t.freePlan
+              : account && !registered
+                ? t.freePlan
+                : undefined
+          }
           onPress={() => router.push("/assinatura-ativa")}
         />
         {features.creatorPlans && (
@@ -84,12 +129,6 @@ export function Profile() {
           ))}
         </Card>
       )}
-      <Card style={row}>
-        <Shield size={18} />
-        <Text style={fill} tone="muted">
-          {t.units}
-        </Text>
-      </Card>
     </Screen>
   );
 }

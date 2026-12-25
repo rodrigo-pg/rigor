@@ -28,6 +28,7 @@ import { copy } from "../../../lib/i18n";
 import { backendEnabled } from "../../../lib/supabase";
 import {
   ActionTile,
+  AddButton,
   Button,
   Card,
   Chip,
@@ -534,9 +535,10 @@ export function FoodToday() {
                     <Text weight="semibold" style={fill}>
                       {postWorkout ? t.dinner : mealSlotLabel(item)}
                     </Text>
-                    <Button
-                      label={t.log}
-                      variant="ghost"
+                    <AddButton
+                      label={format(t.logSlot, {
+                        slot: postWorkout ? t.dinner : mealSlotLabel(item),
+                      })}
                       onPress={() =>
                         logMeal(
                           meal
