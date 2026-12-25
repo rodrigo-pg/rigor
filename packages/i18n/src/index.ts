@@ -635,7 +635,7 @@ export const ptBR = {
     ready: "Seu plano está pronto",
     weeks: "{count} semanas",
     summary: "{days} dias por semana. Redução da intensidade na semana {week}.",
-    whyPlan: "Por que esse plano? Veja os estudos",
+    whyPlan: "Por que esse plano?",
     today: "Hoje · Treino {label}",
     bodyweight: "peso do corpo",
     noExercises: "Sem exercícios compatíveis com as restrições para este dia.",
@@ -922,6 +922,8 @@ export const ptBR = {
     retryPlans: "Tentar carregar planos",
     noPlans: "Nenhum plano disponível na loja.",
     restore: "Restaurar compras",
+    agreePrefix: "Ao assinar, você concorda com os ",
+    agreeAnd: " e a ",
     renewal:
       "A assinatura renova automaticamente pelo mesmo valor e período, a menos que seja cancelada até 24 horas antes do fim do período atual. A cobrança é feita na conta da loja. Gerencie ou cancele nos ajustes da conta da App Store ou do Google Play.",
     terms: "Termos de uso",
@@ -2136,7 +2138,7 @@ export const en: Copy = {
     ready: "Your plan is ready",
     weeks: "{count} weeks",
     summary: "{days} days a week. Lower intensity in week {week}.",
-    whyPlan: "Why this plan? See the studies",
+    whyPlan: "Why this plan?",
     today: "Today · Workout {label}",
     bodyweight: "bodyweight",
     noExercises: "No exercises compatible with your restrictions on this day.",
@@ -2421,6 +2423,8 @@ export const en: Copy = {
     retryPlans: "Try loading plans",
     noPlans: "No plans available in the store.",
     restore: "Restore purchases",
+    agreePrefix: "By subscribing, you agree to the ",
+    agreeAnd: " and the ",
     renewal:
       "The subscription renews automatically at the same price and period unless canceled at least 24 hours before the current period ends. Payment is charged to your store account. Manage or cancel it in your App Store or Google Play account settings.",
     terms: "Terms of use",
@@ -3629,7 +3633,7 @@ export const es: Copy = {
     ready: "Tu plan está listo",
     weeks: "{count} semanas",
     summary: "{days} días por semana. Menor intensidad en la semana {week}.",
-    whyPlan: "¿Por qué este plan? Mira los estudios",
+    whyPlan: "¿Por qué este plan?",
     today: "Hoy · Entreno {label}",
     bodyweight: "peso corporal",
     noExercises:
@@ -3919,6 +3923,8 @@ export const es: Copy = {
     retryPlans: "Intentar cargar los planes",
     noPlans: "No hay planes disponibles en la tienda.",
     restore: "Restaurar compras",
+    agreePrefix: "Al suscribirte, aceptas los ",
+    agreeAnd: " y la ",
     renewal:
       "La suscripción se renueva automáticamente por el mismo precio y período, salvo que se cancele al menos 24 horas antes del fin del período actual. El cobro se realiza en la cuenta de la tienda. Gestiónala o cancélala en los ajustes de tu cuenta de App Store o Google Play.",
     terms: "Términos de uso",

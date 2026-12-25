@@ -186,27 +186,32 @@ export function Paywall() {
       <Text size={12} tone="muted">
         {b.renewal}
       </Text>
-      <View style={{ ...row, justifyContent: "center", flexWrap: "wrap" }}>
-        {(
-          [
-            [b.terms, process.env.EXPO_PUBLIC_TERMS_URL],
-            [b.privacy, process.env.EXPO_PUBLIC_PRIVACY_URL],
-          ] as const
-        ).map(([label, url]) =>
-          url ? (
-            <Text
-              key={label}
-              size={12}
-              tone="accent"
-              accessibilityRole="link"
-              onPress={() => void Linking.openURL(url).catch(() => undefined)}
-            >
-              {label}
-            </Text>
-          ) : null,
-        )}
-      </View>
+      <LegalNotice />
     </Screen>
+  );
+}
+/** "By subscribing you agree to the Terms and Privacy Policy" with links. */
+export function LegalNotice() {
+  const link = (label: string, url?: string) =>
+    url ? (
+      <Text
+        size={12}
+        tone="accent"
+        accessibilityRole="link"
+        onPress={() => void Linking.openURL(url).catch(() => undefined)}
+      >
+        {label}
+      </Text>
+    ) : (
+      label
+    );
+  return (
+    <Text size={12} tone="muted" style={{ textAlign: "center" }}>
+      {b.agreePrefix}
+      {link(b.terms, process.env.EXPO_PUBLIC_TERMS_URL)}
+      {b.agreeAnd}
+      {link(b.privacy, process.env.EXPO_PUBLIC_PRIVACY_URL)}.
+    </Text>
   );
 }
 export function ActiveSubscription() {

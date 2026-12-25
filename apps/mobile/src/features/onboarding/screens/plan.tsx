@@ -47,6 +47,7 @@ import {
   useOfferings,
 } from "../../billing";
 import { purchasesAvailable } from "../../billing/purchases";
+import { LegalNotice } from "../../billing/screens/paywall";
 import { nutritionLocal } from "../../nutrition";
 import { nutritionNumber } from "../../nutrition/presentation";
 import { BlockCard } from "../../workout/screens/blocks";
@@ -363,10 +364,6 @@ export function Subscribe() {
     available.find((item) => item.identifier === selected) ??
     available.find((item) => item.packageType === "ANNUAL") ??
     available[0];
-  const free = () => {
-    onboarding.setState({ preview: true });
-    router.replace("/hoje");
-  };
   return (
     <Screen
       header={<Header back={() => router.back()} />}
@@ -398,7 +395,6 @@ export function Subscribe() {
               }
             }}
           />
-          <Button label={sub.free} variant="ghost" onPress={free} />
         </>
       }
     >
@@ -448,26 +444,7 @@ export function Subscribe() {
       <Text size={12} tone="muted">
         {b.renewal}
       </Text>
-      <View style={{ ...row, justifyContent: "center", flexWrap: "wrap" }}>
-        {(
-          [
-            [b.terms, process.env.EXPO_PUBLIC_TERMS_URL],
-            [b.privacy, process.env.EXPO_PUBLIC_PRIVACY_URL],
-          ] as const
-        ).map(([label, url]) =>
-          url ? (
-            <Text
-              key={label}
-              size={12}
-              tone="accent"
-              accessibilityRole="link"
-              onPress={() => void Linking.openURL(url).catch(() => undefined)}
-            >
-              {label}
-            </Text>
-          ) : null,
-        )}
-      </View>
+      <LegalNotice />
     </Screen>
   );
 }
