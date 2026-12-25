@@ -440,16 +440,21 @@ export function Chip({
         justifyContent: "center",
         borderRadius: circle ? 30 : 9,
         borderColor: selected ? c.primary : c.border,
-        borderWidth: 1,
+        borderWidth: selected ? 1.5 : 1,
         flexGrow: 1,
-        backgroundColor: selected ? (circle ? c.primary : c.raised) : c.surface,
+        // Selected chips get the accent tint so the choice reads at a glance.
+        backgroundColor: selected
+          ? circle
+            ? c.primary
+            : c.dangerSurface
+          : c.surface,
         opacity: pressed ? 0.7 : 1,
       })}
     >
       <Text
         size={13}
         weight="semibold"
-        tone={circle && selected ? "onPrimary" : "text"}
+        tone={circle && selected ? "onPrimary" : selected ? "accent" : "text"}
       >
         {label}
       </Text>

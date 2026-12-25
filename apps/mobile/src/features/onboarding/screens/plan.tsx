@@ -223,6 +223,8 @@ export function ReadyPlan() {
     );
   const targets =
     diet?.consent && profile ? nutritionTargets(profile, diet) : null;
+  const title = planName(locale, program.name);
+  const titleSize = title.length > 28 ? 32 : title.length > 18 ? 40 : 48;
   const start = () => {
     if (backendEnabled) router.push("/assinar");
     else {
@@ -245,8 +247,10 @@ export function ReadyPlan() {
     >
       <Label>{t.ready}</Label>
       <View>
-        <Display size={48}>{planName(locale, program.name)}</Display>
-        <Display size={48} tone="accent">
+        {/* Long hybrid names ("Musculação + Cardio + Mobilidade") get a
+            smaller size so the title stays within two lines. */}
+        <Display size={titleSize}>{planName(locale, program.name)}</Display>
+        <Display size={titleSize} tone="accent">
           {format(t.weeks, { count: program.weeks })}
         </Display>
       </View>
