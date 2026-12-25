@@ -60,7 +60,7 @@ export async function startCreatorPlan(
       "Finalize o treino antes de trocar de plano.",
     );
   const program = programFromCreatorPlan(plan, current.profile);
-  if (!program.days.some((day) => day.exercises.length))
+  if (!program.days.some((day) => day.exercises.length || day.blocks?.length))
     throw new AppError(
       422,
       "PROGRAM_NO_EXERCISES",
@@ -84,7 +84,7 @@ export async function saveProgram(
   if (input.plates.some((value) => !plateSizes.includes(value)))
     throw new AppError(400, "REQUEST_INVALID", "Anilha inválida.");
   const program = makeProgram(input);
-  if (!program.days.some((day) => day.exercises.length))
+  if (!program.days.some((day) => day.exercises.length || day.blocks?.length))
     throw new AppError(
       422,
       "PROGRAM_NO_EXERCISES",
@@ -189,7 +189,7 @@ export async function updateProgramGym(
     stacks: gym.stacks ?? {},
   };
   const program = rebuildProgram(active.program, profile);
-  if (!program.days.some((day) => day.exercises.length))
+  if (!program.days.some((day) => day.exercises.length || day.blocks?.length))
     throw new AppError(
       422,
       "PROGRAM_NO_EXERCISES",

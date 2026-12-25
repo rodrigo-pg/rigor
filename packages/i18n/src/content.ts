@@ -127,6 +127,89 @@ const texts: Record<string, readonly [en: string, es: string]> = {
     "This study is a general reference, not an individual prescription.",
     "El estudio es una referencia general, no una prescripción individual.",
   ],
+  // Hybrid training
+  Calistenia: ["Calisthenics", "Calistenia"],
+  Musculação: ["Strength training", "Pesas"],
+  Cardio: ["Cardio", "Cardio"],
+  Mobilidade: ["Mobility", "Movilidad"],
+  "Cardio leve": ["Easy cardio", "Cardio suave"],
+  "Cardio intervalado": ["Interval cardio", "Cardio por intervalos"],
+  "Musculação e cardio juntos": [
+    "Lifting and cardio together",
+    "Pesas y cardio juntos",
+  ],
+  "Combinar os dois não atrapalha o ganho de massa nem a força máxima; a força explosiva sofre mais quando os dois ficam na mesma sessão.":
+    [
+      "Combining both doesn't hurt muscle growth or maximal strength; explosive strength suffers more when both are in the same session.",
+      "Combinar ambos no perjudica la ganancia de masa ni la fuerza máxima; la fuerza explosiva sufre más cuando ambos van en la misma sesión.",
+    ],
+  "Quem escolhe cardio continua com dias de força completos; o cardio pesado fica longe dos treinos de perna.":
+    [
+      "If you choose cardio you keep full strength days; hard cardio stays away from leg workouts.",
+      "Si eliges cardio mantienes días de fuerza completos; el cardio intenso queda lejos de los entrenos de pierna.",
+    ],
+  "Tipo de cardio": ["Type of cardio", "Tipo de cardio"],
+  "A corrida interfere mais que a bicicleta, e a interferência cresce com a frequência e a duração do cardio.":
+    [
+      "Running interferes more than cycling, and interference grows with cardio frequency and duration.",
+      "Correr interfiere más que la bicicleta, y la interferencia crece con la frecuencia y la duración del cardio.",
+    ],
+  "Ajustamos a quantidade de cardio pela sua prioridade e evitamos cardio depois do treino de perna.":
+    [
+      "We set the amount of cardio by your priority and avoid cardio after leg workouts.",
+      "Ajustamos la cantidad de cardio según tu prioridad y evitamos cardio después del entreno de pierna.",
+    ],
+  "Ordem na mesma sessão": [
+    "Order within a session",
+    "Orden en la misma sesión",
+  ],
+  "Fazer a musculação antes do cardio favorece a força de membros inferiores.":
+    [
+      "Lifting before cardio favors lower-body strength.",
+      "Hacer pesas antes del cardio favorece la fuerza del tren inferior.",
+    ],
+  "Quando o cardio entra no mesmo dia, ele vem depois da musculação.": [
+    "When cardio is on the same day, it comes after lifting.",
+    "Cuando el cardio va el mismo día, viene después de las pesas.",
+  ],
+  "Cardio 80/20": ["80/20 cardio", "Cardio 80/20"],
+  "Atletas de resistência fazem cerca de 80% do volume em intensidade leve e 20% em alta.":
+    [
+      "Endurance athletes do about 80% of their volume at low intensity and 20% at high intensity.",
+      "Los atletas de resistencia hacen cerca del 80% del volumen a baja intensidad y el 20% a alta.",
+    ],
+  "A maior parte do seu cardio é leve (dá para conversar) e no máximo uma sessão por semana é intervalada.":
+    [
+      "Most of your cardio is easy (you can hold a conversation) and at most one session a week is intervals.",
+      "La mayor parte de tu cardio es suave (puedes conversar) y como máximo una sesión por semana es por intervalos.",
+    ],
+  "Quanto se mexer por semana": [
+    "How much to move each week",
+    "Cuánto moverse por semana",
+  ],
+  "A OMS recomenda 150 a 300 minutos de atividade moderada por semana e força em pelo menos 2 dias.":
+    [
+      "The WHO recommends 150 to 300 minutes of moderate activity a week and strength work on at least 2 days.",
+      "La OMS recomienda de 150 a 300 minutos de actividad moderada por semana y fuerza al menos 2 días.",
+    ],
+  "Mesmo com foco em cardio, o plano mantém dois dias de força quando você escolhe musculação.":
+    [
+      "Even with a cardio focus, the plan keeps two strength days when you choose lifting.",
+      "Aun con foco en cardio, el plan mantiene dos días de fuerza cuando eliges pesas.",
+    ],
+  "Alongamento e mobilidade": [
+    "Stretching and mobility",
+    "Estiramiento y movilidad",
+  ],
+  "Alongar 2 a 3 vezes por semana, segurando de 10 a 30 segundos, melhora a amplitude de movimento.":
+    [
+      "Stretching 2 to 3 times a week, holding 10 to 30 seconds, improves range of motion.",
+      "Estirar de 2 a 3 veces por semana, manteniendo de 10 a 30 segundos, mejora la amplitud de movimiento.",
+    ],
+  "A mobilidade entra no fim dos treinos, com posições de 20 a 30 segundos.": [
+    "Mobility comes at the end of workouts, with 20 to 30 second holds.",
+    "La movilidad va al final de los entrenos, con posiciones de 20 a 30 segundos.",
+  ],
 };
 
 export function contentText(locale: Locale, source: string): string {
@@ -134,10 +217,18 @@ export function contentText(locale: Locale, source: string): string {
   return texts[source]?.[locale === "en" ? 0 : 1] ?? source;
 }
 
-/** Generated plan names join split focuses with " / ". */
+/**
+ * Generated plan names join split focuses with " / " and extra modalities
+ * with " + " (e.g. "Superior / Inferior + Cardio").
+ */
 export function planName(locale: Locale, source: string): string {
   return source
-    .split(" / ")
-    .map((part) => contentText(locale, part))
-    .join(" / ");
+    .split(" + ")
+    .map((group) =>
+      group
+        .split(" / ")
+        .map((part) => contentText(locale, part))
+        .join(" / "),
+    )
+    .join(" + ");
 }

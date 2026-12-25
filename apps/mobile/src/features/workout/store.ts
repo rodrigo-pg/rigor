@@ -1,4 +1,5 @@
 import { applyCommand, estimateDuration, fitDuration } from "@rigor/domain";
+import { blockMinutes } from "@rigor/domain/hybrid";
 import type {
   Command,
   OnboardingInput,
@@ -58,13 +59,15 @@ export function adjusted(
   duration?: number,
   inventory: readonly number[] = [],
 ): TrainingDay {
+  // Lifting fits the time left after cardio and mobility blocks.
+  const extra = blockMinutes(day);
   const exercises = duration
-    ? fitDuration(day.exercises, duration, inventory)
+    ? fitDuration(day.exercises, Math.max(15, duration - extra), inventory)
     : day.exercises;
   return {
     ...day,
     exercises,
-    durationMin: estimateDuration(exercises, inventory),
+    durationMin: estimateDuration(exercises, inventory) + extra,
   };
 }
 export function command(
@@ -99,6 +102,10 @@ export function command(
     },
     history,
   });
+}
+/** First cardio/mobility block not logged yet (done after lifting). */
+export function nextBlock(session: Session) {
+  return session.day.blocks?.find((block) => !session.blockLogs?.[block.id]);
 }
 export function nextExercise(session: Session) {
   return session.day.exercises.find(

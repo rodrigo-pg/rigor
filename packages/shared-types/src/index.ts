@@ -43,6 +43,43 @@ export const triggers = [
   "hinge",
 ] as const;
 export const efforts = ["easy", "ideal", "hard"] as const;
+/** Training modalities a person can combine (hybrid athlete). */
+export const modalities = [
+  "strength",
+  "calisthenics",
+  "cardio",
+  "mobility",
+] as const;
+export type Modality = (typeof modalities)[number];
+export const cardioTypes = ["run", "bike", "swim", "row", "walk"] as const;
+export type CardioType = (typeof cardioTypes)[number];
+/** Non-lifting part of a training day. */
+export type Block =
+  | {
+      id: string;
+      kind: "cardio";
+      cardio: CardioType;
+      intensity: "easy" | "intervals";
+      minutes: number;
+      /** Intervals: rounds of work/rest seconds, after warm-up. */
+      rounds?: number;
+      workSec?: number;
+      restSec?: number;
+      ruleId?:
+        | "first_session"
+        | "progressing"
+        | "holding"
+        | "easing"
+        | "deload_week";
+    }
+  | {
+      id: string;
+      kind: "mobility";
+      minutes: number;
+      /** Ids from the mobility library. */
+      items: string[];
+    };
+export type BlockLog = { minutes: number; rpe: number; distanceKm?: number };
 export type Equipment = (typeof equipment)[number];
 export type StackValues = Partial<Record<Equipment, number[]>>;
 export type Effort = (typeof efforts)[number];
@@ -71,6 +108,10 @@ export interface OnboardingInput {
   stacks?: StackValues;
   injuries: Injury[];
   lifts: Partial<Record<Lift, { loadKg: number; reps: number }>>;
+  /** Hybrid routine; unset = lifting only (original behavior). */
+  modalities?: Modality[];
+  priority?: Modality;
+  cardio?: CardioType;
 }
 export type Exercise = {
   id: string;
@@ -110,6 +151,8 @@ export type TrainingDay = {
   weekday: number;
   exercises: Prescription[];
   durationMin: number;
+  /** Cardio and mobility parts, done after the lifting part. */
+  blocks?: Block[];
 };
 export type Program = {
   name: string;
@@ -133,6 +176,13 @@ export type Command = { clientId: string; occurredAt: string } & (
   | { type: "set_effort"; exerciseId: string; effort: Effort }
   | { type: "swap_exercise"; exerciseId: string; replacementId: string }
   | { type: "report_pain"; exerciseId: string }
+  | {
+      type: "log_block";
+      blockId: string;
+      minutes: number;
+      rpe: number;
+      distanceKm?: number;
+    }
   | { type: "complete" }
   | { type: "abandon" }
 );
@@ -145,6 +195,7 @@ export type Session = {
   pain: string[];
   skipped?: string[];
   extraSets?: Record<string, number>;
+  blockLogs?: Record<string, BlockLog>;
   completedAt?: string;
   gymId?: string;
   abandonedAt?: string;

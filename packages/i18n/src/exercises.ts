@@ -316,6 +316,38 @@ const names: Readonly<Record<string, readonly [string, string]>> = {
   "ab-wheel-barbell": ["Barbell rollout", "Deslizamiento abdominal con barra"],
   "mountain-climber": ["Mountain climber", "Escalador"],
   "hollow-hold": ["Hollow body hold", "Posición hueca isométrica"],
+  // Mobility library
+  "hip-flexor-stretch": [
+    "Hip flexor stretch",
+    "Estiramiento del flexor de cadera",
+  ],
+  "hamstring-stretch": ["Hamstring stretch", "Estiramiento de isquiotibiales"],
+  "calf-stretch": ["Wall calf stretch", "Estiramiento de gemelo en la pared"],
+  "figure-four": [
+    "Figure-four glute stretch",
+    "Estiramiento de glúteo en figura 4",
+  ],
+  "deep-squat-hold": ["Deep squat hold", "Sentadilla profunda sostenida"],
+  "quad-stretch": [
+    "Standing quad stretch",
+    "Estiramiento de cuádriceps de pie",
+  ],
+  "doorway-chest": [
+    "Doorway chest stretch",
+    "Estiramiento de pecho en el marco",
+  ],
+  "lat-stretch": ["Lat stretch", "Estiramiento de dorsal"],
+  "cross-body-shoulder": [
+    "Cross-body shoulder stretch",
+    "Estiramiento de hombro cruzado",
+  ],
+  "triceps-stretch": ["Triceps stretch", "Estiramiento de tríceps"],
+  "thoracic-rotation": [
+    "Thoracic rotation on the floor",
+    "Rotación torácica en el suelo",
+  ],
+  "cat-cow": ["Cat-cow", "Gato-vaca"],
+  "childs-pose": ["Child's pose", "Postura del niño"],
 };
 
 const muscles: Readonly<Record<string, readonly [string, string]>> = {

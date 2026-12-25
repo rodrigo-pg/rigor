@@ -1,7 +1,9 @@
 import {
+  cardioTypes,
   equipment,
   experiences,
   goals,
+  modalities,
   presets,
   regions,
   triggers,
@@ -66,6 +68,15 @@ export const onboardingBody = t.Object({
     deadlift: t.Optional(lift),
   }),
   healthConsent: t.Optional(t.Literal("v1")),
+  modalities: t.Optional(
+    t.Array(literals(modalities), {
+      minItems: 1,
+      maxItems: modalities.length,
+      uniqueItems: true,
+    }),
+  ),
+  priority: t.Optional(literals(modalities)),
+  cardio: t.Optional(literals(cardioTypes)),
 });
 export const startBody = t.Object({
   clientId,
@@ -108,6 +119,18 @@ export const commandBody = t.Object({
         type: t.Literal("delete_set"),
         exerciseId: exId,
         set: t.Integer({ minimum: 1, maximum: 20 }),
+      }),
+      t.Object({
+        ...commandBase,
+        type: t.Literal("log_block"),
+        blockId: t.String({
+          minLength: 1,
+          maxLength: 40,
+          pattern: "^[a-z0-9-]+$",
+        }),
+        minutes: t.Integer({ minimum: 1, maximum: 300 }),
+        rpe: t.Integer({ minimum: 1, maximum: 10 }),
+        distanceKm: t.Optional(t.Number({ exclusiveMinimum: 0, maximum: 300 })),
       }),
       t.Object({ ...commandBase, type: t.Literal("complete") }),
       t.Object({ ...commandBase, type: t.Literal("abandon") }),

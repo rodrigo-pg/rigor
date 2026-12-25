@@ -750,6 +750,103 @@ const steps: Readonly<Record<string, readonly [string, string]>> = {
     "Keep your lower back on the floor with your arms and legs extended.",
     "Mantén la zona lumbar en el suelo con los brazos y las piernas extendidos.",
   ],
+  // Mobility library
+  "Ajoelhe com um pé à frente e contraia o glúteo da perna de trás.": [
+    "Kneel with one foot forward and squeeze the glute of the back leg.",
+    "Arrodíllate con un pie adelante y contrae el glúteo de la pierna de atrás.",
+  ],
+  "Leve o quadril à frente sem arquear a lombar.": [
+    "Move your hips forward without arching your lower back.",
+    "Lleva la cadera hacia delante sin arquear la zona lumbar.",
+  ],
+  "Apoie o calcanhar num degrau baixo com o joelho quase estendido.": [
+    "Rest your heel on a low step with the knee almost straight.",
+    "Apoya el talón en un escalón bajo con la rodilla casi estirada.",
+  ],
+  "Incline o tronco à frente com a coluna reta.": [
+    "Lean your torso forward with a straight spine.",
+    "Inclina el tronco hacia delante con la espalda recta.",
+  ],
+  "Apoie as mãos na parede com uma perna estendida atrás.": [
+    "Put your hands on the wall with one leg straight behind you.",
+    "Apoya las manos en la pared con una pierna estirada atrás.",
+  ],
+  "Mantenha o calcanhar no chão e leve o joelho da frente à parede.": [
+    "Keep the heel down and move the front knee toward the wall.",
+    "Mantén el talón en el suelo y lleva la rodilla de delante hacia la pared.",
+  ],
+  "Deitado, cruze o tornozelo sobre o joelho oposto.": [
+    "Lying down, cross your ankle over the opposite knee.",
+    "Tumbado, cruza el tobillo sobre la rodilla contraria.",
+  ],
+  "Puxe a coxa de baixo em direção ao peito.": [
+    "Pull the bottom thigh toward your chest.",
+    "Lleva el muslo de abajo hacia el pecho.",
+  ],
+  "Desça no agachamento mais fundo que conseguir com os calcanhares no chão.": [
+    "Sink into the deepest squat you can with your heels down.",
+    "Baja a la sentadilla más profunda que puedas con los talones en el suelo.",
+  ],
+  "Use os cotovelos para abrir os joelhos e respire devagar.": [
+    "Use your elbows to push the knees out and breathe slowly.",
+    "Usa los codos para abrir las rodillas y respira despacio.",
+  ],
+  "Em pé, segure o tornozelo atrás do corpo.": [
+    "Standing, hold your ankle behind your body.",
+    "De pie, sujeta el tobillo detrás del cuerpo.",
+  ],
+  "Joelhos juntos e quadril levemente à frente.": [
+    "Knees together and hips slightly forward.",
+    "Rodillas juntas y cadera ligeramente adelante.",
+  ],
+  "Apoie o antebraço no batente com o cotovelo na altura do ombro.": [
+    "Place your forearm on the door frame with the elbow at shoulder height.",
+    "Apoya el antebrazo en el marco con el codo a la altura del hombro.",
+  ],
+  "Gire o tronco para o lado oposto até sentir o peito.": [
+    "Turn your torso away until you feel it in your chest.",
+    "Gira el tronco hacia el lado contrario hasta sentir el pecho.",
+  ],
+  "Segure um apoio na altura do quadril e leve o quadril para trás.": [
+    "Hold a support at hip height and push your hips back.",
+    "Sujeta un apoyo a la altura de la cadera y lleva la cadera hacia atrás.",
+  ],
+  "Deixe o braço estendido e a costela descer.": [
+    "Keep the arm straight and let your ribs drop.",
+    "Deja el brazo estirado y las costillas bajar.",
+  ],
+  "Cruze o braço à frente do peito e puxe com a outra mão.": [
+    "Bring your arm across your chest and pull with the other hand.",
+    "Cruza el brazo delante del pecho y tira con la otra mano.",
+  ],
+  "Leve a mão às costas por cima do ombro.": [
+    "Reach your hand down your back over the shoulder.",
+    "Lleva la mano a la espalda por encima del hombro.",
+  ],
+  "Empurre o cotovelo para baixo com a outra mão.": [
+    "Push the elbow down with the other hand.",
+    "Empuja el codo hacia abajo con la otra mano.",
+  ],
+  "Deitado de lado, joelhos dobrados e braços à frente.": [
+    "Lie on your side, knees bent and arms in front.",
+    "Tumbado de lado, rodillas flexionadas y brazos delante.",
+  ],
+  "Abra o braço de cima até o outro lado, acompanhando com o olhar.": [
+    "Open the top arm to the other side, following it with your eyes.",
+    "Abre el brazo de arriba hacia el otro lado, siguiéndolo con la mirada.",
+  ],
+  "Em quatro apoios, alterne arredondar e estender a coluna devagar.": [
+    "On all fours, slowly alternate rounding and arching your spine.",
+    "En cuatro apoyos, alterna redondear y extender la columna despacio.",
+  ],
+  "Sente nos calcanhares e leve os braços à frente no chão.": [
+    "Sit back on your heels and reach your arms forward on the floor.",
+    "Siéntate sobre los talones y lleva los brazos adelante en el suelo.",
+  ],
+  "Solte o peso e respire fundo.": [
+    "Let your weight sink and breathe deeply.",
+    "Suelta el peso y respira hondo.",
+  ],
 };
 
 export function exerciseStep(locale: Locale, source: string): string {

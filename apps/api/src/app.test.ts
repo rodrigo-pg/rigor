@@ -240,7 +240,7 @@ describe.skipIf(!url)("Postgres: onboarding and sync", () => {
   afterAll(async () => {
     await db?.$client.end();
   });
-  test("catalog lists the six methodology studies and returns details by slug", async () => {
+  test("catalog lists the methodology studies and returns details by slug", async () => {
     if (!db) return;
     await migrate(db, {
       migrationsFolder: new URL("../drizzle", import.meta.url).pathname,
@@ -249,7 +249,9 @@ describe.skipIf(!url)("Postgres: onboarding and sync", () => {
     const signer = await token(crypto.randomUUID(), true);
     const list = await call("/v1/catalog/methodology", signer);
     expect(list.status).toBe(200);
-    expect(((await list.json()) as { items: unknown[] }).items).toHaveLength(6);
+    expect(((await list.json()) as { items: unknown[] }).items).toHaveLength(
+      12,
+    );
     expect(
       await (await call("/v1/catalog/methodology/volume", signer)).json(),
     ).toMatchObject({ slug: "volume", doi: "10.1080/02640414.2016.1210197" });
@@ -3412,5 +3414,68 @@ describe.skipIf(!url)("Postgres: onboarding and sync", () => {
     );
     expect((await call(route, other, undefined, "DELETE")).status).toBe(200);
     expect((await call(route, other)).status).toBe(404);
+  });
+  test("hybrid plans: cardio-only days start, log blocks and complete", async () => {
+    if (!db) return;
+    await migrate(db, {
+      migrationsFolder: new URL("../drizzle", import.meta.url).pathname,
+    });
+    const call = browser(makeApp({ db, verify, production: true }));
+    const owner = await token(crypto.randomUUID());
+    expect(
+      (
+        await call("/v1/onboarding", owner, {
+          ...profile,
+          modalities: ["cardio", "unknown"],
+        })
+      ).status,
+    ).toBe(400);
+    const generated = await call("/v1/onboarding", owner, {
+      ...profile,
+      modalities: ["cardio", "mobility"],
+      priority: "cardio",
+      cardio: "bike",
+    });
+    expect(generated.status).toBe(200);
+    const id = Bun.randomUUIDv7();
+    const start = await call("/v1/training/sessions", owner, {
+      clientId: id,
+      date: "2026-11-26",
+    });
+    expect(start.status).toBe(200);
+    const session = (await start.json()) as {
+      day: {
+        exercises: unknown[];
+        blocks: { id: string; kind: string; minutes: number }[];
+      };
+    };
+    expect(session.day.exercises).toEqual([]);
+    const cardio = session.day.blocks.find((block) => block.kind === "cardio");
+    expect(cardio).toBeDefined();
+    const occurredAt = new Date().toISOString();
+    const sync = await call(`/v1/training/sessions/${id}/commands`, owner, {
+      commands: [
+        {
+          clientId: Bun.randomUUIDv7(),
+          occurredAt,
+          type: "log_block",
+          blockId: cardio?.id,
+          minutes: 40,
+          rpe: 6,
+          distanceKm: 18.5,
+        },
+        { clientId: Bun.randomUUIDv7(), occurredAt, type: "complete" },
+      ],
+    });
+    expect(sync.status).toBe(200);
+    const done = (await (
+      await call(`/v1/training/sessions/${id}`, owner)
+    ).json()) as { completedAt?: string; blockLogs?: Record<string, unknown> };
+    expect(done.completedAt).toBeDefined();
+    expect(done.blockLogs?.[cardio?.id ?? ""]).toEqual({
+      minutes: 40,
+      rpe: 6,
+      distanceKm: 18.5,
+    });
   });
 });

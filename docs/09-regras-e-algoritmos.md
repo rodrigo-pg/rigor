@@ -200,3 +200,40 @@ Proteína dividida igualmente entre refeições principais (mín. 25 g cada); pr
 
 ## 8. Execução (`form/*`)
 Limiares por exercício (ex.: agachamento — profundidade: ângulo do quadril abaixo da linha do joelho; valgo: deslocamento medial do joelho > 10% da largura do quadril; tronco: variação > 15° entre reps). Classifica cada rep em `ok`/`warn`. Nota = 100 − 8 por `warn` em reps diferentes (mín. 40). Tabela completa por exercício a ser definida com o profissional no M7.
+
+## 9. Treino híbrido (`domain/hybrid.ts`, `domain/mobility.ts`)
+
+Entrada: dias da semana, duração, modalidades marcadas (musculação, calistenia, cardio, mobilidade), prioridade e tipo de cardio. Sem modalidades (ou só musculação) → plano de musculação da §1.
+
+**Dias por tipo** (`hybridMix`):
+```
+mobilidade como prioridade e 3+ dias → 1 dia só de mobilidade
+sem musculação/calistenia → todos os dias restantes são de cardio
+prioridade cardio → força = mín(dias−1, máx(1, mín(2, ⌊dias/2⌋)))   (OMS: 2 dias de força)
+prioridade força/calistenia → 1 dia de cardio a partir de 4 dias; abaixo disso, cardio só depois da musculação
+prioridade mobilidade com 3+ dias restantes → força = restantes − 1, 1 dia de cardio
+```
+Dias de cardio e de mobilidade são espalhados de forma uniforme na semana; o resto é força.
+
+**Regras de organização** (fontes):
+- Musculação e cardio são compatíveis para massa e força máxima; a força explosiva sofre mais na mesma sessão (Schumann et al., 2022, *Sports Med*, doi 10.1007/s40279-021-01587-7).
+- Corrida interfere mais que bike; a interferência cresce com frequência e duração (Wilson et al., 2012, *J Strength Cond Res*, doi 10.1519/JSC.0b013e31823a3e2d) → cardio leve depois da musculação só nos dias de superior (ou em todos quando o cardio é prioridade ou não há dia próprio de cardio).
+- Na mesma sessão, musculação antes do cardio (Murlasits et al., 2018, *J Sports Sci*, doi 10.1080/02640414.2017.1364405).
+- ~80% do cardio leve (zona 2, "dá para conversar") e no máximo 1 sessão intervalada por semana, só com 2+ dias de cardio, nunca na véspera de dia de perna; caminhada é sempre leve (Seiler, 2010, *IJSPP*, doi 10.1123/ijspp.5.3.276).
+- Atividade semanal de referência: 150–300 min moderados e força em 2+ dias (Bull et al., 2020, *BJSM*, doi 10.1136/bjsports-2020-102955).
+- Mobilidade no fim de cada treino (8 min; 10 min quando é prioridade) e dia próprio de até 30 min; posições de 20–30 s (Garber et al., 2011, *MSSE*, doi 10.1249/MSS.0b013e318213fefb). A rotina favorece a região treinada no dia (`mobilityRoutine`).
+
+**Tempo:** cardio depois da musculação = 15 min (quando há prioridade de cardio, treino de 60+ min ou nenhum dia de cardio); a musculação usa o tempo restante (mín. 25 min). Dia de cardio = duração − mobilidade. Intervalado: 8 min de aquecimento, rounds de 1 min forte + 2 min leve (4 a 10), 5 min de volta à calma.
+
+**Calistenia:** mesmos padrões de movimento da §1, só com exercícios de peso do corpo e com barra (rack), banco ou elástico se existirem. Com musculação e calistenia, os dias de força se alternam (a prioridade fica com a metade maior).
+
+**Progressão do cardio** (`prescribeBlocks`, a partir do último registro do mesmo bloco):
+```
+esforço ≤ 6 → +10% do tempo (arredondado a 5 min; teto = +50% do plano)
+esforço ≥ 9 → −10% (piso = −30% do plano)
+7–8 → mantém o tempo registrado
+semana de recuperação → −30%
+intervalado → rounds recalculados pelo novo tempo
+```
+Registro: minutos (1–300), esforço 1–10 e distância opcional (até 300 km). Um dia sem exercícios pode ser concluído com pelo menos um bloco registrado.
+

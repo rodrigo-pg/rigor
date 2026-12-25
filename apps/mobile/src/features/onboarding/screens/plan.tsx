@@ -49,6 +49,7 @@ import {
 import { purchasesAvailable } from "../../billing/purchases";
 import { nutritionLocal } from "../../nutrition";
 import { nutritionNumber } from "../../nutrition/presentation";
+import { BlockCard } from "../../workout/screens/blocks";
 import { useGenerateProgram } from "../api";
 import { appleAvailable, googleAvailable, signInNative } from "../providers";
 import { draftProfile, onboarding, steps } from "../store";
@@ -325,10 +326,13 @@ export function ReadyPlan() {
               </Text>
             </View>
           ))
-        ) : (
+        ) : day.blocks?.length ? null : (
           <Text tone="muted">{t.noExercises}</Text>
         )}
       </Card>
+      {day.blocks?.map((block) => (
+        <BlockCard key={block.id} block={block} />
+      ))}
       {targets && diet && (
         <Card tone="iceSurface">
           <Label tone="ice">{t.dietTitle}</Label>

@@ -9,6 +9,7 @@ import type {
   Session,
 } from "@rigor/shared-types";
 import { libraryExercises } from "./exercise-library";
+import { planHybrid } from "./hybrid";
 import { roundStack, stackLoads } from "./stack";
 
 export const e1rm = (load: number, reps: number, rir = 0) =>
@@ -383,7 +384,15 @@ export function startingPrescription(
     ...(trial ? { rir: 3 } : {}),
   };
 }
+/** Builds the plan: lifting only, or the hybrid week when modalities are set. */
 export function makeProgram(input: OnboardingInput): Program {
+  const modalities = input.modalities ?? [];
+  return modalities.length &&
+    !(modalities.length === 1 && modalities[0] === "strength")
+    ? planHybrid(input, makeStrengthProgram)
+    : makeStrengthProgram(input);
+}
+export function makeStrengthProgram(input: OnboardingInput): Program {
   const beginner =
     input.experience === "new" || input.experience === "beginner";
   const week = [...new Set(input.days)]
@@ -510,9 +519,39 @@ export function applyCommand(
   if (cmd.type === "abandon")
     return { ...session, abandonedAt: cmd.occurredAt };
   if (cmd.type === "complete") {
-    if (!session.entries.length)
+    if (!session.entries.length && !Object.keys(session.blockLogs ?? {}).length)
       throw new Error("Registre pelo menos uma série.");
     return { ...session, completedAt: cmd.occurredAt };
+  }
+  if (cmd.type === "log_block") {
+    const block = session.day.blocks?.find((item) => item.id === cmd.blockId);
+    if (
+      !block ||
+      !Number.isInteger(cmd.minutes) ||
+      cmd.minutes < 1 ||
+      cmd.minutes > 300 ||
+      !Number.isInteger(cmd.rpe) ||
+      cmd.rpe < 1 ||
+      cmd.rpe > 10 ||
+      (cmd.distanceKm !== undefined &&
+        (!Number.isFinite(cmd.distanceKm) ||
+          cmd.distanceKm <= 0 ||
+          cmd.distanceKm > 300))
+    )
+      throw new Error("Registro inválido.");
+    return {
+      ...session,
+      blockLogs: {
+        ...session.blockLogs,
+        [block.id]: {
+          minutes: cmd.minutes,
+          rpe: cmd.rpe,
+          ...(cmd.distanceKm !== undefined
+            ? { distanceKm: Math.round(cmd.distanceKm * 100) / 100 }
+            : {}),
+        },
+      },
+    };
   }
   const id =
     cmd.type === "log_set" || cmd.type === "update_set"

@@ -1,14 +1,24 @@
 import { kg, plateSizes } from "@rigor/domain";
 import { defaultPace, nutritionTargets } from "@rigor/domain/nutrition";
 import { format } from "@rigor/i18n";
-import { equipment, experiences, goals, presets } from "@rigor/shared-types";
+import {
+  cardioTypes,
+  equipment,
+  experiences,
+  goals,
+  modalities,
+  presets,
+} from "@rigor/shared-types";
 import { router } from "expo-router";
 import {
   ArrowUp,
   Dumbbell,
   Heart,
+  HeartPulse,
   House,
   Lock,
+  PersonStanding,
+  StretchHorizontal,
   Target,
 } from "lucide-react-native";
 import { type ReactNode, useState } from "react";
@@ -41,8 +51,10 @@ import {
   type DietDraft,
   decimal,
   defaultMode,
+  dietSteps,
   draftProfile,
   onboarding,
+  type Step,
   steps,
 } from "../store";
 
@@ -51,6 +63,13 @@ export const goalNames = t.goals;
 export const experienceNames = t.experiences;
 export const dayNames = t.days;
 const food = copy.foodSetup;
+const h = copy.hybrid;
+const modalityIcons = {
+  strength: Dumbbell,
+  calisthenics: PersonStanding,
+  cardio: HeartPulse,
+  mobility: StretchHorizontal,
+} as const;
 const defaultDays: Record<number, number[]> = {
   2: [1, 4],
   3: [1, 3, 5],
@@ -168,7 +187,8 @@ export function Welcome() {
   );
 }
 
-export function Wizard({ index }: { index: number }) {
+export function Wizard({ step }: { step: Step }) {
+  const index = steps.indexOf(step);
   const { draft, patch, preset, mark } = onboarding();
   const [error, setError] = useState("");
   const [more, showMore] = useState(false);
@@ -186,10 +206,11 @@ export function Wizard({ index }: { index: number }) {
   const profile = draftProfile(draft);
   const targets = profile ? nutritionTargets(profile, diet) : null;
   const next = (skip = false) => {
-    if (index === 0 && !draft.goal) return setError(t.errors.goal);
-    if (index === 1 && !draft.experience) return setError(t.errors.experience);
+    if (step === "objetivo" && !draft.goal) return setError(t.errors.goal);
+    if (step === "experiencia" && !draft.experience)
+      return setError(t.errors.experience);
     if (
-      index === 2 &&
+      step === "sobre-voce" &&
       !bodySchema.safeParse({
         ...draft,
         age: decimal(draft.age),
@@ -198,9 +219,11 @@ export function Wizard({ index }: { index: number }) {
       }).success
     )
       return setError(t.errors.body);
-    if (index === 3 && draft.days.length !== draft.daysPerWeek)
+    if (step === "modalidades" && !draft.modalities?.length)
+      return setError(h.pickOne);
+    if (step === "rotina" && draft.days.length !== draft.daysPerWeek)
       return setError(format(t.errors.days, { count: draft.daysPerWeek }));
-    if (index >= 6 && skip) {
+    if (dietSteps.includes(step) && skip) {
       // Nutrition is optional: skipping goes straight to the plan.
       patch({ diet: null });
       mark(steps.length);
@@ -208,7 +231,7 @@ export function Wizard({ index }: { index: number }) {
       router.push("/gerando");
       return;
     }
-    if (index === 6) {
+    if (step === "dieta") {
       const pace =
         diet.mode === "maintain"
           ? undefined
@@ -216,14 +239,15 @@ export function Wizard({ index }: { index: number }) {
       patch({ diet: { ...diet, pace } });
       if (diet.mode === "maintain") {
         // No pace to choose when keeping the weight.
-        mark(8);
+        mark(steps.indexOf("preferencias"));
         track("onboarding_step_completed", { step: "dieta", skipped: false });
         router.push("/preferencias");
         return;
       }
     }
-    if (index === 7) patch({ diet });
-    if (index === 8 && !diet.consent) return setError(t.dietConsentRequired);
+    if (step === "ritmo") patch({ diet });
+    if (step === "preferencias" && !diet.consent)
+      return setError(t.dietConsentRequired);
     mark(index + 1);
     track("onboarding_step_completed", {
       step: steps[index] ?? "unknown",
@@ -241,8 +265,8 @@ export function Wizard({ index }: { index: number }) {
     }
   };
   let content: ReactNode;
-  switch (index) {
-    case 0:
+  switch (step) {
+    case "objetivo":
       content = goals.map((id, i) => (
         <Option
           key={id}
@@ -254,7 +278,7 @@ export function Wizard({ index }: { index: number }) {
         />
       ));
       break;
-    case 1:
+    case "experiencia":
       content = experiences.map((id, i) => (
         <Option
           key={id}
@@ -265,7 +289,7 @@ export function Wizard({ index }: { index: number }) {
         />
       ));
       break;
-    case 2:
+    case "sobre-voce":
       content = (
         <>
           <Label>{t.sex}</Label>
@@ -310,7 +334,7 @@ export function Wizard({ index }: { index: number }) {
         </>
       );
       break;
-    case 3:
+    case "rotina":
       content = (
         <>
           <Label>{t.daysPerWeek}</Label>
@@ -370,7 +394,74 @@ export function Wizard({ index }: { index: number }) {
         </>
       );
       break;
-    case 4:
+    case "modalidades": {
+      const chosen = draft.modalities ?? ["strength"];
+      const priority =
+        draft.priority && chosen.includes(draft.priority)
+          ? draft.priority
+          : chosen[0];
+      content = (
+        <>
+          {modalities.map((item) => (
+            <Option
+              key={item}
+              check
+              icon={modalityIcons[item]}
+              title={h.modalities[item]}
+              description={h.modalityHints[item]}
+              selected={chosen.includes(item)}
+              onPress={() => {
+                const next = chosen.includes(item)
+                  ? chosen.filter((value) => value !== item)
+                  : [...chosen, item];
+                patch({
+                  modalities: modalities.filter((value) =>
+                    next.includes(value),
+                  ),
+                  priority:
+                    priority && next.includes(priority) ? priority : next[0],
+                });
+              }}
+            />
+          ))}
+          {chosen.length > 1 && (
+            <>
+              <Label>{h.priority}</Label>
+              <Text size={13} tone="muted">
+                {h.priorityHint}
+              </Text>
+              <View style={chips}>
+                {chosen.map((item) => (
+                  <Chip
+                    key={item}
+                    label={h.modalities[item]}
+                    selected={priority === item}
+                    onPress={() => patch({ priority: item })}
+                  />
+                ))}
+              </View>
+            </>
+          )}
+          {chosen.includes("cardio") && (
+            <>
+              <Label>{h.cardioType}</Label>
+              <View style={chips}>
+                {cardioTypes.map((item) => (
+                  <Chip
+                    key={item}
+                    label={h.cardioTypes[item]}
+                    selected={(draft.cardio ?? "run") === item}
+                    onPress={() => patch({ cardio: item })}
+                  />
+                ))}
+              </View>
+            </>
+          )}
+        </>
+      );
+      break;
+    }
+    case "academia":
       content = (
         <>
           {presets.map((id, i) => (
@@ -396,7 +487,7 @@ export function Wizard({ index }: { index: number }) {
         </>
       );
       break;
-    case 5:
+    case "equipamentos":
       content = (
         <>
           <Label>
@@ -432,7 +523,7 @@ export function Wizard({ index }: { index: number }) {
         </>
       );
       break;
-    case 6:
+    case "dieta":
       content = (
         <>
           {(["deficit", "maintain", "surplus"] as const).map((item) => (
@@ -477,7 +568,7 @@ export function Wizard({ index }: { index: number }) {
         </>
       );
       break;
-    case 7:
+    case "ritmo":
       content =
         diet.mode !== "maintain" && profile ? (
           <>
@@ -499,7 +590,7 @@ export function Wizard({ index }: { index: number }) {
           </Card>
         );
       break;
-    default:
+    case "preferencias":
       content = (
         <>
           <Label>{food.meals}</Label>
@@ -577,7 +668,7 @@ export function Wizard({ index }: { index: number }) {
             </Text>
           )}
           <Button label={copy.continue} onPress={() => next()} />
-          {index >= 6 && (
+          {dietSteps.includes(step) && (
             <Button
               label={t.skipDiet}
               variant="ghost"

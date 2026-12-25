@@ -66,11 +66,13 @@ import {
   command,
   elapsed,
   inProgress,
+  nextBlock,
   nextExercise,
   togglePause,
   workouts,
 } from "../store";
 import { type WeekDay, weekProgress } from "../week";
+import { BlockCard, BlockStep, blockTitle } from "./blocks";
 import { ClockPill, ConfirmCancel, Pill } from "./controls";
 
 const prescribeWithRecovery: typeof prescribeDay = (
@@ -211,7 +213,7 @@ export function Today() {
             label={start.isPending ? d.preparing : d.start}
             disabled={
               start.isPending ||
-              !day.exercises.length ||
+              (!day.exercises.length && !day.blocks?.length) ||
               Boolean(active?.queue.length)
             }
             onPress={action}
@@ -287,44 +289,54 @@ export function Today() {
           />
         </>
       ) : (
-        <Card>
-          <View style={{ ...row, justifyContent: "space-between" }}>
-            <Text size={12} tone="muted">
-              {format(d.summary, {
-                exercises: day.exercises.length,
-                sets: day.exercises.reduce((sum, item) => sum + item.sets, 0),
-              })}
-            </Text>
-            <Pressable
-              accessibilityRole="button"
-              hitSlop={12}
-              onPress={() => router.push("/ajustar-treino")}
-              style={({ pressed }) => ({
-                ...row,
-                gap: 4,
-                opacity: pressed ? 0.6 : 1,
-              })}
-            >
-              <Icon glyph={SlidersHorizontal} tone="accent" size={14} />
-              <Text size={12} weight="semibold" tone="accent">
-                {format(d.adjust, { minutes: day.durationMin })}
-              </Text>
-            </Pressable>
-          </View>
-          {day.exercises.map((item) => (
-            <ListLink
-              key={item.exercise.id}
-              title={exerciseName(locale, item.exercise)}
-              subtitle={`${item.sets} × ${item.reps} · ${item.loadKg ? `${kg(item.loadKg)} kg` : d.bodyweight}`}
-              onPress={() =>
-                router.push({
-                  pathname: "/porque-carga",
-                  params: { exerciseId: item.exercise.id },
-                })
-              }
-            />
+        <>
+          {day.exercises.length > 0 && (
+            <Card>
+              <View style={{ ...row, justifyContent: "space-between" }}>
+                <Text size={12} tone="muted">
+                  {format(d.summary, {
+                    exercises: day.exercises.length,
+                    sets: day.exercises.reduce(
+                      (sum, item) => sum + item.sets,
+                      0,
+                    ),
+                  })}
+                </Text>
+                <Pressable
+                  accessibilityRole="button"
+                  hitSlop={12}
+                  onPress={() => router.push("/ajustar-treino")}
+                  style={({ pressed }) => ({
+                    ...row,
+                    gap: 4,
+                    opacity: pressed ? 0.6 : 1,
+                  })}
+                >
+                  <Icon glyph={SlidersHorizontal} tone="accent" size={14} />
+                  <Text size={12} weight="semibold" tone="accent">
+                    {format(d.adjust, { minutes: day.durationMin })}
+                  </Text>
+                </Pressable>
+              </View>
+              {day.exercises.map((item) => (
+                <ListLink
+                  key={item.exercise.id}
+                  title={exerciseName(locale, item.exercise)}
+                  subtitle={`${item.sets} × ${item.reps} · ${item.loadKg ? `${kg(item.loadKg)} kg` : d.bodyweight}`}
+                  onPress={() =>
+                    router.push({
+                      pathname: "/porque-carga",
+                      params: { exerciseId: item.exercise.id },
+                    })
+                  }
+                />
+              ))}
+            </Card>
+          )}
+          {day.blocks?.map((block) => (
+            <BlockCard key={block.id} block={block} />
           ))}
-        </Card>
+        </>
       )}
       {!resume &&
         profile?.injuries
@@ -467,6 +479,48 @@ export function Series() {
   }, []);
   if (!active || !session) return <NoWorkout />;
   if (session.abandonedAt) return <NoWorkout />;
+  const block = !item && !session.completedAt ? nextBlock(session) : undefined;
+  if (block)
+    return (
+      <BlockStep
+        key={block.id}
+        session={session}
+        block={block}
+        header={(footer, body) => (
+          <Screen
+            header={
+              <Header
+                back={() => router.replace("/hoje")}
+                right={
+                  <IconButton
+                    icon={X}
+                    label={d.cancel}
+                    onPress={() => setConfirmCancel(true)}
+                  />
+                }
+              >
+                <Text size={12} tone="muted" style={{ textAlign: "center" }}>
+                  {format(e.workout, { label: session.day.label })}
+                </Text>
+                <ClockPill
+                  seconds={elapsed(active, now)}
+                  paused={Boolean(active.pausedAt)}
+                />
+              </Header>
+            }
+            footer={footer}
+          >
+            {confirmCancel && (
+              <ConfirmCancel
+                onKeep={() => setConfirmCancel(false)}
+                onCancelled={() => router.replace("/hoje")}
+              />
+            )}
+            {body}
+          </Screen>
+        )}
+      />
+    );
   if (!item || session.completedAt)
     return (
       <Screen
@@ -478,7 +532,10 @@ export function Series() {
         footer={
           <Button
             label={session.completedAt ? e.viewSummary : e.finish}
-            disabled={!session.entries.length}
+            disabled={
+              !session.entries.length &&
+              !Object.keys(session.blockLogs ?? {}).length
+            }
             onPress={() => {
               if (!session.completedAt) command({ type: "complete" });
               go(session.id, "resumo");
@@ -1182,6 +1239,23 @@ export function Summary() {
           <Text tone="muted">{f.pendingSync}</Text>
         )}
       </Card>
+      {session.day.blocks?.map((block) => {
+        const log = session.blockLogs?.[block.id];
+        return log ? (
+          <Card key={block.id} style={row}>
+            <Text weight="semibold" style={fill}>
+              {blockTitle(block)}
+            </Text>
+            <Text size={12} tone="muted">
+              {format(copy.hybrid.logged, {
+                minutes: log.minutes,
+                rpe: log.rpe,
+              })}
+              {log.distanceKm ? ` · ${kg(log.distanceKm)} km` : ""}
+            </Text>
+          </Card>
+        ) : null;
+      })}
       {sessionRecords(session, history).map((record) => (
         <ListLink
           key={record.exercise.id}

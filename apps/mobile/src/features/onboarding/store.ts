@@ -10,12 +10,16 @@ export const steps = [
   "experiencia",
   "sobre-voce",
   "rotina",
+  "modalidades",
   "academia",
   "equipamentos",
   "dieta",
   "ritmo",
   "preferencias",
 ] as const;
+export type Step = (typeof steps)[number];
+/** Optional nutrition steps (skippable as a group). */
+export const dietSteps: readonly Step[] = ["dieta", "ritmo", "preferencias"];
 /** Diet answers from onboarding; saved to the account once it exists. */
 export type DietDraft = {
   mode: Mode;
@@ -58,6 +62,9 @@ const initial: Draft = {
   plates: plateSizes,
   injuries: [],
   lifts: {},
+  modalities: ["strength"],
+  priority: "strength",
+  cardio: "run",
 };
 type State = {
   draft: Draft;

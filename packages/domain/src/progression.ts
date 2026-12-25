@@ -1,4 +1,5 @@
 import type { Prescription, Session, TrainingDay } from "@rigor/shared-types";
+import { prescribeBlocks } from "./hybrid";
 import { plates } from "./index";
 
 function loadSteps(item: Prescription, inventory: readonly number[]) {
@@ -224,5 +225,6 @@ export function prescribeDay(
       },
     ];
   });
-  return { ...day, exercises };
+  const blocks = prescribeBlocks(day.blocks, history, deload);
+  return { ...day, exercises, ...(blocks ? { blocks } : {}) };
 }
