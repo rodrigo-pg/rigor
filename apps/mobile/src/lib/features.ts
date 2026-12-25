@@ -7,4 +7,6 @@ export const features = {
   social: false,
   /** Creator plans (Treinos › Planos): no creators published yet. */
   creatorPlans: false,
+  /** Focus mode (block distracting apps): needs Apple's Family Controls. */
+  focusMode: false,
 } as const;

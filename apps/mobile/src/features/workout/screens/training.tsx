@@ -28,6 +28,7 @@ import {
 } from "lucide-react-native";
 import { useEffect, useState } from "react";
 import { Platform, Pressable, View } from "react-native";
+import { features } from "../../../lib/features";
 import { copy, locale } from "../../../lib/i18n";
 import {
   Button,
@@ -622,11 +623,13 @@ export function Series() {
           label={e.swap}
           onPress={() => go(session.id, "trocar")}
         />
-        <Pill
-          glyph={Target}
-          label={e.focusMode}
-          onPress={() => router.push("/modo-foco")}
-        />
+        {features.focusMode && (
+          <Pill
+            glyph={Target}
+            label={e.focusMode}
+            onPress={() => router.push("/modo-foco")}
+          />
+        )}
       </View>
       <Card tone="dangerSurface">
         <View style={{ ...row, justifyContent: "space-between" }}>

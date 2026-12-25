@@ -11,7 +11,7 @@ Estados que **toda** tela com dados implementa: carregando (skeleton com as form
 - Sessão anônima com programa → `(onboarding)/plano` (precisa criar conta).
 - Registrado sem programa → onboarding autenticado (a partir de Objetivo).
 - Registrado com programa → `(tabs)/hoje`. Treino em andamento → barra fixa acima das abas, igual em todas elas (inclusive Hoje): "Voltar ao treino" em destaque e, ao lado, cancelar (com confirmação).
-- Abas: **Hoje**, **Treinos**, **Dieta**, **Progresso**, **Social**, **Perfil**. Por enquanto a aba Social fica oculta (`features.social = false` em `apps/mobile/src/lib/features.ts`); rotas e API continuam prontas. Planos de criadores (Treinos › Planos e o atalho no Perfil) também ficam ocultos (`features.creatorPlans = false`) até haver criadores.
+- Abas: **Hoje**, **Treinos**, **Dieta**, **Progresso**, **Social**, **Perfil**. Por enquanto a aba Social fica oculta (`features.social = false` em `apps/mobile/src/lib/features.ts`); rotas e API continuam prontas. Planos de criadores (Treinos › Planos e o atalho no Perfil) também ficam ocultos (`features.creatorPlans = false`) até haver criadores. O Modo foco também fica oculto (`features.focusMode = false`) até a Apple liberar o Family Controls.
 
 ---
 
