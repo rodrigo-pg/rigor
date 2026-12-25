@@ -16,4 +16,4 @@ O Rigor montava só treinos de musculação. Parte do público combina musculaç
 
 ## Consequências
 
-Plano e sessão continuam em JSON (`programs.program`, `sessions.data`), então não há migração de banco. Clientes antigos ignoram `blocks`. A API valida `log_block` e aceita sessões sem exercícios quando o dia tem blocos. Sem integração de saúde, o cardio é registrado à mão. Ficam para depois: progressão de calistenia por variação (ex.: flexão inclinada → declinada), gráficos de cardio e mobilidade e estudos adicionais (Robineau 2016, Wewege 2017, Kotarsky 2018, Afonso 2021).
+Plano e sessão continuam em JSON (`programs.program`, `sessions.data`), então não há migração de banco. Clientes antigos ignoram `blocks`. A API valida `log_block` e aceita sessões sem exercícios quando o dia tem blocos. Sem integração de saúde, o cardio é registrado à mão. A progressão de calistenia por variação, o acompanhamento semanal de cardio e mobilidade e os estudos de Robineau 2016, Wewege 2017, Behm 2016, Afonso 2021 e Kotarsky 2018 entraram na segunda entrega (`docs/09` §9). Os DOIs foram informados de memória e precisam ser conferidos antes do lançamento.

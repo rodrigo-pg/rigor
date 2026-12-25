@@ -95,6 +95,46 @@ export const methodology = [
     "10.1249/MSS.0b013e318213fefb",
     "A mobilidade entra no fim dos treinos, com posições de 20 a 30 segundos.",
   ],
+  [
+    "recuperacao",
+    "Intervalo entre treinos",
+    "Separar musculação e cardio por algumas horas ou dias reduz a interferência na força.",
+    "Robineau et al. · J Strength Cond Res, 2016",
+    "10.1519/JSC.0000000000000798",
+    "Quando dá, o cardio intenso fica em dia separado da musculação.",
+  ],
+  [
+    "hiit",
+    "Intervalado ou contínuo",
+    "Para perder gordura, treino intervalado e contínuo dão resultados parecidos.",
+    "Wewege et al. · Obes Rev, 2017",
+    "10.1111/obr.12532",
+    "Usamos os dois: a maior parte leve e contínua, com um intervalado por semana.",
+  ],
+  [
+    "alongamento-antes",
+    "Alongar antes de treinar",
+    "Alongamentos estáticos longos logo antes do treino reduzem um pouco a força; aquecimento dinâmico não tem esse efeito.",
+    "Behm et al. · Appl Physiol Nutr Metab, 2016",
+    "10.1139/apnm-2015-0235",
+    "A mobilidade fica para o fim do treino, não antes das séries pesadas.",
+  ],
+  [
+    "amplitude",
+    "Musculação e mobilidade",
+    "Musculação com amplitude completa melhora a mobilidade tanto quanto alongar.",
+    "Afonso et al. · Healthcare, 2021",
+    "10.3390/healthcare9040427",
+    "Os exercícios usam amplitude completa; a mobilidade complementa nos pontos mais rígidos.",
+  ],
+  [
+    "calistenia",
+    "Progressão na calistenia",
+    "Flexões com variações progressivamente mais difíceis geram ganhos de força parecidos com o supino.",
+    "Kotarsky et al. · J Strength Cond Res, 2018",
+    "10.1519/JSC.0000000000002345",
+    "Quando você domina uma variação, o plano passa para a próxima mais difícil.",
+  ],
 ] as const;
 
 export const methodologyStudies = methodology.map(

@@ -227,6 +227,21 @@ Dias de cardio e de mobilidade são espalhados de forma uniforme na semana; o re
 
 **Calistenia:** mesmos padrões de movimento da §1, só com exercícios de peso do corpo e com barra (rack), banco ou elástico se existirem. Com musculação e calistenia, os dias de força se alternam (a prioridade fica com a metade maior).
 
+**Progressão por variação** (`domain/calisthenics.ts`, Kotarsky et al., 2018, doi 10.1519/JSC.0000000000002345). Escadas, da mais fácil para a mais difícil:
+```
+empurrar: flexão no joelho → flexão inclinada (banco) → flexão → flexão declinada (banco) → paralelas (rack)
+puxar:    remada com elástico → remada invertida (rack + barra) → barra supinada → barra pronada (rack)
+agachar:  agachamento livre → afundo reverso → afundo → búlgaro (banco)
+quadril:  ponte → ponte unilateral → flexão nórdica
+core:     dead bug → prancha → hollow
+panturrilha: em pé → unilateral
+```
+- Todas as séries feitas, esforço não "difícil" e 15+ repetições → próxima variação que o equipamento permite, com no máx. 8 repetições (`next_variation`).
+- Abaixo da meta duas vezes seguidas → variação anterior, com as repetições do plano (`easier_variation`).
+- O slot segue a última variação registrada no histórico, se ainda for possível com o equipamento atual.
+
+**Acompanhamento** (`weeklyActivity`): minutos de cardio por semana (segunda a domingo), parte intervalada, distância e número de sessões de mobilidade nas últimas 6 semanas; a tela de Progresso compara o cardio com a referência da OMS (150 min) e a mobilidade com 2–3 vezes por semana.
+
 **Progressão do cardio** (`prescribeBlocks`, a partir do último registro do mesmo bloco):
 ```
 esforço ≤ 6 → +10% do tempo (arredondado a 5 min; teto = +50% do plano)

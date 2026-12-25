@@ -325,3 +325,62 @@ export function prescribeBlocks(
       : { ...block, minutes, ruleId };
   });
 }
+
+export type WeekActivity = {
+  start: string;
+  cardioMinutes: number;
+  intervalMinutes: number;
+  mobilitySessions: number;
+  distanceKm: number;
+};
+/**
+ * Cardio minutes (and the share done as intervals), distance and mobility
+ * sessions per week, oldest first, from completed sessions. Weeks start on
+ * Monday (UTC dates of the logs). Used by the progress charts.
+ */
+export function weeklyActivity(
+  history: readonly Session[],
+  weeks = 6,
+  now = new Date(),
+): WeekActivity[] {
+  const day = 86_400_000;
+  const today = Date.UTC(
+    now.getUTCFullYear(),
+    now.getUTCMonth(),
+    now.getUTCDate(),
+  );
+  const monday = today - ((new Date(today).getUTCDay() + 6) % 7) * day;
+  const result: WeekActivity[] = Array.from({ length: weeks }, (_, i) => ({
+    start: new Date(monday - (weeks - 1 - i) * 7 * day)
+      .toISOString()
+      .slice(0, 10),
+    cardioMinutes: 0,
+    intervalMinutes: 0,
+    mobilitySessions: 0,
+    distanceKm: 0,
+  }));
+  for (const session of history) {
+    if (!session.completedAt || !session.blockLogs) continue;
+    const index =
+      weeks -
+      1 -
+      Math.floor(
+        (monday + 7 * day - 1 - Date.parse(session.completedAt)) / (7 * day),
+      );
+    const week = result[index];
+    if (!week || Date.parse(session.completedAt) >= monday + 7 * day) continue;
+    for (const block of session.day.blocks ?? []) {
+      const log = session.blockLogs[block.id];
+      if (!log) continue;
+      if (block.kind === "mobility") week.mobilitySessions++;
+      else {
+        week.cardioMinutes += log.minutes;
+        if (block.intensity === "intervals")
+          week.intervalMinutes += log.minutes;
+        week.distanceKm =
+          Math.round((week.distanceKm + (log.distanceKm ?? 0)) * 10) / 10;
+      }
+    }
+  }
+  return result;
+}

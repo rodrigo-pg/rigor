@@ -10,6 +10,7 @@ import {
   intervalRounds,
   prescribeBlocks,
   spread,
+  weeklyActivity,
 } from "./hybrid";
 import { applyCommand, makeProgram } from "./index";
 import { itemSeconds, mobilityLibrary, mobilityRoutine } from "./mobility";
@@ -309,5 +310,76 @@ describe("blocks", () => {
     expect(new Set(mobilityLibrary.map((item) => item.id)).size).toBe(
       mobilityLibrary.length,
     );
+  });
+});
+
+describe("weeklyActivity", () => {
+  const blocks = [
+    {
+      id: "c",
+      kind: "cardio" as const,
+      cardio: "run" as const,
+      intensity: "easy" as const,
+      minutes: 30,
+    },
+    {
+      id: "i",
+      kind: "cardio" as const,
+      cardio: "run" as const,
+      intensity: "intervals" as const,
+      minutes: 30,
+    },
+    { id: "m", kind: "mobility" as const, minutes: 8, items: [] },
+  ];
+  const at = (completedAt: string, logs: Session["blockLogs"]) =>
+    ({
+      id: completedAt,
+      startedAt: completedAt,
+      completedAt,
+      day: {
+        label: "A",
+        focus: "Cardio leve",
+        weekday: 1,
+        exercises: [],
+        durationMin: 30,
+        blocks,
+      },
+      entries: [],
+      efforts: {},
+      pain: [],
+      blockLogs: logs,
+    }) as Session;
+  test("sums minutes, intervals, distance and mobility per Monday week", () => {
+    const now = new Date("2026-12-10T12:00:00Z"); // Thursday
+    const weeks = weeklyActivity(
+      [
+        at("2026-12-08T10:00:00Z", {
+          c: { minutes: 40, rpe: 5, distanceKm: 7.25 },
+          m: { minutes: 8, rpe: 3 },
+        }),
+        at("2026-12-09T10:00:00Z", { i: { minutes: 30, rpe: 8 } }),
+        at("2026-12-02T10:00:00Z", { c: { minutes: 20, rpe: 5 } }),
+        at("2026-12-20T10:00:00Z", { c: { minutes: 99, rpe: 5 } }),
+        at("2025-01-01T10:00:00Z", { c: { minutes: 99, rpe: 5 } }),
+        { ...at("2026-12-08T10:00:00Z", {}), completedAt: undefined },
+        { ...at("2026-12-08T10:00:00Z", {}), blockLogs: undefined },
+      ],
+      3,
+      now,
+    );
+    expect(weeks.map((week) => week.start)).toEqual([
+      "2026-11-23",
+      "2026-11-30",
+      "2026-12-07",
+    ]);
+    expect(weeks[2]).toEqual({
+      start: "2026-12-07",
+      cardioMinutes: 70,
+      intervalMinutes: 30,
+      mobilitySessions: 1,
+      distanceKm: 7.3,
+    });
+    expect(weeks[1]?.cardioMinutes).toBe(20);
+    expect(weeks[0]?.cardioMinutes).toBe(0);
   });
 });

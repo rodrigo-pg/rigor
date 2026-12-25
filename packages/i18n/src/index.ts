@@ -859,6 +859,10 @@ export const ptBR = {
         "O menor salto disponível é grande. Antes de subir o peso, vamos acrescentar uma repetição.",
       progressing_reps:
         "Você completou as séries com margem. Vamos acrescentar uma repetição.",
+      next_variation:
+        "Você dominou a variação atual. Passamos para uma versão mais difícil, com menos repetições.",
+      easier_variation:
+        "Você ficou abaixo da meta duas vezes. Voltamos para uma variação mais fácil para retomar a progressão.",
       deload_week:
         "Reduzimos carga e séries nesta semana para recuperar antes do próximo bloco.",
     },
@@ -959,7 +963,7 @@ export const ptBR = {
     gyms: "Academias e equipamentos",
     health: "Saúde e dispositivos",
     methodology: "Nossa metodologia",
-    studies: "12 estudos",
+    studies: "17 estudos",
     injuries: "Lesões e restrições",
     injuryCheckIn: "Check-in de lesão",
     units: "Unidade de carga: kg.",
@@ -1051,6 +1055,15 @@ export const ptBR = {
     totals: "{workouts} treinos concluídos · {kg} kg de volume total",
     strength: "Força",
     strengthHint: "Histórico de cargas registradas",
+    activityTitle: "Cardio e mobilidade",
+    cardioWeek: "Esta semana: {minutes} min de cardio",
+    cardioGoal: "Referência da OMS: 150 a 300 min por semana.",
+    intervalShare: "{percent}% intervalado",
+    distanceWeek: "{km} km",
+    mobilityWeek: "Mobilidade nesta semana: {count} (2 a 3 é o recomendado)",
+    activityEmpty:
+      "Registre cardio ou mobilidade no treino para ver sua semana.",
+    weeksAgo: "Últimas 6 semanas",
     strengthChart: "Força estimada (1RM)",
     strengthEmpty: "Conclua treinos para ver a evolução da sua força.",
     weightChart: "Peso corporal",
@@ -2311,6 +2324,10 @@ export const en: Copy = {
         "The smallest available jump is large. Before adding weight, we'll add a rep.",
       progressing_reps:
         "You completed the sets with room to spare. We'll add a rep.",
+      next_variation:
+        "You've mastered this variation. We moved you to a harder version with fewer reps.",
+      easier_variation:
+        "You were below target twice. We moved to an easier variation to restart the progression.",
       deload_week:
         "We cut load and sets this week to recover before the next block.",
     },
@@ -2409,7 +2426,7 @@ export const en: Copy = {
     gyms: "Gyms and equipment",
     health: "Health and devices",
     methodology: "Our method",
-    studies: "12 studies",
+    studies: "17 studies",
     injuries: "Injuries and restrictions",
     injuryCheckIn: "Injury check-in",
     units: "Load unit: kg.",
@@ -2500,6 +2517,14 @@ export const en: Copy = {
     totals: "{workouts} workouts completed · {kg} kg total volume",
     strength: "Strength",
     strengthHint: "History of logged loads",
+    activityTitle: "Cardio and mobility",
+    cardioWeek: "This week: {minutes} min of cardio",
+    cardioGoal: "WHO reference: 150 to 300 min per week.",
+    intervalShare: "{percent}% intervals",
+    distanceWeek: "{km} km",
+    mobilityWeek: "Mobility this week: {count} (2 to 3 is recommended)",
+    activityEmpty: "Log cardio or mobility in your workouts to see your week.",
+    weeksAgo: "Last 6 weeks",
     strengthChart: "Estimated strength (1RM)",
     strengthEmpty: "Finish workouts to see how your strength evolves.",
     weightChart: "Body weight",
@@ -3765,6 +3790,10 @@ export const es: Copy = {
         "El menor salto disponible es grande. Antes de subir el peso, agregaremos una repetición.",
       progressing_reps:
         "Completaste las series con margen. Agregaremos una repetición.",
+      next_variation:
+        "Dominaste la variación actual. Pasamos a una versión más difícil, con menos repeticiones.",
+      easier_variation:
+        "Quedaste por debajo de la meta dos veces. Volvimos a una variación más fácil para retomar la progresión.",
       deload_week:
         "Esta semana bajamos carga y series para recuperarte antes del próximo bloque.",
     },
@@ -3866,7 +3895,7 @@ export const es: Copy = {
     gyms: "Gimnasios y equipamiento",
     health: "Salud y dispositivos",
     methodology: "Nuestro método",
-    studies: "12 estudios",
+    studies: "17 estudios",
     injuries: "Lesiones y restricciones",
     injuryCheckIn: "Seguimiento de lesión",
     units: "Unidad de carga: kg.",
@@ -3957,6 +3986,15 @@ export const es: Copy = {
     totals: "{workouts} entrenos completados · {kg} kg de volumen total",
     strength: "Fuerza",
     strengthHint: "Historial de cargas registradas",
+    activityTitle: "Cardio y movilidad",
+    cardioWeek: "Esta semana: {minutes} min de cardio",
+    cardioGoal: "Referencia de la OMS: de 150 a 300 min por semana.",
+    intervalShare: "{percent}% por intervalos",
+    distanceWeek: "{km} km",
+    mobilityWeek: "Movilidad esta semana: {count} (de 2 a 3 es lo recomendado)",
+    activityEmpty:
+      "Registra cardio o movilidad en tus entrenos para ver tu semana.",
+    weeksAgo: "Últimas 6 semanas",
     strengthChart: "Fuerza estimada (1RM)",
     strengthEmpty: "Completa entrenos para ver la evolución de tu fuerza.",
     weightChart: "Peso corporal",

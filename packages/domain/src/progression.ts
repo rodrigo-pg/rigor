@@ -1,6 +1,12 @@
-import type { Prescription, Session, TrainingDay } from "@rigor/shared-types";
+import type {
+  Equipment,
+  Prescription,
+  Session,
+  TrainingDay,
+} from "@rigor/shared-types";
+import { currentVariation, masteryReps, stepVariation } from "./calisthenics";
 import { prescribeBlocks } from "./hybrid";
-import { plates } from "./index";
+import { exercises as catalog, plates } from "./index";
 
 function loadSteps(item: Prescription, inventory: readonly number[]) {
   if (item.exercise.loadKind === "stack" && item.stackKg?.length)
@@ -75,8 +81,11 @@ export function prescribeDay(
   history: readonly Session[],
   inventory: readonly number[],
   deload = false,
+  /** Equipment available; unlocks body-weight variations that need it. */
+  equipment?: readonly Equipment[],
 ): TrainingDay {
-  const exercises = day.exercises.flatMap((base) => {
+  const exercises = day.exercises.flatMap((planned) => {
+    const base = currentVariation(planned, history, catalog, equipment);
     const id = base.exercise.id;
     const previous = history.filter(
       (session) =>
@@ -133,6 +142,19 @@ export function prescribeDay(
     if (!all) {
       if (prior.ruleId !== "missed_once")
         return [{ ...current, ruleId: "missed_once" as const }];
+      const easier =
+        base.exercise.loadKind === "body"
+          ? stepVariation(base.exercise, -1, catalog, equipment)
+          : undefined;
+      if (easier)
+        return [
+          {
+            ...current,
+            exercise: easier,
+            reps: base.reps,
+            ruleId: "easier_variation" as const,
+          },
+        ];
       const target = loadKg * 0.95;
       return [
         {
@@ -178,6 +200,19 @@ export function prescribeDay(
     }
     if (!effort || effort === "hard")
       return [{ ...current, ruleId: "hit_target_hard" as const }];
+    const harder =
+      base.exercise.loadKind === "body" && achieved >= masteryReps
+        ? stepVariation(base.exercise, 1, catalog, equipment)
+        : undefined;
+    if (harder)
+      return [
+        {
+          ...current,
+          exercise: harder,
+          reps: Math.min(base.reps, 8),
+          ruleId: "next_variation" as const,
+        },
+      ];
     if (ranged && achieved < ceiling) {
       return [
         {

@@ -62,14 +62,21 @@ async function prescription(db: Db | Tx, userId: string) {
   const inventory = plan.profile.plates;
   const history = recent.map((row) => row.data);
   const draft = adjustForRecovery(
-    prescribeDay(day, history, inventory, week === plan.program.deloadWeek),
+    prescribeDay(
+      day,
+      history,
+      inventory,
+      week === plan.program.deloadWeek,
+      plan.profile.equipment,
+    ),
     history,
     Date.now(),
   );
   return {
     day: {
       ...draft,
-      durationMin: estimateDuration(draft.exercises, inventory),
+      durationMin:
+        estimateDuration(draft.exercises, inventory) + blockMinutes(draft),
     },
     position,
     week,

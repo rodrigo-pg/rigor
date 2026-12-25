@@ -143,6 +143,8 @@ export type Prescription = {
     | "missed_twice"
     | "jump_too_large"
     | "progressing_reps"
+    | "next_variation"
+    | "easier_variation"
     | "deload_week";
 };
 export type TrainingDay = {

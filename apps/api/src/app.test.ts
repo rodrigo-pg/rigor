@@ -250,7 +250,7 @@ describe.skipIf(!url)("Postgres: onboarding and sync", () => {
     const list = await call("/v1/catalog/methodology", signer);
     expect(list.status).toBe(200);
     expect(((await list.json()) as { items: unknown[] }).items).toHaveLength(
-      12,
+      17,
     );
     expect(
       await (await call("/v1/catalog/methodology/volume", signer)).json(),

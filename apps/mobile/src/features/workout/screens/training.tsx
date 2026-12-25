@@ -80,9 +80,10 @@ const prescribeWithRecovery: typeof prescribeDay = (
   history,
   inventory,
   deload,
+  equipment,
 ) =>
   adjustForRecovery(
-    prescribeDay(day, history, inventory, deload),
+    prescribeDay(day, history, inventory, deload, equipment),
     history,
     Date.now(),
   );
@@ -170,6 +171,7 @@ export function Today() {
       history,
       profile?.plates ?? [],
       programWeek === program?.deloadWeek,
+      profile?.equipment,
     );
   const day = raw && adjusted(raw, duration, profile?.plates);
   const resume = active && inProgress(active) ? active : undefined;
@@ -390,6 +392,7 @@ export function Adjust() {
       history,
       profile?.plates ?? [],
       week === program?.deloadWeek,
+      profile?.equipment,
     );
   const preview = day && adjusted(day, minutes, profile?.plates);
   return (
@@ -975,6 +978,8 @@ export function EffortScreen() {
             ...history.filter((previous) => previous.id !== session.id),
           ],
           active.profile.plates,
+          false,
+          active.profile.equipment,
         ).exercises[0]
       : undefined;
   const finish = () => {
@@ -1334,6 +1339,7 @@ export function Rationale() {
           history,
           profile?.plates ?? [],
           week === program?.deloadWeek,
+          profile?.equipment,
         )
   )?.exercises.find((entry) => entry.exercise.id === exerciseId);
   return (

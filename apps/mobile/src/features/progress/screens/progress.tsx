@@ -1,4 +1,5 @@
 import { exercises, kg } from "@rigor/domain";
+import { weeklyActivity } from "@rigor/domain/hybrid";
 import { monthKey } from "@rigor/domain/recap";
 import { strengthTrend, trackedExercises } from "@rigor/domain/records";
 import { exerciseName, format } from "@rigor/i18n";
@@ -92,6 +93,62 @@ function StrengthChart() {
         </>
       ) : (
         <Text tone="muted">{t.strengthEmpty}</Text>
+      )}
+    </Card>
+  );
+}
+/** Weekly cardio minutes (bars) and mobility sessions, for hybrid plans. */
+function ActivityCard() {
+  const history = workouts((s) => s.history);
+  const modalities = onboarding((s) => s.profile?.modalities ?? []);
+  const weeks = weeklyActivity(history, 6);
+  const current = weeks.at(-1);
+  const any = weeks.some(
+    (week) => week.cardioMinutes > 0 || week.mobilitySessions > 0,
+  );
+  if (
+    !any &&
+    !modalities.includes("cardio") &&
+    !modalities.includes("mobility")
+  )
+    return null;
+  return (
+    <Card>
+      <View style={{ ...row, justifyContent: "space-between" }}>
+        <Label>{t.activityTitle}</Label>
+        <Text size={12} tone="muted">
+          {t.weeksAgo}
+        </Text>
+      </View>
+      {any && current ? (
+        <>
+          <Bars values={weeks.map((week) => week.cardioMinutes)} />
+          <Text weight="semibold">
+            {format(t.cardioWeek, { minutes: current.cardioMinutes })}
+            {current.distanceKm > 0
+              ? ` · ${format(t.distanceWeek, { km: kg(current.distanceKm) })}`
+              : ""}
+            {current.intervalMinutes > 0
+              ? ` · ${format(t.intervalShare, {
+                  percent: Math.round(
+                    (current.intervalMinutes / current.cardioMinutes) * 100,
+                  ),
+                })}`
+              : ""}
+          </Text>
+          <ProgressBar
+            progress={current.cardioMinutes / 150}
+            tone={current.cardioMinutes >= 150 ? "success" : "primary"}
+          />
+          <Text size={12} tone="muted">
+            {t.cardioGoal}
+          </Text>
+          <Text size={13}>
+            {format(t.mobilityWeek, { count: current.mobilitySessions })}
+          </Text>
+        </>
+      ) : (
+        <Text tone="muted">{t.activityEmpty}</Text>
       )}
     </Card>
   );
@@ -228,6 +285,7 @@ export function Progress() {
         )}
       </Card>
       <StrengthChart />
+      <ActivityCard />
       <WeightChart />
       <Card>
         <ListLink

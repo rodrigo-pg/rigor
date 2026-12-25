@@ -210,6 +210,68 @@ const texts: Record<string, readonly [en: string, es: string]> = {
     "Mobility comes at the end of workouts, with 20 to 30 second holds.",
     "La movilidad va al final de los entrenos, con posiciones de 20 a 30 segundos.",
   ],
+  "Intervalo entre treinos": [
+    "Time between sessions",
+    "Intervalo entre entrenos",
+  ],
+  "Separar musculação e cardio por algumas horas ou dias reduz a interferência na força.":
+    [
+      "Separating lifting and cardio by a few hours or days reduces the interference with strength.",
+      "Separar pesas y cardio por algunas horas o días reduce la interferencia en la fuerza.",
+    ],
+  "Quando dá, o cardio intenso fica em dia separado da musculação.": [
+    "When possible, hard cardio goes on a different day from lifting.",
+    "Cuando es posible, el cardio intenso va en un día distinto de las pesas.",
+  ],
+  "Intervalado ou contínuo": ["Intervals or steady", "Intervalos o continuo"],
+  "Para perder gordura, treino intervalado e contínuo dão resultados parecidos.":
+    [
+      "For fat loss, interval and steady training give similar results.",
+      "Para perder grasa, el entreno por intervalos y el continuo dan resultados parecidos.",
+    ],
+  "Usamos os dois: a maior parte leve e contínua, com um intervalado por semana.":
+    [
+      "We use both: mostly easy and steady, with one interval session a week.",
+      "Usamos ambos: la mayor parte suave y continua, con una sesión por intervalos a la semana.",
+    ],
+  "Alongar antes de treinar": [
+    "Stretching before training",
+    "Estirar antes de entrenar",
+  ],
+  "Alongamentos estáticos longos logo antes do treino reduzem um pouco a força; aquecimento dinâmico não tem esse efeito.":
+    [
+      "Long static stretches right before training slightly reduce strength; a dynamic warm-up doesn't.",
+      "Los estiramientos estáticos largos justo antes de entrenar reducen un poco la fuerza; el calentamiento dinámico no.",
+    ],
+  "A mobilidade fica para o fim do treino, não antes das séries pesadas.": [
+    "Mobility comes at the end of the workout, not before heavy sets.",
+    "La movilidad va al final del entreno, no antes de las series pesadas.",
+  ],
+  "Musculação e mobilidade": ["Lifting and mobility", "Pesas y movilidad"],
+  "Musculação com amplitude completa melhora a mobilidade tanto quanto alongar.":
+    [
+      "Full range of motion lifting improves mobility as much as stretching.",
+      "Las pesas con amplitud completa mejoran la movilidad tanto como estirar.",
+    ],
+  "Os exercícios usam amplitude completa; a mobilidade complementa nos pontos mais rígidos.":
+    [
+      "Exercises use full range of motion; mobility work covers the stiffest spots.",
+      "Los ejercicios usan amplitud completa; la movilidad complementa los puntos más rígidos.",
+    ],
+  "Progressão na calistenia": [
+    "Calisthenics progression",
+    "Progresión en calistenia",
+  ],
+  "Flexões com variações progressivamente mais difíceis geram ganhos de força parecidos com o supino.":
+    [
+      "Push-ups with progressively harder variations build strength similar to the bench press.",
+      "Las flexiones con variaciones cada vez más difíciles generan ganancias de fuerza parecidas al press de banca.",
+    ],
+  "Quando você domina uma variação, o plano passa para a próxima mais difícil.":
+    [
+      "When you master a variation, the plan moves you to the next, harder one.",
+      "Cuando dominas una variación, el plan pasa a la siguiente, más difícil.",
+    ],
 };
 
 export function contentText(locale: Locale, source: string): string {
