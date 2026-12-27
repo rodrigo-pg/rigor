@@ -1405,7 +1405,7 @@ export function Rationale() {
 }
 export function PlateCalculator() {
   const { load } = useLocalSearchParams<{ load: string }>();
-  const inventory = onboarding((s) => s.profile?.plates ?? []);
+  const inventory = onboarding((s) => s.profile?.plates) ?? [];
   const [bar, setBar] = useState(20);
   const target = Number(load);
   const result = plates(Number.isFinite(target) ? target : bar, inventory, bar);

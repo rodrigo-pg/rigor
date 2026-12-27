@@ -13,6 +13,7 @@ import { useState } from "react";
 import { Pressable, View } from "react-native";
 import { copy, locale } from "../../../lib/i18n";
 import {
+  AddButton,
   Button,
   Card,
   Chip,
@@ -22,7 +23,6 @@ import {
   Header,
   Icon,
   Label,
-  PillButton,
   row,
   Screen,
   Text,
@@ -49,9 +49,9 @@ export function SupplementsCard() {
         <View style={fill}>
           <Label>{s.title}</Label>
         </View>
-        <PillButton
+        {/* "+" keeps the header on one line; the screen also manages. */}
+        <AddButton
           label={items.length ? s.manage : s.add}
-          tone="text"
           onPress={() => router.push("/nutricao/suplementos")}
         />
       </View>

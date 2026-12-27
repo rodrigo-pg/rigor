@@ -1,6 +1,6 @@
 import { sumMeals } from "@rigor/domain/nutrition";
 import { format } from "@rigor/i18n";
-import { useMutation } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { fetch as expoFetch } from "expo/fetch";
 import { CameraView, useCameraPermissions } from "expo-camera";
 import { File } from "expo-file-system";
@@ -27,7 +27,6 @@ import {
   row,
   Screen,
   Text,
-  Toggle,
   useColors,
 } from "../../../ui";
 import { useNutrition } from "..";
@@ -49,16 +48,31 @@ export function MealPhoto() {
     height: number;
   }>();
   const [slot, setSlot] = useState("Almoço");
-  const [consent, setConsent] = useState(false);
   const [adjust, setAdjust] = useState<Record<string, number>>({});
   const [cameraError, setCameraError] = useState("");
   const data = useNutrition();
+  const cache = useQueryClient();
+  const consents = useQuery({
+    queryKey: ["consents"],
+    enabled: backendEnabled,
+    queryFn: async () => {
+      const result = await api.v1.me.consents.get();
+      if (result.error || !result.data || !("items" in result.data))
+        throw new Error();
+      return result.data.items;
+    },
+  });
+  const allowed = Boolean(
+    consents.data?.some(
+      (item) => item.purpose === "ai_processing" && item.granted,
+    ),
+  );
   const colors = useColors();
   const pending = useRef<AbortController>(null);
   useEffect(() => () => pending.current?.abort(), []);
   const analyze = useMutation({
     mutationFn: async () => {
-      if (!image || !consent) throw new Error();
+      if (!image) throw new Error();
       const context = ImageManipulator.manipulate(image.uri);
       if (Math.max(image.width, image.height) > 1024)
         context.resize(
@@ -101,6 +115,8 @@ export function MealPhoto() {
         { fetch: { signal } },
       );
       if (queued.error || queued.status !== 202) throw new Error();
+      // The API recorded the ai_processing consent with this request.
+      if (!allowed) void cache.invalidateQueries({ queryKey: ["consents"] });
       for (let step = 0; step < 30 && !signal.aborted; step++) {
         const result = await photos({ id }).get({ fetch: { signal } });
         if (
@@ -123,7 +139,6 @@ export function MealPhoto() {
   const select = (item: { uri: string; width: number; height: number }) => {
     setImage(item);
     setOpen(false);
-    setConsent(false);
     setAdjust({});
     setCameraError("");
     analyze.reset();
@@ -313,13 +328,20 @@ export function MealPhoto() {
           )}
           {image && !analyze.isSuccess && (
             <Card>
-              <Toggle label={t.consent} value={consent} onChange={setConsent} />
-              <Text size={12} tone="muted">
-                {t.privacy}
+              {/* AI disclosure once (App Review 5.1.2 and LGPD); after the
+                  first analysis the ai_processing consent is on file. */}
+              <Text size={allowed ? 12 : 13} tone={allowed ? "muted" : "text"}>
+                {allowed ? t.privacy : t.consent}
               </Text>
               <Button
-                label={analyze.isPending ? t.analyzing : t.recognize}
-                disabled={!consent || analyze.isPending}
+                label={
+                  analyze.isPending
+                    ? t.analyzing
+                    : allowed
+                      ? t.recognize
+                      : t.allow
+                }
+                disabled={analyze.isPending}
                 onPress={() => analyze.mutate()}
               />
             </Card>

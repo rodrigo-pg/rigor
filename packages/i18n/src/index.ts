@@ -24,8 +24,10 @@ export const ptBR = {
     cameraFailed: "A câmera não abriu.",
     permission: "Permita o acesso à câmera ou use a galeria.",
     galleryOnly: "Use a galeria neste aparelho.",
-    consent: "Autorizo enviar esta foto à OpenAI para reconhecer alimentos.",
-    privacy: "A foto é processada sem EXIF e não fica anexada ao diário.",
+    consent:
+      "Só na primeira vez: a Rigor reconhece os alimentos com um parceiro de IA (OpenAI). A foto vai sem dados de localização e não fica guardada. Dá para desligar em Perfil › Conta.",
+    allow: "Permitir e reconhecer",
+    privacy: "A Rigor analisa a foto sem dados de localização e não a guarda.",
     analyzing: "Analisando…",
     recognize: "Reconhecer alimentos",
     analysisFailed:
@@ -1636,9 +1638,11 @@ export const en: Copy = {
     cameraFailed: "Couldn't open the camera.",
     permission: "Allow camera access or use your photo library.",
     galleryOnly: "Use the photo library on this device.",
-    consent: "I agree to send this photo to OpenAI to identify the foods.",
+    consent:
+      "First time only: Rigor identifies the foods with an AI partner (OpenAI). The photo is sent without location data and isn't stored. You can turn this off in Profile › Account.",
+    allow: "Allow and identify",
     privacy:
-      "The photo is processed without EXIF and isn't attached to your diary.",
+      "Rigor analyzes the photo without location data and doesn't keep it.",
     analyzing: "Analyzing…",
     recognize: "Identify foods",
     analysisFailed:
@@ -3202,8 +3206,9 @@ export const es: Copy = {
     permission: "Permite el acceso a la cámara o usa la galería.",
     galleryOnly: "Usa la galería en este dispositivo.",
     consent:
-      "Autorizo el envío de esta foto a OpenAI para identificar los alimentos.",
-    privacy: "La foto se procesa sin EXIF y no se adjunta al diario.",
+      "Solo la primera vez: Rigor identifica los alimentos con un socio de IA (OpenAI). La foto va sin datos de ubicación y no se guarda. Puedes desactivarlo en Perfil › Cuenta.",
+    allow: "Permitir e identificar",
+    privacy: "Rigor analiza la foto sin datos de ubicación y no la guarda.",
     analyzing: "Analizando…",
     recognize: "Identificar alimentos",
     analysisFailed:
