@@ -13,6 +13,7 @@ import type {
 import { libraryExercises } from "./exercise-library";
 import { intervalRounds, planHybrid } from "./hybrid";
 import { roundStack, stackLoads } from "./stack";
+import { estimatedLoad, type LoadProfile } from "./starting-load";
 
 export const e1rm = (load: number, reps: number, rir = 0) =>
   load * (1 + (reps + rir) / 30);
@@ -356,19 +357,17 @@ const patterns: Record<string, string[]> = {
 };
 export function startingPrescription(
   ex: Exercise,
-  input: Pick<OnboardingInput, "lifts" | "injuries" | "plates" | "stacks">,
+  input: Pick<OnboardingInput, "lifts" | "injuries" | "plates" | "stacks"> &
+    LoadProfile,
   slot: Pick<Prescription, "role" | "sets" | "reps" | "restSec">,
 ): Prescription {
   const baseline = Object.entries(input.lifts).find(
     ([id]) => id === ex.id,
   )?.[1];
+  const fallback = ex.loadKind === "bar" ? 20 : ex.loadKind === "body" ? 0 : 2;
   const target = baseline
     ? e1rm(baseline.loadKg, baseline.reps) / (1 + (slot.reps + 3) / 30)
-    : ex.loadKind === "bar"
-      ? 20
-      : ex.loadKind === "body"
-        ? 0
-        : 2;
+    : Math.max(fallback, estimatedLoad(ex, input, slot.reps) ?? fallback);
   const trial = input.injuries.some(
     (injury) => injury.trialExerciseId === ex.id,
   );
@@ -376,7 +375,15 @@ export function startingPrescription(
   const loadKg =
     ex.loadKind === "bar"
       ? plates(safeTarget, input.plates).loadKg
-      : roundStack(Math.floor(safeTarget), stackLoads(ex, input.stacks) ?? []);
+      : ex.loadKind === "dumbbell"
+        ? Math.max(2, Math.floor(safeTarget / 2) * 2)
+        : roundStack(
+            // Unconfigured machines: whole 5 kg steps above 20 kg.
+            safeTarget >= 20
+              ? Math.floor(safeTarget / 5) * 5
+              : Math.floor(safeTarget),
+            stackLoads(ex, input.stacks) ?? [],
+          );
   return {
     exercise: ex,
     ...slot,
@@ -405,19 +412,27 @@ export function fitDay(
     0,
   );
   const lifting = day.exercises.length > 0;
+  // The planned lifting keeps its place (trimmed only if it alone overflows);
+  // a cardio finisher gets just the time that is really left.
+  const liftUsed = lifting
+    ? estimateDuration(
+        fitDuration(day.exercises, minutes - mobilityMin, inventory),
+        inventory,
+      )
+    : 0;
+  let room = minutes - mobilityMin - liftUsed;
   const blocks = (day.blocks ?? []).flatMap((block): Block[] => {
     if (block.kind === "mobility")
       return [
         { ...block, minutes: Math.min(block.minutes, Math.floor(minutes / 3)) },
       ];
-    const room = lifting
-      ? Math.min(block.minutes, minutes - mobilityMin - 25)
-      : minutes - mobilityMin;
-    if (room < 10) return [];
+    const time = lifting ? Math.min(block.minutes, room) : room;
+    if (time < 10) return [];
+    room -= time;
     return [
       block.intensity === "intervals"
-        ? { ...block, minutes: room, rounds: intervalRounds(room) }
-        : { ...block, minutes: room },
+        ? { ...block, minutes: time, rounds: intervalRounds(time) }
+        : { ...block, minutes: time },
     ];
   });
   const extra = blocks.reduce((sum, block) => sum + block.minutes, 0);

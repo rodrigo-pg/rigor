@@ -153,7 +153,9 @@ export function Today() {
   const profile = onboarding((s) => s.profile);
   const active = workouts((s) => s.active);
   const history = workouts((s) => s.history);
-  const duration = workouts((s) => s.duration);
+  const override = workouts((s) => s.duration);
+  // The routine's session length applies unless today's was adjusted.
+  const duration = override ?? profile?.durationMin;
   const syncError = workouts((s) => s.syncError);
   const start = useStartWorkout();
   const billing = useBillingStatus(!!profile);

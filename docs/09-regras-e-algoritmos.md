@@ -50,6 +50,8 @@ Ordem de prioridade:
 4. Sem nada → **série de calibração**: o app propõe carga leve e pede "faça 8 reps e marque o esforço"; a resposta define o e1RM.
 Primeira sessão de um exercício com confiança < 0,7 usa alvo de RIR +1 (mais conservador).
 
+**Implementado (`domain/starting-load.ts`):** sem carga informada, o 1RM é estimado como fração do peso corporal por padrão de movimento e tipo de carga (ex.: supino com barra 0,85 × peso; agachamento 1,05; terra 1,2; puxada 0,7; halteres por mão), com exceções para isoladores (elevação lateral 0,08, cadeira extensora 0,5…). Fatores: experiência (começando 0,55; < 1 ano 0,75; 1–3 anos 1; > 3 anos 1,15), sexo (mulher 0,55 em membros superiores e 0,7 em inferiores; "outro" 0,65/0,8), idade (≥ 50: 0,85; ≥ 65: 0,7) e peso de referência limitado a 120 kg. A carga de trabalho mira ~3 reps na reserva (Epley com reps + 3). Arredondamento: barra pelas anilhas (mín. 20 kg), halteres de 2 em 2 kg (mín. 2), máquina pela pilha cadastrada ou de 5 em 5 kg. Os valores ficam do lado baixo das tabelas de força e precisam de validação do profissional de educação física; a primeira sessão calibra pelas reps e esforço registrados.
+
 ---
 
 ## 2. Progressão (por exercício, a cada sessão)
@@ -223,7 +225,7 @@ Dias de cardio e de mobilidade são espalhados de forma uniforme na semana; o re
 - Atividade semanal de referência: 150–300 min moderados e força em 2+ dias (Bull et al., 2020, *BJSM*, doi 10.1136/bjsports-2020-102955).
 - Mobilidade no fim de cada treino (8 min; 10 min quando é prioridade) e dia próprio de até 30 min; posições de 20–30 s (Garber et al., 2011, *MSSE*, doi 10.1249/MSS.0b013e318213fefb). A rotina favorece a região treinada no dia (`mobilityRoutine`).
 
-**Ajuste de tempo** (`fitDay`, tela "Ajustar treino"): a mobilidade mantém o tempo (até 1/3 da sessão); em dia só de cardio o resto vai para o cardio; em dia de força o cardio depois da musculação encolhe primeiro (sai abaixo de 10 min) e a musculação ocupa o que sobra.
+**Ajuste de tempo** (`fitDay`, tela "Ajustar treino"): a mobilidade mantém o tempo (até 1/3 da sessão); em dia só de cardio o resto vai para o cardio; em dia de força a musculação planejada fica (só é cortada se sozinha passar do tempo) e o cardio depois dela recebe apenas o tempo que sobra (sai abaixo de 10 min). Vale sempre com a duração da rotina; "Ajustar treino" só troca a duração do dia. O total nunca passa do tempo escolhido, salvo quando os exercícios principais sozinhos já passam.
 
 **Tempo:** cardio depois da musculação = 15 min (quando há prioridade de cardio, treino de 60+ min ou nenhum dia de cardio); a musculação usa o tempo restante (mín. 25 min). Dia de cardio = duração − mobilidade. Intervalado: 8 min de aquecimento, rounds de 1 min forte + 2 min leve (4 a 10), 5 min de volta à calma.
 

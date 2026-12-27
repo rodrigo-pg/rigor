@@ -2,6 +2,7 @@ import { kg } from "@rigor/domain";
 import { methodology } from "@rigor/domain/methodology";
 import { nutritionTargets } from "@rigor/domain/nutrition";
 import { contentText, exerciseName, format, planName } from "@rigor/i18n";
+import { presets } from "@rigor/shared-types";
 import { useQueryClient } from "@tanstack/react-query";
 import {
   AppleAuthenticationButton,
@@ -76,7 +77,10 @@ export function Generating() {
       days: draft.days.length,
       minutes: draft.durationMin,
     }),
-    format(t.stepEquipment, { count: draft.equipment.length }),
+    format(t.stepEquipment, {
+      place:
+        copy.onboarding.presets[presets.indexOf(draft.preset)] ?? draft.preset,
+    }),
     t.stepLoads,
     ...(draft.diet?.consent ? [t.stepDiet] : []),
     t.stepWeeks,
