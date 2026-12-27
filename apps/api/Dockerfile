@@ -19,4 +19,7 @@ EXPOSE 3000
 # Sem curl na imagem: o próprio Bun consulta /health. O worker não expõe porta.
 HEALTHCHECK --interval=15s --timeout=5s --start-period=20s --retries=3 \
   CMD test "$RIGOR_PROCESS" = worker || bun -e "fetch('http://127.0.0.1:'+(process.env.PORT||3000)+'/health').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"
-CMD ["sh", "-c", "case \"$RIGOR_PROCESS\" in server|worker) exec bun \"src/$RIGOR_PROCESS.ts\";; *) echo \"RIGOR_PROCESS inválido: $RIGOR_PROCESS\" >&2; exit 1;; esac"]
+# O server aplica as migrações pendentes da própria imagem antes de subir
+# (o pre-deployment do Coolify roda no container antigo, sem as migrações
+# novas). Se a migração falhar, o container não sobe e a versão anterior fica.
+CMD ["sh", "-c", "case \"$RIGOR_PROCESS\" in server) bun src/migrate.ts && exec bun src/server.ts;; worker) exec bun src/worker.ts;; *) echo \"RIGOR_PROCESS inválido: $RIGOR_PROCESS\" >&2; exit 1;; esac"]

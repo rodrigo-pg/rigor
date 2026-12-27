@@ -45,6 +45,7 @@ variáveis no EAS ─► eas build (production) ─► eas submit ─► TestFli
 **Backend de produção no ar**
 - Projeto Supabase `rigor-prod` com `db:migrate` e `db:seed` aplicados.
 - API e worker de produção publicados (Coolify), `GET /health` respondendo em HTTPS.
+- Migrações: o container da API (`RIGOR_PROCESS=server`) roda `bun src/migrate.ts` antes de subir; não use o "Pre-deployment command" do Coolify para isso (ele roda no container antigo, sem as migrações novas). Precisa de `DATABASE_URL_DIRECT` (porta 5432) nas variáveis da API.
 - Variáveis de produção no EAS: `bunx eas-cli env:push --environment production --path .env.production` (com `EXPO_PUBLIC_API_URL` de produção e `EXPO_PUBLIC_APP_ENV=production`).
 
 **Páginas públicas** (obrigatórias nas duas lojas)
