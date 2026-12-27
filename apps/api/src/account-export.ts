@@ -20,7 +20,7 @@ import { exportNutrition } from "./modules/nutrition";
 import { getProgram } from "./modules/programming";
 import { listWeights, photoMetadata } from "./modules/progress";
 import { exportSocial, listGroups } from "./modules/social";
-import { exportSessions } from "./modules/training";
+import { exportActivities, exportSessions } from "./modules/training";
 import type { Tx } from "./platform/db";
 import type { Mailer } from "./platform/email";
 import type { SignedObjectStorage } from "./platform/storage";
@@ -42,6 +42,7 @@ export async function collectAccountData(db: Tx, userId: string) {
     consentimentos: (await listConsents(db, userId)).history,
     plano: plan ?? null,
     treinos: training,
+    atividades: await exportActivities(db, userId),
     alimentacao,
     medidas,
     protecoesDeSequencia: await exportProtection(db, userId),

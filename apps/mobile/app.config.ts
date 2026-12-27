@@ -87,6 +87,8 @@ const config: ExpoConfig = {
         microphonePermission: false,
       },
     ],
+    // Short beep on interval changes; no recording, so no microphone.
+    ["expo-audio", { microphonePermission: false }],
     "expo-localization",
     "expo-secure-store",
     "expo-notifications",

@@ -7,6 +7,7 @@ import type {
   Session,
   TrainingDay,
 } from "@rigor/shared-types";
+import { type Activity, isMobilityActivity, vigorous } from "./activities";
 import { type MobilityItem, mobilityRoutine } from "./mobility";
 
 /**
@@ -342,6 +343,7 @@ export function weeklyActivity(
   history: readonly Session[],
   weeks = 6,
   now = new Date(),
+  activities: readonly Activity[] = [],
 ): WeekActivity[] {
   const day = 86_400_000;
   const today = Date.UTC(
@@ -381,6 +383,22 @@ export function weeklyActivity(
           Math.round((week.distanceKm + (log.distanceKm ?? 0)) * 10) / 10;
       }
     }
+  }
+  // Activities outside the plan: noon of their day, same weekly buckets.
+  for (const activity of activities) {
+    const at = Date.parse(`${activity.date}T12:00:00Z`);
+    if (at >= monday + 7 * day) continue;
+    const week =
+      result[weeks - 1 - Math.floor((monday + 7 * day - 1 - at) / (7 * day))];
+    if (!week) continue;
+    if (isMobilityActivity(activity.type)) {
+      week.mobilitySessions++;
+      continue;
+    }
+    week.cardioMinutes += activity.minutes;
+    if (vigorous(activity.rpe)) week.intervalMinutes += activity.minutes;
+    week.distanceKm =
+      Math.round((week.distanceKm + (activity.distanceKm ?? 0)) * 10) / 10;
   }
   return result;
 }

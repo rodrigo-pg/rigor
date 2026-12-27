@@ -40,7 +40,7 @@ import {
 import { decimal, onboarding } from "../../onboarding";
 import { useGyms } from "../../profile/gyms";
 import { StreakLink } from "../../social/screens/streak";
-import { workouts } from "../../workout";
+import { useActivities, workouts } from "../../workout";
 import { useProgressOverview } from "../api/overview";
 import { useTrainingRecords } from "../api/records";
 
@@ -105,7 +105,8 @@ function ActivityCard() {
   // Select the stored value; a fresh `[]` fallback inside the selector makes
   // zustand re-render forever (React #185) when the routine has no modalities.
   const modalities = onboarding((s) => s.profile?.modalities) ?? [];
-  const weeks = weeklyActivity(history, 6);
+  const { items: activities } = useActivities();
+  const weeks = weeklyActivity(history, 6, new Date(), activities);
   const current = weeks.at(-1);
   const colors = useColors();
   // 80/20 over the period shown (Seiler 2010).
@@ -125,10 +126,15 @@ function ActivityCard() {
     <Card>
       <View style={{ ...row, justifyContent: "space-between" }}>
         <Label>{t.activityTitle}</Label>
-        <Text size={12} tone="muted">
-          {t.weeksAgo}
-        </Text>
+        <PillButton
+          label={copy.activities.short}
+          icon={Plus}
+          onPress={() => router.push("/atividade")}
+        />
       </View>
+      <Text size={12} tone="muted">
+        {t.weeksAgo}
+      </Text>
       {any && current ? (
         <>
           <StackedBars

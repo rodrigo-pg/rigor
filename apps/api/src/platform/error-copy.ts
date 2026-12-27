@@ -62,6 +62,16 @@ const translations = {
     "No workout plan found.",
     "No se encontró un plan de entrenamiento.",
   ],
+  ACTIVITY_INVALID: [
+    "Check the type, time and effort.",
+    "Revisa el tipo, el tiempo y el esfuerzo.",
+  ],
+  ACTIVITY_LIMIT: [
+    "Activity limit reached for this day.",
+    "Límite de actividades en este día.",
+  ],
+  ACTIVITY_ID_CONFLICT: ["Duplicate log.", "Registro duplicado."],
+  ACTIVITY_NOT_FOUND: ["Activity not found.", "Actividad no encontrada."],
   SUPPLEMENT_CONSENT_REQUIRED: [
     "Allow the use of health data to log supplements.",
     "Autoriza el uso de datos de salud para registrar suplementos.",

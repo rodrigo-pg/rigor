@@ -30,6 +30,19 @@ type LocalSession = {
   pausedAt?: number;
   /** Total paused time already closed, in ms. */
   pausedMs?: number;
+  /** Step chosen in the workout ("lifting" or a block id); unset = plan order. */
+  focus?: string;
+  /** Guided timer of the block being done (survives leaving the screen). */
+  blockTimer?: BlockTimer;
+};
+export type BlockTimer = {
+  blockId: string;
+  /** Running since (ms epoch); unset = paused. */
+  startedAt?: number;
+  /** Time already counted before `startedAt`, in ms. */
+  elapsedMs: number;
+  /** Skipped phases: position = real time + offset (only real time is logged). */
+  offsetMs?: number;
 };
 type WorkoutState = {
   active?: LocalSession;
@@ -159,4 +172,52 @@ export function cardioTotals(session: Session) {
     km += log.distanceKm ?? 0;
   }
   return { minutes, km: Math.round(km * 10) / 10 };
+}
+
+/** Chooses which step of the workout to do now ("lifting" or a block id). */
+export function setFocus(focus: string | undefined) {
+  const active = workouts.getState().active;
+  if (active) workouts.setState({ active: { ...active, focus } });
+}
+/** Seconds counted by a block timer. */
+export function timerSeconds(timer: BlockTimer | undefined, now = Date.now()) {
+  if (!timer) return 0;
+  return Math.max(
+    0,
+    Math.floor(
+      (timer.elapsedMs + (timer.startedAt ? now - timer.startedAt : 0)) / 1000,
+    ),
+  );
+}
+/** Where the guided sequence is, in seconds (real time plus skips). */
+export function timerPosition(timer: BlockTimer | undefined, now = Date.now()) {
+  return timerSeconds(timer, now) + Math.floor((timer?.offsetMs ?? 0) / 1000);
+}
+/** Starts, pauses or moves a block timer (local only). */
+export function updateTimer(
+  blockId: string,
+  action: "start" | "pause" | { seek: number },
+  now = Date.now(),
+) {
+  const active = workouts.getState().active;
+  if (!active) return;
+  const current =
+    active.blockTimer?.blockId === blockId
+      ? active.blockTimer
+      : { blockId, elapsedMs: 0 };
+  const elapsedMs =
+    current.elapsedMs + (current.startedAt ? now - current.startedAt : 0);
+  const offsetMs = current.offsetMs ?? 0;
+  const next: BlockTimer =
+    action === "start"
+      ? { blockId, elapsedMs, offsetMs, startedAt: now }
+      : action === "pause"
+        ? { blockId, elapsedMs, offsetMs }
+        : {
+            blockId,
+            elapsedMs,
+            offsetMs: Math.max(0, action.seek * 1000 - elapsedMs),
+            ...(current.startedAt ? { startedAt: now } : {}),
+          };
+  workouts.setState({ active: { ...active, blockTimer: next } });
 }

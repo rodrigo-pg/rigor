@@ -25,6 +25,7 @@ import { resetOnboarding } from "../../onboarding";
 import { resetPhotos } from "../../progress/photos";
 import { resetMeasures } from "../../progress/screens/progress";
 import { workouts } from "../../workout";
+import { resetActivities } from "../../workout/activities";
 import { localGyms } from "../gyms";
 import { disablePush } from "../push";
 import { AnalyticsToggle } from "./analytics-toggle";
@@ -113,6 +114,7 @@ export function AccountSettings() {
       resetNutrition();
       resetWater();
       resetSupplements();
+      resetActivities();
       resetMeasures();
       resetPhotos();
       localGyms.setState({ items: [] });
@@ -131,6 +133,7 @@ export function AccountSettings() {
           "rigor-nutrition-v1",
           "rigor-water-v1",
           "rigor-supplements-v1",
+          "rigor-activities-v1",
           "rigor-meal-plans-v1",
           "rigor-gyms-v1",
         ].map((key) => storage.removeItem(key)),

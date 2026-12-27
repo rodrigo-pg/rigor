@@ -1,9 +1,24 @@
+import {
+  blockPhases,
+  loggedMinutes,
+  type Phase,
+  phaseAt,
+  phaseStart,
+  phasesTotal,
+} from "@rigor/domain/guided";
 import { mobilityLibrary } from "@rigor/domain/mobility";
 import { exerciseName, exerciseStep, format } from "@rigor/i18n";
 import type { Block, Session } from "@rigor/shared-types";
-import { HeartPulse, StretchHorizontal } from "lucide-react-native";
-import { type ReactNode, useState } from "react";
-import { View } from "react-native";
+import { useAudioPlayer } from "expo-audio";
+import * as Haptics from "expo-haptics";
+import {
+  Check,
+  Dumbbell,
+  HeartPulse,
+  StretchHorizontal,
+} from "lucide-react-native";
+import { type ReactNode, useEffect, useRef, useState } from "react";
+import { Platform, Pressable, View } from "react-native";
 import { copy, locale } from "../../../lib/i18n";
 import {
   Button,
@@ -14,11 +29,21 @@ import {
   fill,
   Icon,
   Label,
+  ProgressBar,
   row,
   Text,
+  useColors,
 } from "../../../ui";
 import { decimal } from "../../onboarding";
-import { command } from "../store";
+import {
+  command,
+  nextExercise,
+  setFocus,
+  timerPosition,
+  timerSeconds,
+  updateTimer,
+  workouts,
+} from "../store";
 
 const h = copy.hybrid;
 const item = (id: string) => mobilityLibrary.find((entry) => entry.id === id);
@@ -87,9 +112,123 @@ export function BlockCard({
     </Card>
   );
 }
+const clock = (seconds: number) => {
+  const value = Math.max(0, Math.round(seconds));
+  return `${Math.floor(value / 60)}:${String(value % 60).padStart(2, "0")}`;
+};
+function phaseLabel(phase: Phase | undefined) {
+  if (!phase) return h.allDone;
+  if ("itemId" in phase) {
+    const entry = item(phase.itemId);
+    return entry ? exerciseName(locale, entry) : phase.itemId;
+  }
+  if ("round" in phase)
+    return format(phase.kind === "work" ? h.work : h.recover, {
+      round: phase.round,
+      rounds: phase.rounds,
+    });
+  return phase.kind === "steady"
+    ? h.steady
+    : phase.kind === "warmup"
+      ? h.warmup
+      : h.cooldown;
+}
 /**
- * Logging step for the current block: guidance, then time, optional distance
- * and effort (RPE 1–10). Rendered by the set screen after the lifting part.
+ * Steps of the workout (strength, cardio, mobility). Any pending step can be
+ * done now; the plan only suggests the order.
+ */
+export function StageBar({ session }: { session: Session }) {
+  const c = useColors();
+  const focus = workouts((s) => s.active?.focus);
+  const blocks = session.day.blocks ?? [];
+  const lifting = session.day.exercises.length > 0;
+  if (!blocks.length || (!lifting && blocks.length < 2)) return null;
+  const liftingLeft = Boolean(nextExercise(session));
+  const pendingBlock = blocks.find(
+    (block) =>
+      !session.blockLogs?.[block.id] && !session.skipped?.includes(block.id),
+  );
+  const steps = [
+    ...(lifting
+      ? [
+          {
+            id: "lifting",
+            label: h.lifting,
+            glyph: Dumbbell,
+            done: !liftingLeft,
+            skipped: false,
+          },
+        ]
+      : []),
+    ...blocks.map((block) => ({
+      id: block.id,
+      label: block.kind === "mobility" ? h.mobility : h.cardioStat,
+      glyph: block.kind === "mobility" ? StretchHorizontal : HeartPulse,
+      done: Boolean(session.blockLogs?.[block.id]),
+      skipped: Boolean(session.skipped?.includes(block.id)),
+    })),
+  ];
+  const current =
+    focus &&
+    steps.some((step) => step.id === focus && !step.done && !step.skipped)
+      ? focus
+      : liftingLeft
+        ? "lifting"
+        : pendingBlock?.id;
+  return (
+    <View
+      accessibilityRole="tablist"
+      accessibilityLabel={h.stages}
+      style={{ ...row, gap: 8 }}
+    >
+      {steps.map((step) => {
+        const selected = step.id === current;
+        const closed = step.done || step.skipped;
+        return (
+          <Pressable
+            key={step.id}
+            accessibilityRole="tab"
+            accessibilityState={{ selected, disabled: closed }}
+            accessibilityLabel={step.label}
+            disabled={closed}
+            onPress={() => setFocus(step.id)}
+            style={({ pressed }) => ({
+              flex: 1,
+              minHeight: 44,
+              borderRadius: 22,
+              borderWidth: selected ? 1.5 : 1,
+              borderColor: selected ? c.primary : c.border,
+              backgroundColor: selected ? c.dangerSurface : c.surface,
+              flexDirection: "row",
+              alignItems: "center",
+              justifyContent: "center",
+              gap: 6,
+              paddingHorizontal: 8,
+              opacity: pressed ? 0.7 : step.skipped ? 0.45 : 1,
+            })}
+          >
+            <Icon
+              glyph={step.done ? Check : step.glyph}
+              size={16}
+              tone={step.done ? "success" : selected ? "accent" : "muted"}
+            />
+            <Text
+              size={12}
+              weight="semibold"
+              numberOfLines={1}
+              tone={selected ? "accent" : step.done ? "success" : "text"}
+            >
+              {step.label}
+            </Text>
+          </Pressable>
+        );
+      })}
+    </View>
+  );
+}
+/**
+ * Step for a cardio or mobility block: a guided timer (steady, intervals or
+ * position by position) and then the log (time, optional distance, RPE).
  */
 export function BlockStep({
   session,
@@ -100,12 +239,74 @@ export function BlockStep({
   block: Block;
   header: (footer: ReactNode, body: ReactNode) => ReactNode;
 }) {
+  const stored = workouts((s) => s.active?.blockTimer);
+  const timer = stored?.blockId === block.id ? stored : undefined;
+  const running = Boolean(timer?.startedAt);
+  const [now, setNow] = useState(Date.now());
+  useEffect(() => {
+    if (!running) return;
+    const tick = setInterval(() => setNow(Date.now()), 250);
+    return () => clearInterval(tick);
+  }, [running]);
+  // Real time is what gets logged; the position also counts skipped phases.
+  const elapsed = timerSeconds(timer, now);
+  const position = timerPosition(timer, now);
+  const phases = blockPhases(block);
+  const total = phasesTotal(phases);
+  const at = phaseAt(phases, position);
+  const mobility = block.kind === "mobility";
+  const [form, setForm] = useState(false);
   const [minutes, setMinutes] = useState(String(block.minutes));
   const [distance, setDistance] = useState("");
   const [rpe, setRpe] = useState(
-    block.kind === "mobility" ? 3 : block.intensity === "intervals" ? 8 : 5,
+    mobility ? 3 : block.intensity === "intervals" ? 8 : 5,
   );
   const [error, setError] = useState("");
+  const beep = useAudioPlayer(require("../../../../assets/beep.wav"));
+  // Cue (vibration + short beep) when a phase starts or the goal is reached.
+  const cue = useRef({ index: at.index, goal: position >= total });
+  useEffect(() => {
+    const goal = position >= total;
+    const changed =
+      running &&
+      ((phases.length > 1 && at.index !== cue.current.index) ||
+        (goal && !cue.current.goal));
+    cue.current = { index: at.index, goal };
+    if (!changed) return;
+    if (Platform.OS !== "web")
+      void Haptics.notificationAsync(
+        Haptics.NotificationFeedbackType.Success,
+      ).catch(() => undefined);
+    try {
+      beep.seekTo(0);
+      beep.play();
+    } catch {
+      // Sound is a nice-to-have; vibration already went out.
+    }
+  }, [at.index, position, total, running, phases.length, beep]);
+  const log = (time: number, effort: number, km?: number) => {
+    try {
+      command({
+        type: "log_block",
+        blockId: block.id,
+        minutes: time,
+        rpe: effort,
+        ...(km !== undefined ? { distanceKm: km } : {}),
+      });
+      setFocus(undefined);
+      setError("");
+    } catch {
+      setError(h.invalid);
+    }
+  };
+  // Mobility logs itself when the last position ends.
+  const logged = useRef(false);
+  useEffect(() => {
+    if (!mobility || !at.done || !running || logged.current) return;
+    logged.current = true;
+    updateTimer(block.id, "pause");
+    log(loggedMinutes(elapsed), 3);
+  });
   const save = () => {
     const time = decimal(minutes);
     const km = distance.trim() ? decimal(distance) : undefined;
@@ -118,56 +319,172 @@ export function BlockStep({
       setError(h.invalid);
       return;
     }
-    try {
-      command({
-        type: "log_block",
-        blockId: block.id,
-        minutes: time,
-        rpe,
-        ...(km !== undefined ? { distanceKm: km } : {}),
-      });
-      setError("");
-    } catch {
-      setError(h.invalid);
-    }
+    log(time, rpe, km);
   };
-  const footer = (
-    <>
-      {error ? (
-        <Text tone="warning" accessibilityRole="alert">
-          {error}
-        </Text>
-      ) : null}
-      <Button
-        label={block.kind === "mobility" ? h.logMobility : h.logCardio}
-        onPress={save}
-      />
-      <Button
-        label={h.skip}
-        variant="ghost"
-        onPress={() => {
-          try {
-            command({ type: "skip_block", blockId: block.id });
-          } catch {
-            setError(h.invalid);
-          }
-        }}
-      />
-    </>
+  const openForm = () => {
+    if (timer) {
+      updateTimer(block.id, "pause");
+      setMinutes(String(loggedMinutes(timerSeconds(timer))));
+    }
+    setForm(true);
+  };
+  const skip = (
+    <Button
+      label={h.skip}
+      variant="ghost"
+      onPress={() => {
+        try {
+          command({ type: "skip_block", blockId: block.id });
+          setFocus(undefined);
+        } catch {
+          setError(h.invalid);
+        }
+      }}
+    />
   );
+  const alert = error ? (
+    <Text tone="warning" accessibilityRole="alert">
+      {error}
+    </Text>
+  ) : null;
+  const footer =
+    form && !mobility ? (
+      <>
+        {alert}
+        <Button label={h.logCardio} onPress={save} />
+        <Button
+          label={h.backToTimer}
+          variant="ghost"
+          onPress={() => setForm(false)}
+        />
+      </>
+    ) : (
+      <>
+        {alert}
+        <View style={{ ...row, gap: 10 }}>
+          <View style={fill}>
+            <Button
+              label={!timer ? h.start : running ? h.pause : h.resume}
+              variant={running ? "outline" : "primary"}
+              onPress={() => updateTimer(block.id, running ? "pause" : "start")}
+            />
+          </View>
+          {timer && (
+            <View style={fill}>
+              <Button
+                label={mobility ? h.logMobility : h.finishTimer}
+                variant={running ? "primary" : "outline"}
+                onPress={() => {
+                  if (!mobility) return openForm();
+                  updateTimer(block.id, "pause");
+                  log(loggedMinutes(elapsed || block.minutes * 60), 3);
+                }}
+              />
+            </View>
+          )}
+        </View>
+        {!timer && (
+          <Button
+            label={mobility ? h.logMobility : h.manual}
+            variant="ghost"
+            onPress={() => (mobility ? log(block.minutes, 3) : setForm(true))}
+          />
+        )}
+        {skip}
+      </>
+    );
+  const phase = at.phase;
+  const next = phases[at.index + 1];
+  const steady = phase?.kind === "steady";
+  const guided = (
+    <Card>
+      <Label tone={mobility ? "ice" : "accent"}>
+        {mobility && phase?.kind === "hold"
+          ? format(h.position, { index: phase.index, total: phase.total })
+          : mobility && phase?.kind === "switch"
+            ? h.switchSide
+            : phaseLabel(phase)}
+      </Label>
+      {mobility && phase && (
+        <Text size={18} weight="semibold">
+          {phaseLabel(phase)}
+          {phase.kind === "hold" && phase.side
+            ? ` · ${format(h.side, { side: phase.side })}`
+            : ""}
+        </Text>
+      )}
+      <View style={{ alignItems: "center", paddingVertical: 8 }}>
+        <Display size={72} accessibilityRole="timer">
+          {steady ? clock(elapsed) : clock(at.done ? 0 : at.remaining)}
+        </Display>
+        <Text tone="muted">
+          {steady
+            ? format(h.goal, { time: clock(total) })
+            : format(h.total, { time: clock(elapsed) })}
+        </Text>
+      </View>
+      <ProgressBar
+        progress={Math.min(1, position / Math.max(1, total))}
+        tone={mobility ? "ice" : "primary"}
+      />
+      {steady && position >= total && (
+        <Text tone="success">{h.goalReached}</Text>
+      )}
+      {!steady && next && (
+        <Text size={13} tone="muted">
+          {format(mobility ? h.nextPosition : h.upNext, {
+            name:
+              mobility && next.kind === "switch"
+                ? h.switchSide
+                : phaseLabel(next),
+          })}
+        </Text>
+      )}
+      {!steady && timer && !at.done && (
+        <Button
+          label={mobility ? h.skipPosition : h.skipPhase}
+          variant="ghost"
+          onPress={() =>
+            updateTimer(block.id, {
+              // Mobility jumps to the next hold (skipping the switch pause).
+              seek: phaseStart(
+                phases,
+                mobility
+                  ? (() => {
+                      const after = phases.findIndex(
+                        (entry, index) =>
+                          index > at.index && entry.kind === "hold",
+                      );
+                      return after < 0 ? phases.length : after;
+                    })()
+                  : at.index + 1,
+              ),
+            })
+          }
+        />
+      )}
+    </Card>
+  );
+  const current =
+    mobility && phase && phase.kind !== "steady" && "itemId" in phase
+      ? phase.itemId
+      : undefined;
   const body = (
     <>
-      <Label tone={block.kind === "mobility" ? "ice" : "accent"}>
+      <StageBar session={session} />
+      <Label tone={mobility ? "ice" : "accent"}>
         {format(h.minutes, { minutes: block.minutes })}
       </Label>
       <Display>{blockTitle(block)}</Display>
       <Text tone="muted">{blockHint(block)}</Text>
-      {block.kind === "mobility" &&
+      {!(form && !mobility) && guided}
+      {mobility &&
         block.items.map((id, index) => {
           const entry = item(id);
           if (!entry) return null;
+          const active = id === current;
           return (
-            <Card key={id}>
+            <Card key={id} tone={active ? "dangerSurface" : "surface"}>
               <View style={row}>
                 <Display size={22} tone="ice">
                   {index + 1}
@@ -179,27 +496,28 @@ export function BlockStep({
                   {holdText(id)}
                 </Text>
               </View>
-              {entry.steps.map((step) => (
-                <Text key={step} size={13} tone="muted">
-                  {exerciseStep(locale, step)}
-                </Text>
-              ))}
+              {(active || !timer) &&
+                entry.steps.map((step) => (
+                  <Text key={step} size={13} tone="muted">
+                    {exerciseStep(locale, step)}
+                  </Text>
+                ))}
             </Card>
           );
         })}
-      <Card>
-        <View style={{ ...row, alignItems: "flex-start" }}>
-          <View style={fill}>
-            <Field
-              label={h.time}
-              unit="min"
-              keyboardType="number-pad"
-              value={minutes}
-              onChangeText={setMinutes}
-              maxLength={3}
-            />
-          </View>
-          {block.kind === "cardio" && (
+      {form && !mobility && (
+        <Card>
+          <View style={{ ...row, alignItems: "flex-start" }}>
+            <View style={fill}>
+              <Field
+                label={h.time}
+                unit="min"
+                keyboardType="number-pad"
+                value={minutes}
+                onChangeText={setMinutes}
+                maxLength={3}
+              />
+            </View>
             <View style={fill}>
               <Field
                 label={h.distance}
@@ -210,41 +528,28 @@ export function BlockStep({
                 maxLength={6}
               />
             </View>
-          )}
-        </View>
-        <Label>{h.rpe}</Label>
-        {[
-          [1, 2, 3, 4, 5],
-          [6, 7, 8, 9, 10],
-        ].map((line) => (
-          <View key={line[0]} style={{ ...row, gap: 6 }}>
-            {line.map((value) => (
-              <View key={value} style={{ flex: 1, flexBasis: 0 }}>
-                <Chip
-                  label={String(value)}
-                  selected={rpe === value}
-                  onPress={() => setRpe(value)}
-                />
-              </View>
-            ))}
           </View>
-        ))}
-        <Text size={12} tone="muted">
-          {h.rpeHint}
-        </Text>
-      </Card>
-      {session.day.blocks?.some(
-        (other) => other.id !== block.id && !session.blockLogs?.[other.id],
-      ) && (
-        <Text size={12} tone="muted">
-          {session.day.blocks
-            .filter(
-              (other) =>
-                other.id !== block.id && !session.blockLogs?.[other.id],
-            )
-            .map((other) => format(h.next, { name: blockTitle(other) }))
-            .join(" · ")}
-        </Text>
+          <Label>{h.rpe}</Label>
+          {[
+            [1, 2, 3, 4, 5],
+            [6, 7, 8, 9, 10],
+          ].map((line) => (
+            <View key={line[0]} style={{ ...row, gap: 6 }}>
+              {line.map((value) => (
+                <View key={value} style={{ flex: 1, flexBasis: 0 }}>
+                  <Chip
+                    label={String(value)}
+                    selected={rpe === value}
+                    onPress={() => setRpe(value)}
+                  />
+                </View>
+              ))}
+            </View>
+          ))}
+          <Text size={12} tone="muted">
+            {h.rpeHint}
+          </Text>
+        </Card>
       )}
     </>
   );

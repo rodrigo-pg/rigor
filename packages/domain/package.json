@@ -27,7 +27,9 @@
     "./mobility": "./src/mobility.ts",
     "./calisthenics": "./src/calisthenics.ts",
     "./water": "./src/water.ts",
-    "./supplements": "./src/supplements.ts"
+    "./supplements": "./src/supplements.ts",
+    "./guided": "./src/guided.ts",
+    "./activities": "./src/activities.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit"

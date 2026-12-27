@@ -31,6 +31,7 @@ import { publish } from "../../platform/work";
 import { lockUser } from "../identity";
 import { getProgram } from "../programming";
 
+export * from "./activities";
 export * from "./summary";
 
 export async function today(db: Db | Tx, userId: string) {

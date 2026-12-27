@@ -3664,4 +3664,90 @@ describe.skipIf(!url)("Postgres: onboarding and sync", () => {
       ).items,
     ).toEqual([]);
   });
+  test("activities outside the plan: owner-scoped, idempotent, streak and export", async () => {
+    if (!db) return;
+    await migrate(db, {
+      migrationsFolder: new URL("../drizzle", import.meta.url).pathname,
+    });
+    const call = browser(makeApp({ db, verify, production: true }));
+    const userId = crypto.randomUUID();
+    const owner = await token(userId);
+    const other = await token(crypto.randomUUID());
+    expect((await call("/v1/onboarding", owner, profile)).status).toBe(200);
+    const today = new Date().toISOString().slice(0, 10);
+    const id = Bun.randomUUIDv7();
+    const body = {
+      id,
+      type: "football",
+      date: today,
+      today,
+      minutes: 60,
+      rpe: 7,
+    };
+    expect((await call("/v1/activities", owner, body)).status).toBe(200);
+    expect((await call("/v1/activities", owner, body)).status).toBe(200);
+    expect((await call("/v1/activities", other, body)).status).toBe(409);
+    expect(
+      (
+        await call("/v1/activities", owner, {
+          ...body,
+          id: Bun.randomUUIDv7(),
+          distanceKm: 3,
+        })
+      ).status,
+    ).toBe(422);
+    const tomorrowPlus = new Date(Date.now() + 3 * 86_400_000)
+      .toISOString()
+      .slice(0, 10);
+    expect(
+      (
+        await call("/v1/activities", owner, {
+          ...body,
+          id: Bun.randomUUIDv7(),
+          date: tomorrowPlus,
+        })
+      ).status,
+    ).toBe(422);
+    expect(
+      (
+        await call("/v1/activities", owner, {
+          ...body,
+          id: Bun.randomUUIDv7(),
+          type: "run",
+          distanceKm: 5,
+          rpe: 4,
+        })
+      ).status,
+    ).toBe(200);
+    const listed = (await (
+      await call(`/v1/activities?from=${today}`, owner)
+    ).json()) as { items: { id: string; type: string }[] };
+    expect(listed.items).toHaveLength(2);
+    expect(
+      (
+        (await (await call(`/v1/activities?from=${today}`, other)).json()) as {
+          items: unknown[];
+        }
+      ).items,
+    ).toEqual([]);
+    for (let i = 0; i < 8; i++)
+      await call("/v1/activities", owner, { ...body, id: Bun.randomUUIDv7() });
+    expect(
+      (await call("/v1/activities", owner, { ...body, id: Bun.randomUUIDv7() }))
+        .status,
+    ).toBe(422);
+    const summary = (await (
+      await call("/v1/gamification/summary?timeZone=UTC", owner)
+    ).json()) as { protection: { remaining: number } };
+    expect(summary.protection.remaining).toBe(0);
+    const [exported] =
+      await db.$client`select count(*)::int as n from activities where user_id = ${userId}`;
+    expect(exported?.n).toBe(10);
+    expect(
+      (await call(`/v1/activities/${id}`, other, undefined, "DELETE")).status,
+    ).toBe(404);
+    expect(
+      (await call(`/v1/activities/${id}`, owner, undefined, "DELETE")).status,
+    ).toBe(200);
+  });
 });

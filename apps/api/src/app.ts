@@ -1,6 +1,7 @@
 import { cors } from "@elysiajs/cors";
 import { openapi } from "@elysiajs/openapi";
 import { exercises } from "@rigor/domain";
+import { activityTypes } from "@rigor/domain/activities";
 import { muscleGroups, searchExercises } from "@rigor/domain/catalog";
 import { creatorPlans } from "@rigor/domain/creator-plans";
 import { responses } from "@rigor/domain/injury";
@@ -150,12 +151,15 @@ import {
   unblock,
 } from "./modules/social";
 import {
+  addActivity,
   exportSessions,
   getSession,
   getWorkoutSummary,
   hasActiveSession,
   history,
+  listActivities,
   quotaUsed,
+  removeActivity,
   requestWorkoutSummary,
   startSession,
   sync,
@@ -842,6 +846,43 @@ export function makeApp({
             return setWaterReminder(db, auth.userId, body.on);
           },
           { body: t.Object({ on: t.Boolean() }) },
+        )
+        .get(
+          "/activities",
+          ({ auth, query }) => {
+            requireRegistered(auth);
+            return listActivities(db, auth.userId, query.from);
+          },
+          { query: t.Object({ from: t.String({ format: "date" }) }) },
+        )
+        .post(
+          "/activities",
+          ({ auth, body }) => {
+            requireRegistered(auth);
+            const { today: day, ...activity } = body;
+            return addActivity(db, auth.userId, activity, day);
+          },
+          {
+            body: t.Object({
+              id: uuid,
+              type: literals(activityTypes),
+              date: t.String({ format: "date" }),
+              today: t.String({ format: "date" }),
+              minutes: t.Integer({ minimum: 1, maximum: 600 }),
+              rpe: t.Integer({ minimum: 1, maximum: 10 }),
+              distanceKm: t.Optional(
+                t.Number({ exclusiveMinimum: 0, maximum: 300 }),
+              ),
+            }),
+          },
+        )
+        .delete(
+          "/activities/:id",
+          ({ auth, params }) => {
+            requireRegistered(auth);
+            return removeActivity(db, auth.userId, params.id);
+          },
+          { params: t.Object({ id: uuid }) },
         )
         .get(
           "/nutrition/supplements/days/:date",

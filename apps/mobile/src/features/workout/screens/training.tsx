@@ -17,6 +17,7 @@ import * as Haptics from "expo-haptics";
 import { useKeepAwake } from "expo-keep-awake";
 import { router, useLocalSearchParams } from "expo-router";
 import {
+  Activity as ActivityIcon,
   ArrowLeftRight,
   Bell,
   Check,
@@ -73,7 +74,7 @@ import {
   workouts,
 } from "../store";
 import { type WeekDay, weekProgress } from "../week";
-import { BlockCard, BlockStep, blockTitle } from "./blocks";
+import { BlockCard, BlockStep, blockTitle, StageBar } from "./blocks";
 import { ClockPill, ConfirmCancel, Pill } from "./controls";
 
 const prescribeWithRecovery: typeof prescribeDay = (
@@ -369,6 +370,14 @@ export function Today() {
           ))}
       {day && <NutritionSummary />}
       {!resume && <StreakLink />}
+      {!resume && (
+        <ListLink
+          glyph={ActivityIcon}
+          title={copy.activities.link}
+          subtitle={copy.activities.linkHint}
+          onPress={() => router.push("/atividade")}
+        />
+      )}
       {syncError && <Text tone="warning">{syncError}</Text>}
       {start.error && start.error.message !== "BILLING_FREE_QUOTA_EXCEEDED" && (
         <Text tone="warning" accessibilityRole="alert">
@@ -493,7 +502,16 @@ export function Series() {
   }, []);
   if (!active || !session) return <NoWorkout />;
   if (session.abandonedAt) return <NoWorkout />;
-  const block = !item && !session.completedAt ? nextBlock(session) : undefined;
+  // A chosen step wins; otherwise strength first, then cardio and mobility.
+  const chosen = session.day.blocks?.find(
+    (entry) =>
+      entry.id === active.focus &&
+      !session.blockLogs?.[entry.id] &&
+      !session.skipped?.includes(entry.id),
+  );
+  const block = session.completedAt
+    ? undefined
+    : (chosen ?? (item ? undefined : nextBlock(session)));
   if (block)
     return (
       <BlockStep
@@ -557,6 +575,7 @@ export function Series() {
           />
         }
       >
+        <StageBar session={session} />
         <Display>{session.entries.length ? e.allLogged : e.noneLogged}</Display>
         <Text tone="muted">
           {format(e.setsInWorkout, { count: session.entries.length })}
@@ -665,6 +684,7 @@ export function Series() {
         </>
       }
     >
+      <StageBar session={session} />
       <ProgressSegments
         step={session.day.exercises.indexOf(item) + 1}
         total={session.day.exercises.length}
@@ -994,8 +1014,9 @@ export function EffortScreen() {
         ).exercises[0]
       : undefined;
   const finish = () => {
-    const next = nextExercise(workouts.getState().active?.session ?? session);
-    if (next) go(session.id);
+    const current = workouts.getState().active?.session ?? session;
+    // Cardio and mobility still to do keep the workout open.
+    if (nextExercise(current) || nextBlock(current)) go(session.id);
     else {
       if (session.entries.length) {
         command({ type: "complete" });

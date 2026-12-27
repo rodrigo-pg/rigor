@@ -17,6 +17,8 @@ export function achievements(
   timeZone: string,
   redeemed: readonly string[] = [],
   challengeWins = 0,
+  /** Days (YYYY-MM-DD) with an activity outside the plan. */
+  activityDays: readonly string[] = [],
 ) {
   const sessions = [
     ...new Map(
@@ -68,6 +70,13 @@ export function achievements(
       });
     }
     recordXp += 50 * Math.min(3, count);
+  }
+  // Activities outside the plan also count toward the weekly streak target.
+  for (const day of activityDays) {
+    const at = Date.parse(`${day}T12:00:00Z`);
+    if (Number.isNaN(at) || at > now.getTime()) continue;
+    const key = week(new Date(at), formatter);
+    weeks.set(key, (weeks.get(key) ?? 0) + 1);
   }
   const qualified = [...weeks]
     .filter(([, count]) => count >= target)
