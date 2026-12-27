@@ -21,7 +21,7 @@ Imagens: [`design/telas/1-onboarding/`](design/telas/1-onboarding/) · HTML com 
 
 O rascunho das respostas vive em `onboardingStore` (zustand + MMKV) e só é enviado em `gerando`. Validação com zod por etapa. Barra de progresso de 9 segmentos.
 
-> **Revisão de produto (dez/2026):** saíram as telas Lesões, Saúde e lembretes e Cargas atuais (as cargas são calibradas no primeiro treino) (sem tratar dor no onboarding e sem integração com relógio por enquanto) e o aviso de leitura da faixa de peso. Entraram duas telas de alimentação. Depois do plano pronto, o CTA leva à assinatura; a conta só é criada depois que a compra é confirmada. As pranchas do design ainda mostram o fluxo anterior.
+> **Revisão de produto (dez/2026):** saíram as telas Lesões, Saúde e lembretes e Cargas atuais (as cargas são calibradas no primeiro treino) (sem tratar dor no onboarding e sem integração com relógio por enquanto) e o aviso de leitura da faixa de peso. Depois, a etapa de Equipamentos também saiu: a lista vem do tipo de academia e é ajustada em Perfil › Academias e equipamentos. Entraram duas telas de alimentação. Depois do plano pronto, o CTA leva à assinatura; a conta só é criada depois que a compra é confirmada. As pranchas do design ainda mostram o fluxo anterior.
 
 | Tela (prancha) | Rota | Conteúdo e regras | Dados |
 | --- | --- | --- | --- |
@@ -31,8 +31,7 @@ O rascunho das respostas vive em `onboardingStore` (zustand + MMKV) e só é env
 | Sobre você (3) | `sobre-voce` | sexo, idade, altura, peso; teclado numérico; vírgula decimal | — |
 | Rotina (4) | `rotina` | dias/semana (2–6), quais dias (deve bater com o nº escolhido), duração; mostra estimativa de séries | — |
 | Modalidades (5) | `modalidades` (também em Perfil › Rotina de treino, `perfil/rotina`, que remonta a semana com `PUT /v1/program/routine`) | musculação, calistenia, cardio, alongamento e mobilidade (marca várias); "O que vem primeiro?" define a prioridade; tipo de cardio (corrida, bike, natação, remo, caminhada). Monta a semana híbrida (`domain.makeProgram` → `planHybrid`) | — |
-| Onde treina (6) | `academia` | preset + nome da academia | — |
-| Equipamentos (6) | `equipamentos` | lista pré-marcada pelo preset, anilhas | — |
+| Onde treina (6) | `academia` | academia completa, pequena ou em casa (nome automático: "Minha academia"/"Em casa", editável no Perfil) | — |
 | Foco na alimentação (7) | `dieta` | Perder, manter ou ganhar peso (padrão pelo objetivo) e metas calculadas (`domain.nutritionTargets`); "Manter" pula o ritmo; "Pular alimentação" vai direto ao plano | — |
 | Ritmo (8) | `ritmo` | kg por semana (perda 0,25–1, limitada a 0,75% do peso; ganho 0,25–0,5), kcal/dia em relação à manutenção e aviso quando o piso de segurança limita o ritmo (`domain.availablePaces`) | — |
 | Preferências (9) | `preferencias` | refeições por dia, restrições, estilos; consentimento de dados de alimentação obrigatório para salvar | — |

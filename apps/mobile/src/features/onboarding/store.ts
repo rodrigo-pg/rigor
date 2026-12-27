@@ -12,7 +12,6 @@ export const steps = [
   "rotina",
   "modalidades",
   "academia",
-  "equipamentos",
   "dieta",
   "ritmo",
   "preferencias",

@@ -1,7 +1,6 @@
-import { kg, plateSizes } from "@rigor/domain";
 import { defaultPace, nutritionTargets } from "@rigor/domain/nutrition";
 import { format } from "@rigor/i18n";
-import { equipment, experiences, goals, presets } from "@rigor/shared-types";
+import { experiences, goals, presets } from "@rigor/shared-types";
 import { router } from "expo-router";
 import {
   ArrowUp,
@@ -176,7 +175,6 @@ export function Wizard({ step }: { step: Step }) {
   const index = steps.indexOf(step);
   const { draft, patch, preset, mark } = onboarding();
   const [error, setError] = useState("");
-  const [more, showMore] = useState(false);
   const startMode = defaultMode(draft.goal);
   const diet: DietDraft = draft.diet ?? {
     mode: startMode,
@@ -392,66 +390,16 @@ export function Wizard({ step }: { step: Step }) {
       );
       break;
     case "academia":
-      content = (
-        <>
-          {presets.map((id, i) => (
-            <Option
-              key={id}
-              title={t.presets[i] ?? id}
-              description={t.presetDetails[i]}
-              icon={[House, Dumbbell, House][i]}
-              selected={draft.preset === id}
-              onPress={() => preset(id)}
-            />
-          ))}
-          <Field
-            label={t.gymName}
-            placeholder={t.gymPlaceholder}
-            maxLength={80}
-            value={draft.gymName}
-            onChangeText={(gymName) => patch({ gymName })}
-          />
-          <Text tone="muted" size={13}>
-            {t.moreGyms}
-          </Text>
-        </>
-      );
-      break;
-    case "equipamentos":
-      content = (
-        <>
-          <Label>
-            {format(t.equipmentCount, { count: draft.equipment.length })}
-          </Label>
-          {equipment.slice(0, more ? equipment.length : 6).map((id, i) => (
-            <Option
-              key={id}
-              check
-              title={t.equipment[i] ?? id}
-              selected={draft.equipment.includes(id)}
-              onPress={() => patch({ equipment: toggle(draft.equipment, id) })}
-            />
-          ))}
-          <Button
-            variant="ghost"
-            label={
-              more ? t.showLess : format(t.showAll, { count: equipment.length })
-            }
-            onPress={() => showMore(!more)}
-          />
-          <Label>{t.plates}</Label>
-          <View style={chips}>
-            {plateSizes.map((n) => (
-              <Chip
-                key={n}
-                label={kg(n)}
-                selected={draft.plates.includes(n)}
-                onPress={() => patch({ plates: toggle(draft.plates, n) })}
-              />
-            ))}
-          </View>
-        </>
-      );
+      content = presets.map((id, i) => (
+        <Option
+          key={id}
+          title={t.presets[i] ?? id}
+          description={t.presetDetails[i]}
+          icon={[House, Dumbbell, House][i]}
+          selected={draft.preset === id}
+          onPress={() => preset(id)}
+        />
+      ));
       break;
     case "dieta":
       content = (

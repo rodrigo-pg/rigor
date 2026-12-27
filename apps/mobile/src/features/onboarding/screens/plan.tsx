@@ -338,6 +338,9 @@ export function ReadyPlan() {
       {day.blocks?.map((block) => (
         <BlockCard key={block.id} block={block} />
       ))}
+      <Text size={12} tone="muted">
+        {t.adjustGym}
+      </Text>
       {targets && diet && (
         <Card tone="iceSurface">
           <Label tone="ice">{t.dietTitle}</Label>
