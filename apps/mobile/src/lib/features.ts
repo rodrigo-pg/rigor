@@ -9,4 +9,6 @@ export const features = {
   creatorPlans: false,
   /** Focus mode (block distracting apps): needs Apple's Family Controls. */
   focusMode: false,
+  /** Generated workout summary on the summary screen: paused for now. */
+  workoutSummary: false,
 } as const;

@@ -25,7 +25,7 @@ export const ptBR = {
     permission: "Permita o acesso à câmera ou use a galeria.",
     galleryOnly: "Use a galeria neste aparelho.",
     consent:
-      "Só na primeira vez: a Rigor reconhece os alimentos com um parceiro de IA (OpenAI). A foto vai sem dados de localização e não fica guardada. Dá para desligar em Perfil › Conta.",
+      "Só na primeira vez: a Rigor analisa a foto para reconhecer os alimentos. Ela vai sem dados de localização e não fica guardada. Parceiros de processamento estão na Política de Privacidade. Dá para desligar em Perfil › Conta.",
     allow: "Permitir e reconhecer",
     privacy: "A Rigor analisa a foto sem dados de localização e não a guarda.",
     analyzing: "Analisando…",
@@ -107,7 +107,7 @@ export const ptBR = {
     alternate: "Gerar outra opção",
     suggesting: "Sugerindo…",
     suggest: "Pedir sugestão ao Rigor",
-    ai: "Premium. Envia só suas preferências e os nomes dos alimentos à OpenAI; quantidades e calorias são calculadas pela Rigor.",
+    ai: "Premium. Usa só suas preferências e os nomes dos alimentos; quantidades e calorias são calculadas pela Rigor.",
     previous: "Dia anterior",
     next: "Próximo dia",
     saved: "Cardápio salvo.",
@@ -822,7 +822,7 @@ export const ptBR = {
     benefits: [
       "Treino que ajusta a carga a cada série",
       "Metas de alimentação e cardápios do seu jeito",
-      "Resumos do treino e análise de refeições pelo Rigor",
+      "Análise de refeições por foto e cardápios pelo Rigor",
     ],
     account:
       "Depois de assinar, você entra com Apple, Google ou e-mail para guardar a assinatura e o plano.",
@@ -1004,7 +1004,7 @@ export const ptBR = {
     summaryBody: "Você registrou {sets} séries em {exercises} exercícios.",
     aiSummary: "Resumo do Rigor",
     aiConsent:
-      "Opcional: ao gerar, você autoriza enviar apenas quantidade de exercícios, séries e volume à OpenAI.",
+      "Opcional: para gerar, a Rigor usa só a quantidade de exercícios, séries e volume.",
     generating: "Gerando resumo…",
     generate: "Gerar resumo do Rigor",
     aiUnavailable:
@@ -1214,8 +1214,8 @@ export const ptBR = {
         "Armazenamento privado das fotos. Ao retirar, todas as fotos são apagadas.",
       ],
       ai_processing: [
-        "Processamento por IA",
-        "Envio de resumos ou imagens à OpenAI quando você usa esses recursos.",
+        "Análise automática da Rigor",
+        "Análise de fotos e resumos de treino pela Rigor quando você usa esses recursos (parceiros de processamento na Política de Privacidade).",
       ],
       marketing: ["Comunicações", "Novidades e ofertas da Rigor."],
     },
@@ -1393,7 +1393,7 @@ export const ptBR = {
     stackRange: "{from} a {to} kg · {count} cargas",
     configure: "Configurar cargas disponíveis",
     scanConsent:
-      "Só fotografe a coluna de pesos. Ao continuar, você autoriza o envio desta foto à OpenAI para ler as cargas. O Rigor não salva a imagem.",
+      "Só fotografe a coluna de pesos. Ao continuar, a Rigor analisa esta foto para ler as cargas e não salva a imagem.",
     reading: "Lendo foto…",
     choosePhoto: "Autorizar e escolher foto",
     openCamera: "Autorizar e abrir câmera",
@@ -1608,7 +1608,7 @@ export const ptBR = {
     reportComment: "Denunciar comentário",
     reported: "Denúncia registrada.",
     writeComment: "Escrever comentário",
-    moderationNote: "O texto pode ser analisado pela OpenAI para moderação.",
+    moderationNote: "O texto passa pela moderação automática da Rigor.",
     sendComment: "Enviar comentário",
     confirmDelete: "Confirmar exclusão",
     deletePost: "Excluir publicação",
@@ -1639,7 +1639,7 @@ export const ptBR = {
     followersOnly: "Só quem segue você verá esta publicação.",
     groupOnly: "Só integrantes do grupo verão esta publicação.",
     mediaModeration:
-      "O texto e a foto podem ser analisados pela OpenAI para moderação.",
+      "O texto e a foto passam pela moderação automática da Rigor.",
     publishFailed: "Não deu para publicar. Confira se o treino já sincronizou.",
     publishing: "Publicando…",
     publish: "Publicar",
@@ -1710,7 +1710,7 @@ export const en: Copy = {
     permission: "Allow camera access or use your photo library.",
     galleryOnly: "Use the photo library on this device.",
     consent:
-      "First time only: Rigor identifies the foods with an AI partner (OpenAI). The photo is sent without location data and isn't stored. You can turn this off in Profile › Account.",
+      "First time only: Rigor analyzes the photo to identify the foods. It's sent without location data and isn't stored. Processing partners are listed in the Privacy Policy. You can turn this off in Profile › Account.",
     allow: "Allow and identify",
     privacy:
       "Rigor analyzes the photo without location data and doesn't keep it.",
@@ -1793,7 +1793,7 @@ export const en: Copy = {
     alternate: "Try another option",
     suggesting: "Suggesting…",
     suggest: "Ask Rigor for a suggestion",
-    ai: "Premium. Only your preferences and food names are sent to OpenAI. Rigor calculates portions and calories.",
+    ai: "Premium. Uses only your preferences and food names; Rigor calculates portions and calories.",
     previous: "Previous day",
     next: "Next day",
     saved: "Meal plan saved.",
@@ -2487,7 +2487,7 @@ export const en: Copy = {
     benefits: [
       "Training that adjusts the load every set",
       "Nutrition targets and meal plans your way",
-      "Workout summaries and meal analysis by Rigor",
+      "Meal photo analysis and meal plans by Rigor",
     ],
     account:
       "After subscribing, sign in with Apple, Google or email to keep your subscription and plan.",
@@ -2669,7 +2669,7 @@ export const en: Copy = {
     summaryBody: "You logged {sets} sets across {exercises} exercises.",
     aiSummary: "Rigor summary",
     aiConsent:
-      "Optional: generating it sends only the number of exercises, sets and volume to OpenAI.",
+      "Optional: to generate it, Rigor uses only the number of exercises, sets and volume.",
     generating: "Generating summary…",
     generate: "Generate Rigor summary",
     aiUnavailable:
@@ -2875,8 +2875,8 @@ export const en: Copy = {
         "Private storage of your photos. Withdrawing deletes every photo.",
       ],
       ai_processing: [
-        "AI processing",
-        "Sending summaries or images to OpenAI when you use those features.",
+        "Rigor automatic analysis",
+        "Rigor analyzes photos and workout summaries when you use those features (processing partners in the Privacy Policy).",
       ],
       marketing: ["Communications", "News and offers from Rigor."],
     },
@@ -3050,7 +3050,7 @@ export const en: Copy = {
     stackRange: "{from} to {to} kg · {count} loads",
     configure: "Set available loads",
     scanConsent:
-      "Only photograph the weight column. By continuing you allow this photo to be sent to OpenAI to read the loads. Rigor doesn't save the image.",
+      "Only photograph the weight column. By continuing, Rigor analyzes this photo to read the loads and doesn't save the image.",
     reading: "Reading photo…",
     choosePhoto: "Allow and choose photo",
     openCamera: "Allow and open camera",
@@ -3257,7 +3257,7 @@ export const en: Copy = {
     reportComment: "Report comment",
     reported: "Report submitted.",
     writeComment: "Write a comment",
-    moderationNote: "The text may be checked by OpenAI for moderation.",
+    moderationNote: "The text goes through Rigor's automatic moderation.",
     sendComment: "Send comment",
     confirmDelete: "Confirm delete",
     deletePost: "Delete post",
@@ -3287,7 +3287,7 @@ export const en: Copy = {
     followersOnly: "Only your followers will see this post.",
     groupOnly: "Only group members will see this post.",
     mediaModeration:
-      "The text and photo may be checked by OpenAI for moderation.",
+      "The text and photo go through Rigor's automatic moderation.",
     publishFailed: "Couldn't post. Check whether the workout has synced.",
     publishing: "Posting…",
     publish: "Post",
@@ -3348,7 +3348,7 @@ export const es: Copy = {
     permission: "Permite el acceso a la cámara o usa la galería.",
     galleryOnly: "Usa la galería en este dispositivo.",
     consent:
-      "Solo la primera vez: Rigor identifica los alimentos con un socio de IA (OpenAI). La foto va sin datos de ubicación y no se guarda. Puedes desactivarlo en Perfil › Cuenta.",
+      "Solo la primera vez: Rigor analiza la foto para identificar los alimentos. Va sin datos de ubicación y no se guarda. Los socios de procesamiento están en la Política de privacidad. Puedes desactivarlo en Perfil › Cuenta.",
     allow: "Permitir e identificar",
     privacy: "Rigor analiza la foto sin datos de ubicación y no la guarda.",
     analyzing: "Analizando…",
@@ -3431,7 +3431,7 @@ export const es: Copy = {
     alternate: "Probar otra opción",
     suggesting: "Buscando sugerencias…",
     suggest: "Pedir una sugerencia a Rigor",
-    ai: "Premium. Solo se envían a OpenAI tus preferencias y los nombres de los alimentos. Rigor calcula las porciones y las calorías.",
+    ai: "Premium. Usa solo tus preferencias y los nombres de los alimentos; Rigor calcula las porciones y las calorías.",
     previous: "Día anterior",
     next: "Día siguiente",
     saved: "Menú guardado.",
@@ -4144,7 +4144,7 @@ export const es: Copy = {
     benefits: [
       "Entreno que ajusta la carga en cada serie",
       "Metas de alimentación y menús a tu manera",
-      "Resúmenes del entreno y análisis de comidas por Rigor",
+      "Análisis de comidas por foto y menús por Rigor",
     ],
     account:
       "Después de suscribirte, entras con Apple, Google o correo para guardar la suscripción y el plan.",
@@ -4328,7 +4328,7 @@ export const es: Copy = {
     summaryBody: "Registraste {sets} series en {exercises} ejercicios.",
     aiSummary: "Resumen de Rigor",
     aiConsent:
-      "Opcional: al generarlo, autorizas enviar a OpenAI solo la cantidad de ejercicios, series y volumen.",
+      "Opcional: para generarlo, Rigor usa solo la cantidad de ejercicios, series y volumen.",
     generating: "Generando resumen…",
     generate: "Generar resumen de Rigor",
     aiUnavailable:
@@ -4538,8 +4538,8 @@ export const es: Copy = {
         "Almacenamiento privado de tus fotos. Al retirarlo, todas las fotos se borran.",
       ],
       ai_processing: [
-        "Procesamiento por IA",
-        "Envío de resúmenes o imágenes a OpenAI cuando usas esas funciones.",
+        "Análisis automático de Rigor",
+        "Rigor analiza fotos y resúmenes de entrenos cuando usas esas funciones (socios de procesamiento en la Política de privacidad).",
       ],
       marketing: ["Comunicaciones", "Novedades y ofertas de Rigor."],
     },
@@ -4717,7 +4717,7 @@ export const es: Copy = {
     stackRange: "{from} a {to} kg · {count} cargas",
     configure: "Configurar cargas disponibles",
     scanConsent:
-      "Fotografía solo la columna de pesos. Al continuar, autorizas enviar esta foto a OpenAI para leer las cargas. Rigor no guarda la imagen.",
+      "Fotografía solo la columna de pesos. Al continuar, Rigor analiza esta foto para leer las cargas y no guarda la imagen.",
     reading: "Leyendo foto…",
     choosePhoto: "Autorizar y elegir foto",
     openCamera: "Autorizar y abrir la cámara",
@@ -4931,7 +4931,7 @@ export const es: Copy = {
     reportComment: "Denunciar comentario",
     reported: "Denuncia registrada.",
     writeComment: "Escribir comentario",
-    moderationNote: "El texto puede ser analizado por OpenAI para moderación.",
+    moderationNote: "El texto pasa por la moderación automática de Rigor.",
     sendComment: "Enviar comentario",
     confirmDelete: "Confirmar eliminación",
     deletePost: "Eliminar publicación",
@@ -4962,7 +4962,7 @@ export const es: Copy = {
     followersOnly: "Solo quienes te siguen verán esta publicación.",
     groupOnly: "Solo los miembros del grupo verán esta publicación.",
     mediaModeration:
-      "El texto y la foto pueden ser analizados por OpenAI para moderación.",
+      "El texto y la foto pasan por la moderación automática de Rigor.",
     publishFailed:
       "No se pudo publicar. Revisa si el entreno ya se sincronizó.",
     publishing: "Publicando…",

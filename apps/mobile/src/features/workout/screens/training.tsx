@@ -1164,7 +1164,8 @@ export function Summary() {
   const history = workouts((s) => s.history);
   const ai = useWorkoutSummary(
     active?.session.id,
-    Boolean(active?.session.completedAt && !active.queue.length),
+    features.workoutSummary &&
+      Boolean(active?.session.completedAt && !active.queue.length),
   );
   if (!active?.session.completedAt) return <NoWorkout />;
   const { session } = active;
@@ -1256,7 +1257,7 @@ export function Summary() {
                 ).size,
               })}
         </Text>
-        {ai.query.data?.status === "ready" ? (
+        {!features.workoutSummary ? null : ai.query.data?.status === "ready" ? (
           <>
             <Label tone="ice">{f.aiSummary}</Label>
             <Text weight="semibold">{ai.query.data.headline}</Text>
