@@ -1,11 +1,22 @@
-import { kg } from "@rigor/domain";
 import { format } from "@rigor/i18n";
 import { useQuery } from "@tanstack/react-query";
+import { Plus } from "lucide-react-native";
 import { useState } from "react";
+import { Pressable, View } from "react-native";
 import { api } from "../../../lib/api";
 import { copy } from "../../../lib/i18n";
 import { backendEnabled } from "../../../lib/supabase";
-import { Button, Card, Field, Label, Text } from "../../../ui";
+import {
+  Button,
+  Card,
+  Field,
+  fill,
+  Icon,
+  Label,
+  row,
+  Text,
+  useColors,
+} from "../../../ui";
 import { decimal } from "../../onboarding";
 import { nutritionNumber } from "../presentation";
 
@@ -19,18 +30,17 @@ type Food = {
   carbs: number;
   fat: number;
 };
+export type FoodPortion = {
+  name: string;
+  grams: number;
+  kcal: number;
+  protein: number;
+  carbs: number;
+  fat: number;
+};
 /** Adds a TACO food (per 100 g) to the meal form, scaled by the grams the person ate. */
-export function FoodSearch({
-  onAdd,
-}: {
-  onAdd: (item: {
-    name: string;
-    kcal: number;
-    protein: number;
-    carbs: number;
-    fat: number;
-  }) => void;
-}) {
+export function FoodSearch({ onAdd }: { onAdd: (item: FoodPortion) => void }) {
+  const colors = useColors();
   const [text, setText] = useState("");
   const [picked, setPicked] = useState<Food>();
   const [grams, setGrams] = useState("100");
@@ -71,30 +81,38 @@ export function FoodSearch({
               })}
             </Text>
           )}
-          <Button
-            label={t.add}
-            disabled={!valid}
-            onPress={() => {
-              const factor = amount / 100;
-              const round = (value: number) =>
-                Math.round(value * factor * 10) / 10;
-              onAdd({
-                name: `${picked.name} (${kg(amount)} g)`,
-                kcal: Math.round(picked.kcal * factor),
-                protein: round(picked.protein),
-                carbs: round(picked.carbs),
-                fat: round(picked.fat),
-              });
-              setPicked(undefined);
-              setText("");
-              setGrams("100");
-            }}
-          />
-          <Button
-            variant="ghost"
-            label={t.chooseAnother}
-            onPress={() => setPicked(undefined)}
-          />
+          <View style={{ ...row, gap: 10 }}>
+            <View style={fill}>
+              <Button
+                variant="outline"
+                label={t.back}
+                onPress={() => setPicked(undefined)}
+              />
+            </View>
+            <View style={fill}>
+              <Button
+                label={t.addShort}
+                style={{ minHeight: 48 }}
+                disabled={!valid}
+                onPress={() => {
+                  const factor = amount / 100;
+                  const round = (value: number) =>
+                    Math.round(value * factor * 10) / 10;
+                  onAdd({
+                    name: picked.name,
+                    grams: amount,
+                    kcal: Math.round(picked.kcal * factor),
+                    protein: round(picked.protein),
+                    carbs: round(picked.carbs),
+                    fat: round(picked.fat),
+                  });
+                  setPicked(undefined);
+                  setText("");
+                  setGrams("100");
+                }}
+              />
+            </View>
+          </View>
         </>
       ) : (
         <>
@@ -108,13 +126,28 @@ export function FoodSearch({
           {query.isFetching && <Text tone="muted">{t.searching}</Text>}
           {query.isError && <Text tone="warning">{t.searchFailed}</Text>}
           {query.data?.length === 0 && <Text tone="muted">{t.noResults}</Text>}
+          {/* Results as rows: name, then energy per 100 g. */}
           {query.data?.map((food) => (
-            <Button
+            <Pressable
               key={food.id}
-              variant="ghost"
-              label={`${food.name} · ${nutritionNumber(food.kcal)} kcal/100 g`}
+              accessibilityRole="button"
               onPress={() => setPicked(food)}
-            />
+              style={({ pressed }) => ({
+                ...row,
+                minHeight: 52,
+                borderTopWidth: 1,
+                borderTopColor: colors.border,
+                opacity: pressed ? 0.7 : 1,
+              })}
+            >
+              <View style={fill}>
+                <Text numberOfLines={2}>{food.name}</Text>
+                <Text size={12} tone="muted">
+                  {format(t.per100, { kcal: nutritionNumber(food.kcal) })}
+                </Text>
+              </View>
+              <Icon glyph={Plus} tone="accent" size={18} />
+            </Pressable>
           ))}
         </>
       )}

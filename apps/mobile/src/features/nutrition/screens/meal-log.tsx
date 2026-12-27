@@ -1,13 +1,26 @@
 import { format } from "@rigor/i18n";
 import { router, useLocalSearchParams } from "expo-router";
+import { Trash2 } from "lucide-react-native";
 import { useState } from "react";
 import { View } from "react-native";
 import { copy } from "../../../lib/i18n";
-import { Button, Field, Header, Label, row, Screen, Text } from "../../../ui";
+import {
+  Button,
+  Card,
+  Field,
+  fill,
+  Header,
+  IconAction,
+  Label,
+  PillButton,
+  row,
+  Screen,
+  Text,
+} from "../../../ui";
 import { decimal } from "../../onboarding";
 import { useNutrition } from "..";
-import { mealSlotLabel } from "../presentation";
-import { FoodSearch } from "./food-search";
+import { mealSlotLabel, nutritionNumber } from "../presentation";
+import { type FoodPortion, FoodSearch } from "./food-search";
 import { SlotPicker } from "./slot-picker";
 
 const t = copy.foodDiary;
@@ -19,12 +32,32 @@ const labels = [
 type Form = Record<"title" | "kcal" | "protein" | "carbs" | "fat", string>;
 const close = () =>
   router.canGoBack() ? router.back() : router.replace("/alimentacao");
+/** Meal type that fits the time of day, when the person didn't pick one. */
+export function slotForHour(hour: number) {
+  return hour < 10
+    ? "Café"
+    : hour < 15
+      ? "Almoço"
+      : hour < 18
+        ? "Lanche"
+        : hour < 22
+          ? "Jantar"
+          : "Ceia";
+}
+const round = (value: number) => Math.round(value * 10) / 10;
 
-/** Full screen to log a meal; a planned meal can prefill it via params. */
+/**
+ * Logs a meal. Coming from a meal's "+" the type is already set (no second
+ * pick); foods added from the TACO search are listed one per line.
+ */
 export function MealLog() {
   const params = useLocalSearchParams<Partial<Form> & { slot?: string }>();
   const data = useNutrition();
-  const [slot, setSlot] = useState(params.slot ?? "Outro");
+  const [slot, setSlot] = useState(
+    params.slot ?? slotForHour(new Date().getHours()),
+  );
+  const [picking, setPicking] = useState(!params.slot);
+  const [foods, setFoods] = useState<FoodPortion[]>([]);
   const [form, setForm] = useState<Form>({
     title: params.title ?? "",
     kcal: params.kcal ?? "",
@@ -33,15 +66,35 @@ export function MealLog() {
     fat: params.fat ?? "",
   });
   const [invalid, setInvalid] = useState(false);
+  const total = foods.reduce(
+    (sum, food) => ({
+      kcal: sum.kcal + food.kcal,
+      protein: sum.protein + food.protein,
+      carbs: sum.carbs + food.carbs,
+      fat: sum.fat + food.fat,
+    }),
+    { kcal: 0, protein: 0, carbs: 0, fat: 0 },
+  );
   const save = () => {
-    const meal = {
-      title: form.title.trim(),
-      slot,
-      kcal: decimal(form.kcal),
-      protein: decimal(form.protein || "0"),
-      carbs: decimal(form.carbs || "0"),
-      fat: decimal(form.fat || "0"),
-    };
+    const meal = foods.length
+      ? {
+          title: (
+            form.title.trim() || foods.map((food) => food.name).join(", ")
+          ).slice(0, 100),
+          slot,
+          kcal: Math.round(total.kcal),
+          protein: round(total.protein),
+          carbs: round(total.carbs),
+          fat: round(total.fat),
+        }
+      : {
+          title: form.title.trim(),
+          slot,
+          kcal: decimal(form.kcal),
+          protein: decimal(form.protein || "0"),
+          carbs: decimal(form.carbs || "0"),
+          fat: decimal(form.fat || "0"),
+        };
     if (
       !meal.title ||
       !(meal.kcal > 0 && meal.kcal <= 5000) ||
@@ -73,51 +126,94 @@ export function MealLog() {
         </>
       }
     >
-      <Label>{t.mealType}</Label>
-      <SlotPicker value={slot} onChange={setSlot} />
-      <FoodSearch
-        onAdd={(item) => {
-          const add = (current: string, value: number) =>
-            String(
-              Math.round(((decimal(current || "0") || 0) + value) * 10) / 10,
-            );
-          setForm({
-            title: [form.title.trim(), item.name]
-              .filter(Boolean)
-              .join(", ")
-              .slice(0, 100),
-            kcal: add(form.kcal, item.kcal),
-            protein: add(form.protein, item.protein),
-            carbs: add(form.carbs, item.carbs),
-            fat: add(form.fat, item.fat),
-          });
-        }}
-      />
+      {picking ? (
+        <>
+          <Label>{t.mealType}</Label>
+          <SlotPicker
+            value={slot}
+            onChange={(value) => {
+              setSlot(value);
+              if (params.slot) setPicking(false);
+            }}
+          />
+        </>
+      ) : (
+        <View style={row}>
+          <View style={fill}>
+            <Label>{t.mealType}</Label>
+          </View>
+          <PillButton
+            label={`${mealSlotLabel(slot)} · ${t.change}`}
+            tone="text"
+            onPress={() => setPicking(true)}
+          />
+        </View>
+      )}
+      <FoodSearch onAdd={(food) => setFoods([...foods, food])} />
+      {foods.length > 0 && (
+        <Card style={{ gap: 0, paddingVertical: 4 }}>
+          {foods.map((food, index) => (
+            <View
+              key={`${food.name}-${index}`}
+              style={{ ...row, minHeight: 56 }}
+            >
+              <View style={fill}>
+                <Text weight="semibold" numberOfLines={2}>
+                  {food.name}
+                </Text>
+                <Text size={12} tone="muted">
+                  {nutritionNumber(food.grams)} g · {nutritionNumber(food.kcal)}{" "}
+                  kcal
+                </Text>
+              </View>
+              <IconAction
+                label={t.removeFood}
+                icon={Trash2}
+                onPress={() =>
+                  setFoods(foods.filter((_, other) => other !== index))
+                }
+              />
+            </View>
+          ))}
+          <Text weight="semibold" style={{ paddingVertical: 10 }}>
+            {format(t.totals, {
+              kcal: nutritionNumber(Math.round(total.kcal)),
+              protein: nutritionNumber(round(total.protein)),
+              carbs: nutritionNumber(round(total.carbs)),
+              fat: nutritionNumber(round(total.fat)),
+            })}
+          </Text>
+        </Card>
+      )}
       <Field
-        label={t.name}
+        label={foods.length ? t.nameOptional : t.name}
         maxLength={100}
         value={form.title}
         onChangeText={(title) => setForm({ ...form, title })}
       />
-      <Field
-        label={t.energy}
-        unit="kcal"
-        keyboardType="decimal-pad"
-        value={form.kcal}
-        onChangeText={(kcal) => setForm({ ...form, kcal })}
-      />
-      <View style={{ ...row, alignItems: "flex-start" }}>
-        {labels.map(([key, label]) => (
-          <View key={key} style={{ flex: 1 }}>
-            <Field
-              label={`${label} (g)`}
-              keyboardType="decimal-pad"
-              value={form[key]}
-              onChangeText={(value) => setForm({ ...form, [key]: value })}
-            />
+      {!foods.length && (
+        <>
+          <Field
+            label={t.energy}
+            unit="kcal"
+            keyboardType="decimal-pad"
+            value={form.kcal}
+            onChangeText={(kcal) => setForm({ ...form, kcal })}
+          />
+          <View style={{ ...row, alignItems: "flex-start" }}>
+            {labels.map(([key, label]) => (
+              <View key={key} style={{ flex: 1 }}>
+                <Field
+                  label={`${label} (g)`}
+                  keyboardType="decimal-pad"
+                  value={form[key]}
+                  onChangeText={(value) => setForm({ ...form, [key]: value })}
+                />
+              </View>
+            ))}
           </View>
-        ))}
-      </View>
+        </>
+      )}
     </Screen>
   );
 }
