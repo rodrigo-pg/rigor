@@ -231,7 +231,9 @@ export const ptBR = {
     position: "Posição {index} de {total}",
     allDone: "Rotina completa.",
     finishShort: "Concluir",
-    noTimer: "Sem cronômetro",
+    noTimer: "Registrar",
+    timerShort: "Cronômetro",
+    saveShort: "Salvar",
     goalCue: "Meta de {minutes} min atingida.",
   },
   water: {
@@ -1910,7 +1912,9 @@ export const en: Copy = {
     position: "Position {index} of {total}",
     allDone: "Routine complete.",
     finishShort: "Done",
-    noTimer: "No timer",
+    noTimer: "Log it",
+    timerShort: "Timer",
+    saveShort: "Save",
     goalCue: "{minutes}-minute goal reached.",
   },
   water: {
@@ -3541,7 +3545,9 @@ export const es: Copy = {
     position: "Posición {index} de {total}",
     allDone: "Rutina completa.",
     finishShort: "Concluir",
-    noTimer: "Sin cronómetro",
+    noTimer: "Registrar",
+    timerShort: "Cronómetro",
+    saveShort: "Guardar",
     goalCue: "Meta de {minutes} min alcanzada.",
   },
   water: {

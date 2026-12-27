@@ -15,7 +15,10 @@ import {
   Check,
   Dumbbell,
   HeartPulse,
+  PenLine,
+  SkipForward,
   StretchHorizontal,
+  Timer,
 } from "lucide-react-native";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { Platform, Pressable, View } from "react-native";
@@ -368,7 +371,8 @@ export function BlockStep({
   const skip = (
     <Button
       label={h.skip}
-      variant="ghost"
+      variant="outline"
+      icon={SkipForward}
       onPress={() => {
         try {
           void cancelBlockCues();
@@ -389,12 +393,20 @@ export function BlockStep({
     form && !mobility ? (
       <>
         {alert}
-        <Button label={h.logCardio} onPress={save} />
-        <Button
-          label={h.backToTimer}
-          variant="ghost"
-          onPress={() => setForm(false)}
-        />
+        <View style={{ ...row, gap: 10 }}>
+          <View style={fill}>
+            <Button
+              label={h.timerShort}
+              variant="outline"
+              icon={Timer}
+              style={equal}
+              onPress={() => setForm(false)}
+            />
+          </View>
+          <View style={fill}>
+            <Button label={h.saveShort} style={equal} onPress={save} />
+          </View>
+        </View>
       </>
     ) : (
       <>
@@ -430,7 +442,8 @@ export function BlockStep({
             <View style={fill}>
               <Button
                 label={mobility ? h.finishShort : h.noTimer}
-                variant="ghost"
+                variant="outline"
+                icon={mobility ? Check : PenLine}
                 onPress={() =>
                   mobility ? log(block.minutes, 3) : setForm(true)
                 }
