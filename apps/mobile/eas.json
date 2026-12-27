@@ -17,5 +17,13 @@
       "environment": "production",
       "autoIncrement": true
     }
+  },
+  "submit": {
+    "production": {
+      "ios": {
+        "ascAppId": "6843503439",
+        "appleTeamId": "69YWMU6BFV"
+      }
+    }
   }
 }
