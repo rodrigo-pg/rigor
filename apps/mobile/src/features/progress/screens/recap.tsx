@@ -2,9 +2,9 @@ import { kg } from "@rigor/domain";
 import { format } from "@rigor/i18n";
 import { router, useLocalSearchParams } from "expo-router";
 import * as Sharing from "expo-sharing";
-import { X } from "lucide-react-native";
+import { ChevronLeft, Share2, X } from "lucide-react-native";
 import { type ComponentRef, useRef, useState } from "react";
-import { Platform, useWindowDimensions, View } from "react-native";
+import { Platform, Pressable, useWindowDimensions, View } from "react-native";
 import { captureRef, releaseCapture } from "react-native-view-shot";
 import { track } from "../../../lib/analytics";
 import { copy, locale } from "../../../lib/i18n";
@@ -12,6 +12,7 @@ import {
   Button,
   Display,
   fill,
+  Icon,
   IconButton,
   Label,
   Loading,
@@ -25,6 +26,42 @@ import {
 import { useRecap } from "../api/recap";
 
 const t = copy.recap;
+const equal = { minHeight: 56 } as const;
+/** 56 pt square icon button, same height as the main button. */
+function Square({
+  label,
+  glyph,
+  onPress,
+  disabled = false,
+}: {
+  label: string;
+  glyph: typeof X;
+  onPress: () => void;
+  disabled?: boolean;
+}) {
+  const c = useColors();
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      accessibilityState={{ disabled }}
+      disabled={disabled}
+      onPress={onPress}
+      style={({ pressed }) => ({
+        width: 56,
+        height: 56,
+        borderRadius: 12,
+        borderWidth: 1,
+        borderColor: c.border,
+        alignItems: "center",
+        justifyContent: "center",
+        opacity: disabled ? 0.5 : pressed ? 0.7 : 1,
+      })}
+    >
+      <Icon glyph={glyph} />
+    </Pressable>
+  );
+}
 export function Recap() {
   const { mes } = useLocalSearchParams<{ mes: string }>();
   const { recap, valid, query, premium, loading } = useRecap(mes ?? "");
@@ -100,30 +137,28 @@ export function Recap() {
         recap?.workouts && !query.isError ? (
           <>
             {error && <Text tone="warning">{t.shareUnavailable}</Text>}
-            <View
-              style={{
-                ...row,
-                justifyContent: "space-between",
-                flexWrap: "wrap",
-              }}
-            >
+            {/* One row, one height: back and share as square icons, next. */}
+            <View style={{ ...row, gap: 10 }}>
               {step > 0 && (
-                <Button
+                <Square
                   label={t.previous}
-                  variant="ghost"
+                  glyph={ChevronLeft}
                   onPress={() => set(step - 1)}
                 />
               )}
-              <Button
+              <Square
                 label={t.share}
-                variant="outline"
+                glyph={Share2}
                 disabled={sharing}
                 onPress={() => void share()}
               />
-              <Button
-                label={step === 4 ? t.done : t.next}
-                onPress={() => (step === 4 ? close() : set(step + 1))}
-              />
+              <View style={fill}>
+                <Button
+                  label={step === 4 ? t.done : t.next}
+                  style={equal}
+                  onPress={() => (step === 4 ? close() : set(step + 1))}
+                />
+              </View>
             </View>
           </>
         ) : undefined
