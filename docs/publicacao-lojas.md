@@ -238,3 +238,7 @@ Inclua:
 - Mudança só de JavaScript (telas, textos, regras do app): `cd apps/mobile && bun run update` publica no canal `production` com as variáveis do ambiente `production` do EAS. O app baixa ao abrir e aplica na abertura seguinte.
 - Mudança nativa (biblioteca nova com código nativo, permissão, ícone, `app.config.ts` nativo, versão do Expo): o fingerprint muda e precisa de build novo; updates antigos não chegam a builds com outro fingerprint.
 - Updates precisam respeitar a App Review (2.5.2): só correções e ajustes, sem mudar o propósito do app.
+
+## Build local (sem gastar a cota do EAS)
+- Requisitos no Mac: Xcode com a plataforma iOS (Xcode › Settings › Components, ou `xcodebuild -downloadPlatform iOS`), CocoaPods, `brew install fastlane` e os certificados intermediários da Apple (WWDR G3–G6) no Keychain; sem eles o EAS acusa "Distribution certificate … hasn't been imported successfully".
+- `cd apps/mobile && bun run build:ios` gera `rigor.ipa` com as credenciais e variáveis `production` do EAS (o número do build sobe sozinho); `bun run submit:ios` envia ao App Store Connect e apaga o arquivo; `bun run release:ios` faz os dois. `.ipa`/`.apk`/`.aab` estão no `.gitignore`.
