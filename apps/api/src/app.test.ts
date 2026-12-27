@@ -2147,6 +2147,34 @@ describe.skipIf(!url)("Postgres: onboarding and sync", () => {
         expect.objectContaining({ name: profile.gymName, active: false }),
       ]),
     });
+    // Redoing onboarding with the same place reuses the gym, no copies.
+    const again = await token(crypto.randomUUID(), true);
+    expect(
+      (
+        await call("/v1/onboarding", again, {
+          ...profile,
+          gymName: "casa nova ",
+          preset: "home",
+          equipment: ["dumbbells"],
+          plates: [],
+        })
+      ).status,
+    ).toBe(200);
+    expect(
+      (
+        await call("/v1/auth/claim", owner, {
+          anonymousAccessToken: again,
+          strategy: "use_new",
+        })
+      ).status,
+    ).toBe(200);
+    const listed = (await (await call("/v1/gyms", owner)).json()) as {
+      items: { name: string; active: boolean; equipment: string[] }[];
+    };
+    expect(listed.items).toHaveLength(2);
+    expect(listed.items.find((gym) => gym.active)?.equipment).toEqual([
+      "dumbbells",
+    ]);
     const keeper = await token(crypto.randomUUID());
     expect((await call("/v1/onboarding", keeper, profile)).status).toBe(200);
     const second = await token(crypto.randomUUID(), true);

@@ -235,19 +235,36 @@ export async function adoptProfileGym(
   },
 ) {
   const rows = await tx
-    .select({ id: gyms.id })
+    .select({ id: gyms.id, name: gyms.name, preset: gyms.preset })
     .from(gyms)
     .where(eq(gyms.userId, userId));
   if (!rows.length) return;
-  await tx.update(gyms).set({ active: false }).where(eq(gyms.userId, userId));
-  await tx.insert(gyms).values({
-    id: Bun.randomUUIDv7(),
-    userId,
+  const data = {
     name: profile.gymName,
     preset: profile.preset,
     equipment: profile.equipment,
     plates: profile.plates,
     stacks: profile.stacks ?? {},
+  };
+  await tx.update(gyms).set({ active: false }).where(eq(gyms.userId, userId));
+  // Redoing onboarding with the same place reuses that gym (and its records)
+  // instead of piling up copies of "Minha academia".
+  const same = rows.find(
+    (row) =>
+      row.preset === profile.preset &&
+      row.name.trim().toLowerCase() === profile.gymName.trim().toLowerCase(),
+  );
+  if (same) {
+    await tx
+      .update(gyms)
+      .set({ ...data, active: true })
+      .where(owner(userId, same.id));
+    return;
+  }
+  await tx.insert(gyms).values({
+    id: Bun.randomUUIDv7(),
+    userId,
+    ...data,
     active: true,
   });
 }

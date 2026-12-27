@@ -464,21 +464,24 @@ export function Strength() {
     >
       <Display>{t.strength}</Display>
       <Text tone="muted">{t.strengthUnavailable}</Text>
-      <View style={{ ...row, flexWrap: "wrap" }}>
-        <Chip
-          label={t.allGyms}
-          selected={!gymId}
-          onPress={() => setGymId(undefined)}
-        />
-        {gyms.items.map((gym) => (
+      {/* The filter only helps with more than one gym. */}
+      {gyms.items.length > 1 && (
+        <View style={{ ...row, flexWrap: "wrap" }}>
           <Chip
-            key={gym.id}
-            label={gym.name}
-            selected={gym.id === gymId}
-            onPress={() => setGymId(gym.id)}
+            label={t.allGyms}
+            selected={!gymId}
+            onPress={() => setGymId(undefined)}
           />
-        ))}
-      </View>
+          {gyms.items.map((gym) => (
+            <Chip
+              key={gym.id}
+              label={gym.name}
+              selected={gym.id === gymId}
+              onPress={() => setGymId(gym.id)}
+            />
+          ))}
+        </View>
+      )}
       {query.isError ? (
         <Button
           variant="outline"
