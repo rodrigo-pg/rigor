@@ -102,9 +102,6 @@ function StrengthChart() {
 /** Weekly cardio minutes (bars) and mobility sessions, for hybrid plans. */
 function ActivityCard() {
   const history = workouts((s) => s.history);
-  // Select the stored value; a fresh `[]` fallback inside the selector makes
-  // zustand re-render forever (React #185) when the routine has no modalities.
-  const modalities = onboarding((s) => s.profile?.modalities) ?? [];
   const { items: activities } = useActivities();
   const weeks = weeklyActivity(history, 6, new Date(), activities);
   const current = weeks.at(-1);
@@ -116,12 +113,6 @@ function ActivityCard() {
   const any = weeks.some(
     (week) => week.cardioMinutes > 0 || week.mobilitySessions > 0,
   );
-  if (
-    !any &&
-    !modalities.includes("cardio") &&
-    !modalities.includes("mobility")
-  )
-    return null;
   return (
     <Card>
       <View style={{ ...row, justifyContent: "space-between" }}>

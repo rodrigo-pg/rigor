@@ -1,3 +1,4 @@
+import { defaultModalities } from "@rigor/domain/hybrid";
 import { defaultPace, nutritionTargets } from "@rigor/domain/nutrition";
 import { format } from "@rigor/i18n";
 import { experiences, goals, presets } from "@rigor/shared-types";
@@ -257,7 +258,16 @@ export function Wizard({ step }: { step: Step }) {
           description={t.goalDetails[i]}
           icon={[Target, Dumbbell, ArrowUp, Heart][i]}
           selected={draft.goal === id}
-          onPress={() => patch({ goal: id })}
+          onPress={() => {
+            // Follow the goal's defaults until the person changes them.
+            const untouched =
+              [...(draft.modalities ?? [])].sort().join() ===
+              [...defaultModalities(draft.goal)].sort().join();
+            patch({
+              goal: id,
+              ...(untouched ? { modalities: defaultModalities(id) } : {}),
+            });
+          }}
         />
       ));
       break;

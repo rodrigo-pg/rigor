@@ -230,6 +230,7 @@ export const ptBR = {
     nextPosition: "Próxima: {name}",
     position: "Posição {index} de {total}",
     allDone: "Rotina completa.",
+    goalCue: "Meta de {minutes} min atingida.",
   },
   water: {
     title: "Água",
@@ -1906,6 +1907,7 @@ export const en: Copy = {
     nextPosition: "Next: {name}",
     position: "Position {index} of {total}",
     allDone: "Routine complete.",
+    goalCue: "{minutes}-minute goal reached.",
   },
   water: {
     title: "Water",
@@ -3534,6 +3536,7 @@ export const es: Copy = {
     nextPosition: "Siguiente: {name}",
     position: "Posición {index} de {total}",
     allDone: "Rutina completa.",
+    goalCue: "Meta de {minutes} min alcanzada.",
   },
   water: {
     title: "Agua",

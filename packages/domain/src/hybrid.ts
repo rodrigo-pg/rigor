@@ -402,3 +402,13 @@ export function weeklyActivity(
   }
   return result;
 }
+/**
+ * Starting modalities for the onboarding (the person can change them):
+ * mobility for everyone (ACSM, 2–3×/week); cardio when the goal is fat loss
+ * or health, opt-in for muscle and strength goals.
+ */
+export function defaultModalities(goal?: OnboardingInput["goal"]): Modality[] {
+  return goal === "fat_loss" || goal === "health"
+    ? ["strength", "cardio", "mobility"]
+    : ["strength", "mobility"];
+}

@@ -1,4 +1,5 @@
 import { gymEquipment, plateSizes } from "@rigor/domain";
+import { defaultModalities } from "@rigor/domain/hybrid";
 import type { Mode } from "@rigor/domain/nutrition";
 import type { GymPreset, OnboardingInput, Program } from "@rigor/shared-types";
 import { create } from "zustand";
@@ -61,7 +62,7 @@ const initial: Draft = {
   plates: plateSizes,
   injuries: [],
   lifts: {},
-  modalities: ["strength"],
+  modalities: defaultModalities(),
   priority: "strength",
   cardio: "run",
 };

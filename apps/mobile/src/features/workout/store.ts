@@ -158,6 +158,7 @@ export function togglePause(now = Date.now()) {
 }
 /** Cancels the workout in progress (recorded as abandoned). */
 export function cancelWorkout() {
+  void import("./block-cues").then((cues) => cues.cancelBlockCues());
   command({ type: "abandon" });
 }
 

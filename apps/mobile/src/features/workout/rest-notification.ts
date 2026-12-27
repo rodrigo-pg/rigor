@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Platform } from "react-native";
 
-async function hasPermission(request = false) {
+export async function hasPermission(request = false) {
   if (Platform.OS === "web") return false;
   const notifications = await import("expo-notifications");
   if (Platform.OS === "android") {

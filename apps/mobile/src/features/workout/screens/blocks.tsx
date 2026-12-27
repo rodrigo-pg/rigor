@@ -35,6 +35,7 @@ import {
   useColors,
 } from "../../../ui";
 import { decimal } from "../../onboarding";
+import { type Cue, cancelBlockCues, scheduleBlockCues } from "../block-cues";
 import {
   command,
   nextExercise,
@@ -284,7 +285,42 @@ export function BlockStep({
       // Sound is a nice-to-have; vibration already went out.
     }
   }, [at.index, position, total, running, phases.length, beep]);
+  // Notifications for the coming phase changes (screen locked or app away).
+  const offset = timer?.offsetMs;
+  const startedAt = timer?.startedAt;
+  // Reschedules only when the timer starts, pauses or jumps.
+  useEffect(() => {
+    if (!startedAt) {
+      void cancelBlockCues();
+      return;
+    }
+    const base = Date.now() - position * 1000;
+    const cues: Cue[] = [];
+    if (phases.length === 1 && phases[0]?.kind === "steady") {
+      cues.push({
+        at: base + total * 1000,
+        body: format(h.goalCue, { minutes: block.minutes }),
+      });
+    } else {
+      for (let index = at.index + 1; index < phases.length; index++) {
+        const phase = phases[index];
+        if (!phase) continue;
+        cues.push({
+          at: base + phaseStart(phases, index) * 1000,
+          body:
+            phase.kind === "switch"
+              ? h.switchSide
+              : phase.kind === "hold" && phase.side === 2
+                ? `${phaseLabel(phase)} · ${format(h.side, { side: 2 })}`
+                : phaseLabel(phase),
+        });
+      }
+      cues.push({ at: base + total * 1000, body: h.allDone });
+    }
+    void scheduleBlockCues(blockTitle(block), cues);
+  }, [startedAt, offset, block.id]);
   const log = (time: number, effort: number, km?: number) => {
+    void cancelBlockCues();
     try {
       command({
         type: "log_block",
@@ -334,6 +370,7 @@ export function BlockStep({
       variant="ghost"
       onPress={() => {
         try {
+          void cancelBlockCues();
           command({ type: "skip_block", blockId: block.id });
           setFocus(undefined);
         } catch {

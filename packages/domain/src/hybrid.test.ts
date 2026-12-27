@@ -6,6 +6,7 @@ import type {
 } from "@rigor/shared-types";
 import {
   blockMinutes,
+  defaultModalities,
   hybridMix,
   intervalRounds,
   prescribeBlocks,
@@ -475,5 +476,15 @@ describe("fitDay and skip_block", () => {
         base,
       ),
     ).toThrow();
+  });
+  test("default modalities follow the goal", () => {
+    expect(defaultModalities()).toEqual(["strength", "mobility"]);
+    expect(defaultModalities("hypertrophy")).toEqual(["strength", "mobility"]);
+    expect(defaultModalities("fat_loss")).toEqual([
+      "strength",
+      "cardio",
+      "mobility",
+    ]);
+    expect(defaultModalities("health")).toContain("cardio");
   });
 });
