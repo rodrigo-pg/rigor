@@ -5,7 +5,8 @@
   "scripts": {
     "dev": "expo start --dev-client",
     "web": "expo start --web",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "update": "bunx eas-cli update --channel production --environment production --platform ios --auto"
   },
   "dependencies": {
     "@elysiajs/eden": "^1.4.0",
@@ -42,6 +43,7 @@
     "expo-splash-screen": "~58.0.15",
     "expo-status-bar": "~58.0.5",
     "expo-system-ui": "~58.0.7",
+    "expo-updates": "~58.0.25",
     "html2canvas-pro": "^2.4.4",
     "i18next": "^25.0.0",
     "lucide-react-native": "^1.0.0",

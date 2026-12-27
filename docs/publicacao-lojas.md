@@ -232,3 +232,9 @@ Inclua:
 - [ ] Notas para o revisor com acesso de teste.
 - [ ] Assinatura selecionada junto com a primeira versão (iOS).
 - [ ] Publicação manual ou gradual definida.
+
+## Atualizações sem build (EAS Update)
+- `expo-updates` com `runtimeVersion: { policy: "fingerprint" }`; o build `production` usa o canal `production`.
+- Mudança só de JavaScript (telas, textos, regras do app): `cd apps/mobile && bun run update` publica no canal `production` com as variáveis do ambiente `production` do EAS. O app baixa ao abrir e aplica na abertura seguinte.
+- Mudança nativa (biblioteca nova com código nativo, permissão, ícone, `app.config.ts` nativo, versão do Expo): o fingerprint muda e precisa de build novo; updates antigos não chegam a builds com outro fingerprint.
+- Updates precisam respeitar a App Review (2.5.2): só correções e ajustes, sem mudar o propósito do app.

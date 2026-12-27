@@ -8,7 +8,16 @@ const config: ExpoConfig = {
     eas: { projectId: "f3255cdb-e1a8-4682-91d0-514820938ffa" },
   },
   scheme: "rigor",
-  version: "0.1.0",
+  // Marketing version: must match the App Store Connect version page.
+  version: "1.0.0",
+  // OTA updates (EAS Update). JS-only changes ship with `eas update`; the
+  // fingerprint changes (and needs a new build) only when native code does.
+  runtimeVersion: { policy: "fingerprint" },
+  updates: {
+    url: "https://u.expo.dev/f3255cdb-e1a8-4682-91d0-514820938ffa",
+    checkAutomatically: "ON_LOAD",
+    fallbackToCacheTimeout: 0,
+  },
   userInterfaceStyle: "automatic",
   icon: "./assets/icon.png",
   ios: {
