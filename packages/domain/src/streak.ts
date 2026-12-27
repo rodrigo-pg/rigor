@@ -1,4 +1,4 @@
-import { localDate, offsetDate } from "./nutrition-review";
+import { localDate, localHour, offsetDate } from "./nutrition-review";
 
 export function weeklyProtection(
   weeks: ReadonlyMap<number, number>,
@@ -61,12 +61,6 @@ export function streakClock(now: Date, zone: string) {
   const day = Date.parse(local) / 86_400_000;
   const weekday = (new Date(`${local}T12:00:00Z`).getUTCDay() + 6) % 7;
   const current = Date.parse(offsetDate(local, -weekday)) / 86_400_000;
-  const hour = Number(
-    new Intl.DateTimeFormat("en-GB", {
-      timeZone: zone,
-      hour: "2-digit",
-      hourCycle: "h23",
-    }).format(now),
-  );
+  const hour = localHour(now, zone);
   return { current, day, hour };
 }

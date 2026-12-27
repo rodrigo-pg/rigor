@@ -1,13 +1,11 @@
 import type { Session } from "@rigor/shared-types";
 import { e1rm, sessionVolume } from "./index";
+import { localDate } from "./nutrition-review";
 import { streakClock, weeklyProtection } from "./streak";
 
 const dayMs = 86_400_000;
-function week(value: Date, formatter: Intl.DateTimeFormat) {
-  const parts = formatter.formatToParts(value);
-  const get = (type: string) =>
-    Number(parts.find((part) => part.type === type)?.value);
-  const day = new Date(Date.UTC(get("year"), get("month") - 1, get("day")));
+function week(value: Date, timeZone: string) {
+  const day = new Date(`${localDate(value, timeZone)}T00:00:00Z`);
   return day.getTime() / dayMs - ((day.getUTCDay() + 6) % 7);
 }
 export function achievements(
@@ -37,15 +35,9 @@ export function achievements(
   const target = Math.max(2, planned - 1);
   let recordXp = 0;
   let volume = 0;
-  const formatter = new Intl.DateTimeFormat("en-CA", {
-    timeZone,
-    year: "numeric",
-    month: "numeric",
-    day: "numeric",
-  });
   const records = new Map<string, { load: number; estimate: number }>();
   for (const session of sessions) {
-    const key = week(new Date(session.completedAt ?? ""), formatter);
+    const key = week(new Date(session.completedAt ?? ""), timeZone);
     weeks.set(key, (weeks.get(key) ?? 0) + 1);
     volume += sessionVolume(session);
     const best = new Map<string, { load: number; estimate: number }>();
@@ -75,7 +67,7 @@ export function achievements(
   for (const day of activityDays) {
     const at = Date.parse(`${day}T12:00:00Z`);
     if (Number.isNaN(at) || at > now.getTime()) continue;
-    const key = week(new Date(at), formatter);
+    const key = week(new Date(at), timeZone);
     weeks.set(key, (weeks.get(key) ?? 0) + 1);
   }
   const qualified = [...weeks]

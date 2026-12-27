@@ -4,16 +4,10 @@ import {
   type NutritionProfile,
   sumMeals,
 } from "./nutrition";
-import { localDate, offsetDate } from "./nutrition-review";
+import { localDate, localHour, offsetDate } from "./nutrition-review";
 
 export function scheduledMealPlanDate(now: Date, timeZone: string) {
-  const hour = Number(
-    new Intl.DateTimeFormat("en-GB", {
-      timeZone,
-      hour: "2-digit",
-      hourCycle: "h23",
-    }).format(now),
-  );
+  const hour = localHour(now, timeZone);
   return hour >= 20 ? offsetDate(localDate(now, timeZone), 1) : null;
 }
 

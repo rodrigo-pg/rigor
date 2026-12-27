@@ -1,6 +1,6 @@
 import type { Session } from "@rigor/shared-types";
 import { sessionVolume } from "./index";
-import { localDate } from "./nutrition-review";
+import { localDate, localHour } from "./nutrition-review";
 import { sessionRecords } from "./records";
 
 export const monthFormat = /^\d{4}-(0[1-9]|1[0-2])$/;
@@ -16,13 +16,7 @@ function previousMonthKey(month: string) {
 export function scheduledRecapMonth(now: Date, timeZone: string) {
   const date = localDate(now, timeZone);
   if (!date.endsWith("-01")) return null;
-  const hour = Number(
-    new Intl.DateTimeFormat("en-US", {
-      timeZone,
-      hour: "2-digit",
-      hourCycle: "h23",
-    }).format(now),
-  );
+  const hour = localHour(now, timeZone);
   return hour >= 10 ? previousMonthKey(date.slice(0, 7)) : null;
 }
 export function monthKey(date: Date, zone: string) {
@@ -37,17 +31,14 @@ export function monthlyRecap(
   const history = sessions.filter(
     (session) => session.completedAt && !session.abandonedAt,
   );
-  const formatter = new Intl.DateTimeFormat("en-CA", {
-    timeZone: zone,
-    year: "numeric",
-    month: "2-digit",
-  });
   const current: Session[] = [];
   let volumeKg = 0;
   let previousKg = 0;
   for (const session of history) {
-    const parts = formatter.formatToParts(new Date(session.completedAt ?? ""));
-    const key = `${parts.find((part) => part.type === "year")?.value}-${parts.find((part) => part.type === "month")?.value}`;
+    const key = localDate(new Date(session.completedAt ?? ""), zone).slice(
+      0,
+      7,
+    );
     if (key === month) {
       current.push(session);
       volumeKg += sessionVolume(session);

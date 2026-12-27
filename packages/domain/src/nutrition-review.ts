@@ -5,27 +5,35 @@ export const offsetDate = (date: string, days: number) =>
   new Date(Date.parse(`${date}T00:00:00Z`) + days * dayMs)
     .toISOString()
     .slice(0, 10);
-export function localDate(date: Date, timeZone: string) {
-  const parts = new Intl.DateTimeFormat("en-CA", {
+/**
+ * Calendar date (YYYY-MM-DD) and hour in `timeZone`. Uses only `format()`
+ * with basic options: Hermes on iOS lacks parts of Intl (`formatToParts`,
+ * `hourCycle`, `signDisplay`) and threw when screens used them.
+ */
+export function zoned(date: Date, timeZone: string) {
+  const text = new Intl.DateTimeFormat("en-US", {
     timeZone,
     year: "numeric",
     month: "2-digit",
     day: "2-digit",
-  }).formatToParts(date);
-  return ["year", "month", "day"]
-    .map((key) => parts.find((part) => part.type === key)?.value)
-    .join("-");
+    hour: "2-digit",
+    hour12: false,
+  }).format(date);
+  const match = /(\d{2})\/(\d{2})\/(\d{4}),?\s+(\d{1,2})/.exec(text);
+  if (!match) throw new RangeError(`Unexpected date format: ${text}`);
+  const [, month, day, year, hour] = match;
+  return { day: `${year}-${month}-${day}`, hour: Number(hour) % 24 };
+}
+export function localDate(date: Date, timeZone: string) {
+  return zoned(date, timeZone).day;
+}
+/** Hour 0–23 in `timeZone`. */
+export function localHour(date: Date, timeZone: string) {
+  return zoned(date, timeZone).hour;
 }
 function reviewLocalTime(now: Date, timeZone: string) {
-  const today = localDate(now, timeZone);
+  const { day: today, hour } = zoned(now, timeZone);
   const weekday = new Date(`${today}T00:00:00Z`).getUTCDay();
-  const hour = Number(
-    new Intl.DateTimeFormat("en-GB", {
-      timeZone,
-      hour: "2-digit",
-      hourCycle: "h23",
-    }).format(now),
-  );
   return { today, weekday, hour };
 }
 export function latestReviewWeek(now: Date, timeZone: string) {
