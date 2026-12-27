@@ -962,6 +962,43 @@ export function Loading({
     </View>
   );
 }
+/** Small round icon action (undo, delete…) for rows and card headers. */
+export function IconAction({
+  label,
+  icon,
+  onPress,
+  disabled = false,
+  tone = "muted",
+}: {
+  label: string;
+  icon: LucideIcon;
+  onPress: () => void;
+  disabled?: boolean;
+  tone?: "muted" | "accent";
+}) {
+  const c = useColors();
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      accessibilityState={{ disabled }}
+      disabled={disabled}
+      onPress={onPress}
+      hitSlop={8}
+      style={({ pressed }) => ({
+        width: 36,
+        height: 36,
+        borderRadius: 18,
+        alignItems: "center",
+        justifyContent: "center",
+        backgroundColor: tone === "accent" ? c.dangerSurface : c.raised,
+        opacity: disabled ? 0.4 : pressed ? 0.7 : 1,
+      })}
+    >
+      <Icon glyph={icon} size={18} tone={tone} />
+    </Pressable>
+  );
+}
 /** Compact pill action (icon + label) for secondary actions in headers. */
 export function PillButton({
   label,

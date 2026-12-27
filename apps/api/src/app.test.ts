@@ -3644,6 +3644,28 @@ describe.skipIf(!url)("Postgres: onboarding and sync", () => {
     expect(marked.items[0]?.taken).toBe(true);
     expect(await supplementReminderNeeded(db, userId, day, 8)).toBe(false);
     await call(route, owner, { taken: false }, "PUT");
+    const edit = `/v1/nutrition/supplements/items/${id}`;
+    const changes = {
+      name: "Creatina",
+      dose: 3,
+      unit: "g",
+      reminderHour: null,
+    };
+    expect((await call(edit, other, changes, "PATCH")).status).toBe(404);
+    expect(
+      (await call(edit, owner, { ...changes, name: "   " }, "PATCH")).status,
+    ).toBe(400);
+    expect((await call(edit, owner, changes, "PATCH")).status).toBe(200);
+    expect(
+      (
+        (await (
+          await call(`/v1/nutrition/supplements/days/${day}`, owner)
+        ).json()) as {
+          items: { name: string; dose: number; reminderHour?: number }[];
+        }
+      ).items[0],
+    ).toMatchObject({ name: "Creatina", dose: 3 });
+    expect(await supplementReminderNeeded(db, userId, day, 8)).toBe(false);
     expect(
       (
         (await (

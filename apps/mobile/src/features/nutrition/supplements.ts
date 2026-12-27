@@ -93,6 +93,47 @@ export function useSupplements(date = todayDate()) {
         .put({ taken });
       if (result.error) throw new Error();
     },
+    // Instant check: flip the cached item first, roll back if the API fails.
+    onMutate: async ({ id, taken }) => {
+      if (!backendEnabled) return;
+      await cache.cancelQueries({ queryKey: key });
+      const previous = cache.getQueryData<SupplementItem[]>(key);
+      cache.setQueryData<SupplementItem[]>(key, (list) =>
+        list?.map((item) => (item.id === id ? { ...item, taken } : item)),
+      );
+      return { previous };
+    },
+    onError: (_error, _input, context) => {
+      if (context?.previous) cache.setQueryData(key, context.previous);
+    },
+    onSettled: refresh,
+  });
+  const update = useMutation({
+    mutationFn: async ({
+      id,
+      ...changes
+    }: Pick<Supplement, "id" | "name" | "dose" | "unit" | "reminderHour">) => {
+      if (!backendEnabled) {
+        supplementsLocal.setState((s) => ({
+          items: s.items.map((item) => {
+            if (item.id !== id) return item;
+            const { reminderHour: _drop, ...rest } = item;
+            return {
+              ...rest,
+              ...changes,
+              ...(changes.reminderHour === undefined
+                ? {}
+                : { reminderHour: changes.reminderHour }),
+            };
+          }),
+        }));
+        return;
+      }
+      const result = await api.v1.nutrition.supplements
+        .items({ id })
+        .patch({ ...changes, reminderHour: changes.reminderHour ?? null });
+      if (result.error) throw new Error();
+    },
     onSuccess: refresh,
   });
   const allow = useMutation({
@@ -105,5 +146,5 @@ export function useSupplements(date = todayDate()) {
       if (result.error) throw new Error();
     },
   });
-  return { items, query, add, remove, toggle, allow };
+  return { items, query, add, remove, toggle, update, allow };
 }

@@ -22,7 +22,9 @@ import {
   PenLine,
   ScanBarcode,
   Target,
+  Trash2,
   UtensilsCrossed,
+  X,
 } from "lucide-react-native";
 import { useState } from "react";
 import { Pressable, View } from "react-native";
@@ -37,6 +39,7 @@ import {
   fill,
   Header,
   Icon,
+  IconAction,
   Label,
   ListLink,
   Loading,
@@ -533,6 +536,7 @@ export function FoodToday() {
   const { nutrition: data, saved } = useMealPlan();
   const profile = onboarding((s) => s.profile);
   const [trainingOverride, setTraining] = useState<boolean>();
+  const [removing, setRemoving] = useState<string>();
   const training =
     trainingOverride ??
     (data.workoutCompleted ||
@@ -702,17 +706,40 @@ export function FoodToday() {
               );
             })}
             {data.meals.map((meal) => (
-              <Card key={meal.id}>
-                <Text weight="semibold">{meal.title}</Text>
-                <Text tone="muted">
-                  {mealSlotLabel(meal.slot)} · {nutritionNumber(meal.kcal)} kcal
-                </Text>
-                <Button
-                  label={t.remove}
-                  variant="ghost"
-                  disabled={data.remove.isPending}
-                  onPress={() => data.remove.mutate(meal.id)}
-                />
+              <Card key={meal.id} style={row}>
+                <View style={fill}>
+                  <Text weight="semibold">{meal.title}</Text>
+                  <Text tone="muted">
+                    {mealSlotLabel(meal.slot)} · {nutritionNumber(meal.kcal)}{" "}
+                    kcal
+                  </Text>
+                </View>
+                {/* Two taps to delete: the trash turns into a confirm pill. */}
+                {removing === meal.id ? (
+                  <>
+                    <IconAction
+                      label={t.cancel}
+                      icon={X}
+                      onPress={() => setRemoving(undefined)}
+                    />
+                    <PillButton
+                      label={t.removeShort}
+                      icon={Trash2}
+                      onPress={() =>
+                        data.remove.mutate(meal.id, {
+                          onSettled: () => setRemoving(undefined),
+                        })
+                      }
+                    />
+                  </>
+                ) : (
+                  <IconAction
+                    label={t.remove}
+                    icon={Trash2}
+                    disabled={data.remove.isPending}
+                    onPress={() => setRemoving(meal.id)}
+                  />
+                )}
               </Card>
             ))}
             {data.remove.isError && (

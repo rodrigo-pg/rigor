@@ -100,6 +100,7 @@ import {
   setWaterReminder,
   suggestMealPlan,
   supplementDay,
+  updateSupplement,
   waterDay,
 } from "./modules/nutrition";
 import {
@@ -922,6 +923,25 @@ export function makeApp({
                   ],
                 ),
               ),
+            }),
+          },
+        )
+        .patch(
+          "/nutrition/supplements/items/:id",
+          ({ auth, params, body }) => {
+            requireRegistered(auth);
+            return updateSupplement(db, auth.userId, params.id, body);
+          },
+          {
+            params: t.Object({ id: uuid }),
+            body: t.Object({
+              name: t.String({ minLength: 1, maxLength: 60, pattern: "\\S" }),
+              dose: t.Number({ minimum: 0.01, maximum: 10000 }),
+              unit: literals(supplementUnits),
+              reminderHour: t.Union([
+                t.Integer({ minimum: 0, maximum: 23 }),
+                t.Null(),
+              ]),
             }),
           },
         )

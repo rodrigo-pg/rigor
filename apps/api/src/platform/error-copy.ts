@@ -76,6 +76,10 @@ const translations = {
     "Allow the use of health data to log supplements.",
     "Autoriza el uso de datos de salud para registrar suplementos.",
   ],
+  SUPPLEMENT_INVALID: [
+    "Check the name, dose and reminder.",
+    "Revisa el nombre, la dosis y el recordatorio.",
+  ],
   SUPPLEMENT_LIMIT: [
     "You've reached the maximum number of supplements.",
     "Ya registraste el máximo de suplementos.",

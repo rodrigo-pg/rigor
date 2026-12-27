@@ -1,5 +1,6 @@
 import {
   type Supplement,
+  type SupplementUnit,
   supplementLimits,
   supplementsDue,
   validSupplement,
@@ -87,6 +88,45 @@ export async function removeSupplement(db: Db, userId: string, id: string) {
     .where(and(eq(supplements.id, id), eq(supplements.userId, userId)))
     .returning({ id: supplements.id });
   if (!removed)
+    throw new AppError(
+      404,
+      "SUPPLEMENT_NOT_FOUND",
+      "Suplemento não encontrado.",
+    );
+  return { id };
+}
+/** Edits name, dose, unit and reminder (null removes the reminder). */
+export async function updateSupplement(
+  db: Db,
+  userId: string,
+  id: string,
+  input: {
+    name: string;
+    dose: number;
+    unit: SupplementUnit;
+    reminderHour: number | null;
+  },
+) {
+  const item = {
+    name: input.name.trim(),
+    dose: input.dose,
+    unit: input.unit,
+    ...(input.reminderHour !== null
+      ? { reminderHour: input.reminderHour }
+      : {}),
+  };
+  if (!validSupplement(item))
+    throw new AppError(
+      422,
+      "SUPPLEMENT_INVALID",
+      "Confira o nome, a dose e o lembrete.",
+    );
+  const [updated] = await db
+    .update(supplements)
+    .set({ ...item, reminderHour: input.reminderHour })
+    .where(and(eq(supplements.id, id), eq(supplements.userId, userId)))
+    .returning({ id: supplements.id });
+  if (!updated)
     throw new AppError(
       404,
       "SUPPLEMENT_NOT_FOUND",

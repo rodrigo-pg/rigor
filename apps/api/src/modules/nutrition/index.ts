@@ -37,6 +37,7 @@ export {
   removeSupplement,
   supplementDay,
   supplementReminderNeeded,
+  updateSupplement,
 } from "./supplements";
 export {
   addWater,

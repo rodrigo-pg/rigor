@@ -7,10 +7,11 @@ import {
 } from "@rigor/domain/supplements";
 import { format } from "@rigor/i18n";
 import { randomUUID } from "expo-crypto";
-import { router } from "expo-router";
-import { Check, Pill } from "lucide-react-native";
+import * as Haptics from "expo-haptics";
+import { router, useLocalSearchParams } from "expo-router";
+import { Check, Pill, Settings2, Trash2 } from "lucide-react-native";
 import { useState } from "react";
-import { Pressable, View } from "react-native";
+import { Platform, Pressable, View } from "react-native";
 import { copy, locale } from "../../../lib/i18n";
 import {
   AddButton,
@@ -22,14 +23,20 @@ import {
   fill,
   Header,
   Icon,
+  IconAction,
   Label,
+  ListLink,
   row,
   Screen,
   Text,
   useColors,
 } from "../../../ui";
 import { decimal, onboarding } from "../../onboarding";
-import { SupplementConsentRequired, useSupplements } from "../supplements";
+import {
+  SupplementConsentRequired,
+  type SupplementItem,
+  useSupplements,
+} from "../supplements";
 
 const s = copy.supplements;
 const number = new Intl.NumberFormat(locale, { maximumFractionDigits: 2 })
@@ -37,6 +44,16 @@ const number = new Intl.NumberFormat(locale, { maximumFractionDigits: 2 })
 const reminderHours = [7, 9, 12, 18, 21] as const;
 const doseText = (dose: number, unit: SupplementUnit) =>
   `${number(dose)} ${s.units[unit]}`;
+const details = (
+  item: Pick<SupplementItem, "dose" | "unit" | "reminderHour">,
+) =>
+  `${doseText(item.dose, item.unit)}${
+    item.reminderHour !== undefined
+      ? ` · ${format(s.reminderAt, { hour: item.reminderHour })}`
+      : ""
+  }`;
+const back = () =>
+  router.canGoBack() ? router.back() : router.replace("/alimentacao");
 
 /** Today's supplement checklist for the Dieta tab. */
 export function SupplementsCard() {
@@ -49,10 +66,16 @@ export function SupplementsCard() {
         <View style={fill}>
           <Label>{s.title}</Label>
         </View>
-        {/* "+" keeps the header on one line; the screen also manages. */}
+        {items.length > 0 && (
+          <IconAction
+            label={s.manage}
+            icon={Settings2}
+            onPress={() => router.push("/nutricao/suplementos")}
+          />
+        )}
         <AddButton
-          label={items.length ? s.manage : s.add}
-          onPress={() => router.push("/nutricao/suplementos")}
+          label={s.add}
+          onPress={() => router.push("/nutricao/suplementos/novo")}
         />
       </View>
       {items.length ? (
@@ -61,7 +84,11 @@ export function SupplementsCard() {
             key={item.id}
             accessibilityRole="checkbox"
             accessibilityState={{ checked: item.taken }}
-            onPress={() => toggle.mutate({ id: item.id, taken: !item.taken })}
+            onPress={() => {
+              if (Platform.OS !== "web")
+                void Haptics.selectionAsync().catch(() => undefined);
+              toggle.mutate({ id: item.id, taken: !item.taken });
+            }}
             style={({ pressed }) => ({
               ...row,
               gap: 12,
@@ -84,12 +111,15 @@ export function SupplementsCard() {
               {item.taken && <Icon glyph={Check} tone="onPrimary" size={16} />}
             </View>
             <View style={fill}>
-              <Text weight="semibold">{item.name}</Text>
+              <Text
+                weight="semibold"
+                tone={item.taken ? "muted" : "text"}
+                style={item.taken ? { textDecorationLine: "line-through" } : {}}
+              >
+                {item.name}
+              </Text>
               <Text size={12} tone="muted">
-                {doseText(item.dose, item.unit)}
-                {item.reminderHour !== undefined
-                  ? ` · ${format(s.reminderAt, { hour: item.reminderHour })}`
-                  : ""}
+                {details(item)}
               </Text>
             </View>
           </Pressable>
@@ -97,6 +127,11 @@ export function SupplementsCard() {
       ) : (
         <Text size={13} tone="muted">
           {s.empty}
+        </Text>
+      )}
+      {toggle.isError && (
+        <Text size={12} tone="warning" accessibilityRole="alert">
+          {s.failed}
         </Text>
       )}
     </Card>
@@ -115,27 +150,127 @@ export function SupplementsLine() {
     </Text>
   );
 }
-/** Add and manage supplements, with the educational catalog for adults. */
-export function SupplementsScreen() {
+type Draft = {
+  name: string;
+  dose: string;
+  unit: SupplementUnit;
+  hour?: number;
+};
+/** Name, dose, unit and reminder fields shared by "new" and "detail". */
+function SupplementFields({
+  draft,
+  change,
+}: {
+  draft: Draft;
+  change: (next: Partial<Draft>) => void;
+}) {
+  return (
+    <>
+      <Field
+        label={s.name}
+        value={draft.name}
+        maxLength={60}
+        onChangeText={(name) => change({ name })}
+      />
+      <Field
+        label={s.dose}
+        keyboardType="decimal-pad"
+        value={draft.dose}
+        maxLength={7}
+        onChangeText={(dose) => change({ dose })}
+      />
+      <Label>{s.unit}</Label>
+      <View style={{ ...row, flexWrap: "wrap", gap: 6 }}>
+        {supplementUnits.map((item) => (
+          <Chip
+            key={item}
+            label={s.units[item]}
+            selected={draft.unit === item}
+            onPress={() => change({ unit: item })}
+          />
+        ))}
+      </View>
+      <Label>{s.reminder}</Label>
+      <View style={{ ...row, flexWrap: "wrap", gap: 6 }}>
+        <Chip
+          label={s.noReminder}
+          selected={draft.hour === undefined}
+          onPress={() => change({ hour: undefined })}
+        />
+        {reminderHours.map((value) => (
+          <Chip
+            key={value}
+            label={`${value}h`}
+            selected={draft.hour === value}
+            onPress={() => change({ hour: value })}
+          />
+        ))}
+      </View>
+    </>
+  );
+}
+const parse = (draft: Draft) => ({
+  name: draft.name.trim(),
+  dose: decimal(draft.dose),
+  unit: draft.unit,
+  ...(draft.hour !== undefined ? { reminderHour: draft.hour } : {}),
+});
+
+/** "Meus suplementos": the list; each one opens its settings. */
+export function SupplementsList() {
+  const { items } = useSupplements();
+  return (
+    <Screen
+      header={<Header back={back}>{s.title}</Header>}
+      footer={
+        <Button
+          label={s.add}
+          onPress={() => router.push("/nutricao/suplementos/novo")}
+        />
+      }
+    >
+      <Display>{s.mine}</Display>
+      {items.length ? (
+        <Card style={{ gap: 0, paddingVertical: 4 }}>
+          {items.map((item) => (
+            <ListLink
+              key={item.id}
+              glyph={Pill}
+              title={item.name}
+              subtitle={details(item)}
+              onPress={() =>
+                router.push({
+                  pathname: "/nutricao/suplementos/[id]",
+                  params: { id: item.id },
+                })
+              }
+            />
+          ))}
+        </Card>
+      ) : (
+        <Text tone="muted">{s.empty}</Text>
+      )}
+    </Screen>
+  );
+}
+/** Adds a supplement; the educational catalog shows for adults only. */
+export function SupplementNew() {
   const age = onboarding((st) => st.profile?.age);
   const supplements = useSupplements();
+  const [draft, setDraft] = useState<Draft>({ name: "", dose: "", unit: "g" });
   const [catalogId, setCatalogId] = useState<CatalogId>();
-  const [name, setName] = useState("");
-  const [dose, setDose] = useState("");
-  const [unit, setUnit] = useState<SupplementUnit>("g");
-  const [hour, setHour] = useState<number>();
   const [error, setError] = useState("");
-  const [removing, setRemoving] = useState<string>();
+  const change = (next: Partial<Draft>) => {
+    setDraft((current) => ({ ...current, ...next }));
+    if (next.name !== undefined) setCatalogId(undefined);
+  };
   const needsConsent =
     supplements.add.error instanceof SupplementConsentRequired;
   const catalog = catalogFor(age);
   const save = () => {
     const item = {
       id: randomUUID(),
-      name: name.trim(),
-      dose: decimal(dose),
-      unit,
-      ...(hour !== undefined ? { reminderHour: hour } : {}),
+      ...parse(draft),
       ...(catalogId ? { catalogId } : {}),
     };
     if (!validSupplement(item)) {
@@ -144,12 +279,7 @@ export function SupplementsScreen() {
     }
     setError("");
     supplements.add.mutate(item, {
-      onSuccess: () => {
-        setName("");
-        setDose("");
-        setHour(undefined);
-        setCatalogId(undefined);
-      },
+      onSuccess: back,
       onError: (cause) => {
         if (!(cause instanceof SupplementConsentRequired)) setError(s.failed);
       },
@@ -157,7 +287,7 @@ export function SupplementsScreen() {
   };
   return (
     <Screen
-      header={<Header back={() => router.back()}>{s.title}</Header>}
+      header={<Header back={back}>{s.title}</Header>}
       footer={
         <>
           {error ? (
@@ -192,74 +322,7 @@ export function SupplementsScreen() {
       }
     >
       <Display>{s.add}</Display>
-      {supplements.items.length > 0 && (
-        <Card style={{ gap: 0, paddingVertical: 4 }}>
-          {supplements.items.map((item) => (
-            <View key={item.id} style={{ ...row, minHeight: 52 }}>
-              <View style={fill}>
-                <Text weight="semibold">{item.name}</Text>
-                <Text size={12} tone="muted">
-                  {doseText(item.dose, item.unit)}
-                </Text>
-              </View>
-              <Button
-                label={removing === item.id ? s.confirmRemove : s.remove}
-                variant={removing === item.id ? "danger" : "ghost"}
-                onPress={() => {
-                  if (removing !== item.id) setRemoving(item.id);
-                  else
-                    supplements.remove.mutate(item.id, {
-                      onSuccess: () => setRemoving(undefined),
-                    });
-                }}
-              />
-            </View>
-          ))}
-        </Card>
-      )}
-      <Field
-        label={s.name}
-        value={name}
-        maxLength={60}
-        onChangeText={(value) => {
-          setName(value);
-          setCatalogId(undefined);
-        }}
-      />
-      <Field
-        label={s.dose}
-        keyboardType="decimal-pad"
-        value={dose}
-        maxLength={7}
-        onChangeText={setDose}
-      />
-      <Label>{s.unit}</Label>
-      <View style={{ ...row, flexWrap: "wrap", gap: 6 }}>
-        {supplementUnits.map((item) => (
-          <Chip
-            key={item}
-            label={s.units[item]}
-            selected={unit === item}
-            onPress={() => setUnit(item)}
-          />
-        ))}
-      </View>
-      <Label>{s.reminder}</Label>
-      <View style={{ ...row, flexWrap: "wrap", gap: 6 }}>
-        <Chip
-          label={s.noReminder}
-          selected={hour === undefined}
-          onPress={() => setHour(undefined)}
-        />
-        {reminderHours.map((value) => (
-          <Chip
-            key={value}
-            label={`${value}h`}
-            selected={hour === value}
-            onPress={() => setHour(value)}
-          />
-        ))}
-      </View>
+      <SupplementFields draft={draft} change={change} />
       {catalog.length > 0 && (
         <>
           <Label>{s.catalogTitle}</Label>
@@ -284,17 +347,19 @@ export function SupplementsScreen() {
                 </Text>
                 <Button
                   label={s.use}
-                  variant="ghost"
+                  variant="outline"
                   onPress={() => {
+                    setDraft((current) => ({
+                      ...current,
+                      name: title,
+                      unit:
+                        id === "caffeine"
+                          ? "mg"
+                          : id === "vitamin-d"
+                            ? "UI"
+                            : "g",
+                    }));
                     setCatalogId(id);
-                    setName(title);
-                    setUnit(
-                      id === "caffeine"
-                        ? "mg"
-                        : id === "vitamin-d"
-                          ? "UI"
-                          : "g",
-                    );
                   }}
                 />
               </Card>
@@ -305,6 +370,93 @@ export function SupplementsScreen() {
           </Text>
         </>
       )}
+    </Screen>
+  );
+}
+/** One supplement's settings: name, dose, unit, reminder, remove. */
+export function SupplementDetail() {
+  const { id } = useLocalSearchParams<{ id: string }>();
+  const supplements = useSupplements();
+  const item = supplements.items.find((entry) => entry.id === id);
+  if (!item)
+    return (
+      <Screen header={<Header back={back}>{s.title}</Header>}>
+        <Text tone="muted">
+          {supplements.query.isPending ? s.loading : s.missing}
+        </Text>
+      </Screen>
+    );
+  return <DetailForm key={item.id} item={item} />;
+}
+function DetailForm({ item }: { item: SupplementItem }) {
+  const supplements = useSupplements();
+  const [draft, setDraft] = useState<Draft>({
+    name: item.name,
+    dose: number(item.dose),
+    unit: item.unit,
+    hour: item.reminderHour,
+  });
+  const [error, setError] = useState("");
+  const [confirm, setConfirm] = useState(false);
+  const save = () => {
+    const changes = parse(draft);
+    if (!validSupplement(changes)) {
+      setError(s.invalid);
+      return;
+    }
+    setError("");
+    supplements.update.mutate(
+      { id: item.id, ...changes, reminderHour: changes.reminderHour },
+      { onSuccess: back, onError: () => setError(s.failed) },
+    );
+  };
+  return (
+    <Screen
+      header={<Header back={back}>{s.title}</Header>}
+      footer={
+        <>
+          {error ? (
+            <Text tone="warning" accessibilityRole="alert">
+              {error}
+            </Text>
+          ) : null}
+          <View style={{ ...row, gap: 10 }}>
+            <View style={fill}>
+              <Button
+                label={confirm ? s.confirmRemove : s.remove}
+                icon={Trash2}
+                variant="danger"
+                style={{ minHeight: 56 }}
+                disabled={supplements.remove.isPending}
+                onPress={() => {
+                  if (!confirm) return setConfirm(true);
+                  supplements.remove.mutate(item.id, {
+                    onSuccess: back,
+                    onError: () => setError(s.failed),
+                  });
+                }}
+              />
+            </View>
+            <View style={fill}>
+              <Button
+                label={s.saveShort}
+                style={{ minHeight: 56 }}
+                disabled={supplements.update.isPending}
+                onPress={save}
+              />
+            </View>
+          </View>
+        </>
+      }
+    >
+      <Display>{item.name}</Display>
+      <SupplementFields
+        draft={draft}
+        change={(next) => {
+          setConfirm(false);
+          setDraft((current) => ({ ...current, ...next }));
+        }}
+      />
     </Screen>
   );
 }

@@ -1,6 +1,6 @@
 import { waterLogLimits } from "@rigor/domain/water";
 import { format } from "@rigor/i18n";
-import { Droplet } from "lucide-react-native";
+import { Droplet, Undo2 } from "lucide-react-native";
 import { useState } from "react";
 import { View } from "react-native";
 import { copy, locale } from "../../../lib/i18n";
@@ -11,6 +11,7 @@ import {
   Field,
   fill,
   Icon,
+  IconAction,
   Label,
   ProgressBar,
   row,
@@ -65,6 +66,14 @@ export function WaterCard() {
             target: L(water.target),
           })}
         </Text>
+        {water.items.length > 0 && !needsConsent && (
+          <IconAction
+            label={w.undo}
+            icon={Undo2}
+            disabled={water.undo.isPending}
+            onPress={() => water.undo.mutate()}
+          />
+        )}
       </View>
       <ProgressBar
         progress={water.totalMl / water.target}
@@ -108,7 +117,7 @@ export function WaterCard() {
             <View style={{ flex: 1, flexBasis: 0 }}>
               <Button
                 label={w.other}
-                variant="ghost"
+                variant="outline"
                 onPress={() => setOther(other === undefined ? "" : undefined)}
               />
             </View>
@@ -127,14 +136,6 @@ export function WaterCard() {
               </View>
               <Button label={w.add} onPress={() => log(decimal(other))} />
             </View>
-          )}
-          {water.items.length > 0 && (
-            <Button
-              label={w.undo}
-              variant="ghost"
-              disabled={water.undo.isPending}
-              onPress={() => water.undo.mutate()}
-            />
           )}
         </>
       )}
