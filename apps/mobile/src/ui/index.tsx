@@ -694,11 +694,21 @@ export function Placeholder({
     </Card>
   );
 }
-export function Bars({ values }: { values: number[] }) {
+export function Bars({
+  values,
+  relative = false,
+  height = 104,
+}: {
+  values: number[];
+  /** Scale from just below the lowest value, so small gains show. */
+  relative?: boolean;
+  height?: number;
+}) {
   const c = useColors();
   const max = Math.max(1, ...values);
+  const floor = relative ? Math.min(...values) * 0.85 : 0;
   return (
-    <View style={{ ...row, alignItems: "flex-end", height: 104 }}>
+    <View style={{ ...row, alignItems: "flex-end", height }}>
       {values.map((v, i) => (
         <View
           accessibilityLabel={`${v}`}
@@ -706,7 +716,10 @@ export function Bars({ values }: { values: number[] }) {
           key={`${i}-${v}`}
           style={{
             flex: 1,
-            height: Math.max(3, (v / max) * 100),
+            height: Math.max(
+              3,
+              ((v - floor) / Math.max(1, max - floor)) * (height - 4),
+            ),
             borderTopLeftRadius: 4,
             borderTopRightRadius: 4,
             backgroundColor: i === values.length - 1 ? c.primary : c.border,

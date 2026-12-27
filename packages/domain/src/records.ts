@@ -1,5 +1,5 @@
 import type { Session, SetEntry } from "@rigor/shared-types";
-import { e1rm } from "./index";
+import { e1rm, sessionVolume } from "./index";
 
 export type RecordMetric =
   | "heaviest"
@@ -226,4 +226,70 @@ export function trackedExercises(history: readonly Session[], limit = 4) {
     .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
     .slice(0, limit)
     .map(([id]) => id);
+}
+/**
+ * Data for the "Progressão" share card: estimated 1RM of the session's main
+ * exercise over its last sessions (up to this one) and the volume change
+ * against the previous session of the same training day.
+ */
+export function progressStory(
+  session: Session,
+  history: readonly Session[],
+  exerciseId?: string,
+) {
+  const until = session.completedAt
+    ? Date.parse(session.completedAt)
+    : Number.POSITIVE_INFINITY;
+  const past = history.filter(
+    (item) =>
+      item.id !== session.id &&
+      item.completedAt &&
+      Date.parse(item.completedAt) <= until,
+  );
+  const id =
+    exerciseId ??
+    session.day.exercises.find(({ exercise }) =>
+      session.entries.some(
+        (entry) => entry.exerciseId === exercise.id && entry.loadKg > 0,
+      ),
+    )?.exercise.id;
+  const previousDay = past
+    .filter((item) => item.day.label === session.day.label)
+    .sort(
+      (a, b) =>
+        Date.parse(b.completedAt ?? "") - Date.parse(a.completedAt ?? ""),
+    )[0];
+  const before = previousDay ? sessionVolume(previousDay) : 0;
+  const volumePct =
+    before > 0
+      ? Math.round(((sessionVolume(session) - before) / before) * 100)
+      : undefined;
+  if (!id) return volumePct === undefined ? undefined : { volumePct };
+  const trend = strengthTrend(
+    [
+      ...past,
+      {
+        ...session,
+        completedAt:
+          session.completedAt ??
+          new Date(
+            until === Number.POSITIVE_INFINITY ? Date.now() : until,
+          ).toISOString(),
+      },
+    ],
+    id,
+    8,
+  );
+  const first = trend[0];
+  const last = trend.at(-1);
+  if (!first || !last)
+    return volumePct === undefined ? undefined : { volumePct };
+  return {
+    exerciseId: id,
+    values: trend.map((point) => point.value),
+    current: last.value,
+    delta: Math.round((last.value - first.value) * 2) / 2,
+    sessions: trend.length,
+    volumePct,
+  };
 }

@@ -1,5 +1,6 @@
-import { sessionVolume } from "@rigor/domain";
-import { sessionRecords } from "@rigor/domain/records";
+import { exercises, sessionVolume } from "@rigor/domain";
+import { weeklyActivity } from "@rigor/domain/hybrid";
+import { progressStory, sessionRecords } from "@rigor/domain/records";
 import { contentText, exerciseName, format } from "@rigor/i18n";
 import * as ImagePicker from "expo-image-picker";
 import { router, useLocalSearchParams } from "expo-router";
@@ -30,6 +31,10 @@ import {
 import { cardioTotals, workouts } from "../../workout";
 
 const t = copy.story;
+const nameOf = (id: string) => {
+  const exercise = exercises.find((item) => item.id === id);
+  return exercise ? exerciseName(locale, exercise) : id;
+};
 const templates = ["story", "progression", "feed"] as const;
 const kg = new Intl.NumberFormat(locale, { maximumFractionDigits: 1 }).format;
 const metaAppId = process.env.EXPO_PUBLIC_META_APP_ID;
@@ -126,6 +131,10 @@ export function Story() {
       setBusy(false);
     }
   };
+  const progress = session
+    ? progressStory(session, history, record?.exercise.id)
+    : undefined;
+  const weekCardio = weeklyActivity(history, 6);
   const count = session?.entries.length ?? 0;
   const sets = format(count === 1 ? t.set : t.sets, { count });
   const cardio = session ? cardioTotals(session) : { minutes: 0, km: 0 };
@@ -250,23 +259,61 @@ export function Story() {
                   padding: hasPhoto ? 12 : 0,
                 }}
               >
-                <Label>
-                  {(record ? exerciseName(locale, record.exercise) : null) ??
-                    contentText(locale, session.day.focus)}
-                </Label>
-                <Display size={isSquare ? 40 : 46}>
-                  {isProgression && record
-                    ? `+${kg(record.entry.loadKg - record.previous.loadKg)} kg`
-                    : number}
-                </Display>
-                {isProgression && record ? (
-                  <Bars values={record.trend} />
+                {isProgression && cardioOnly ? (
+                  <>
+                    <Label>{copy.hybrid.cardioStat}</Label>
+                    <Display size={46}>
+                      {`${weekCardio.at(-1)?.cardioMinutes ?? cardio.minutes} min`}
+                    </Display>
+                    <Text tone="muted" size={12}>
+                      {t.cardioWeek}
+                    </Text>
+                    <Bars
+                      height={72}
+                      values={weekCardio.map((week) => week.cardioMinutes)}
+                    />
+                  </>
+                ) : isProgression && progress?.values ? (
+                  <>
+                    <Label>
+                      {format(t.oneRm, {
+                        exercise: nameOf(progress.exerciseId),
+                      })}
+                    </Label>
+                    <Display size={46}>
+                      {progress.delta > 0
+                        ? `+${kg(progress.delta)} kg`
+                        : `${kg(progress.current)} kg`}
+                    </Display>
+                    <Text tone="muted" size={12}>
+                      {progress.delta > 0
+                        ? format(t.since, { count: progress.sessions })
+                        : t.firstOneRm}
+                    </Text>
+                    <Bars relative height={72} values={progress.values} />
+                    {progress.volumePct !== undefined && (
+                      <Text size={12} weight="semibold">
+                        {format(t.volumeVs, {
+                          pct: `${progress.volumePct >= 0 ? "+" : "−"}${Math.abs(progress.volumePct)}%`,
+                          day: session.day.label,
+                        })}
+                      </Text>
+                    )}
+                  </>
                 ) : (
-                  <Text tone="muted" size={12}>
-                    {cardioOnly
-                      ? `${contentText(locale, session.day.focus)} · ${cardio.minutes} min`
-                      : format(t.caption, { day: session.day.label, sets })}
-                  </Text>
+                  <>
+                    <Label>
+                      {(record
+                        ? exerciseName(locale, record.exercise)
+                        : null) ?? contentText(locale, session.day.focus)}
+                    </Label>
+                    <Display size={isSquare ? 40 : 46}>{number}</Display>
+                    <Text tone="muted" size={12}>
+                      {cardioOnly
+                        ? `${contentText(locale, session.day.focus)} · ${cardio.minutes} min`
+                        : format(t.caption, { day: session.day.label, sets })}
+                    </Text>
+                  </>
                 )}
                 <View style={row}>
                   <Symbol width={25} />

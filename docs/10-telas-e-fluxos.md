@@ -110,7 +110,7 @@ Imagens: [`design/telas/6-gamificacao-e-social/`](design/telas/6-gamificacao-e-s
 | Desafio (3) | `social/grupo/[id]` | título, período, meu progresso, ranking | `GET /v1/social/groups/:id`, `GET /v1/social/challenges/:id` |
 | Nível e medalhas (4) | `social/nivel` | nível, XP, como ganhar, medalhas | `GET /v1/gamification/summary`, `…/badges` |
 | Proteção de sequência (5) | `(modals)/sequencia` | semanas, proteções, usar | `POST /v1/gamification/streak-freezes/use` |
-| Editor de story (6) | `editor-story` | modelos Story, Progressão e Feed, todos com foto opcional da galeria (preenche o quadro, sem bordas), figurinhas; render local para imagem (react-native-view-shot) e compartilhamento nativo para Instagram Stories | local |
+| Editor de story (6) | `editor-story` | modelos Story (destaque do treino), Progressão (1RM estimado do exercício principal nos últimos treinos, "+X kg em N treinos", barras e volume vs. o último treino do mesmo dia; em treino só de cardio, minutos da semana com barras de 6 semanas; `domain/records.progressStory`) e Feed (quadrado), todos com foto opcional da galeria (preenche o quadro, sem bordas), figurinhas; render local para imagem (react-native-view-shot) e compartilhamento nativo para Instagram Stories | local |
 | Modo foco (7) | `(modals)/modo-foco` | apps a bloquear (seleção nativa do sistema), liberar no descanso, ativar sozinho | `PUT /v1/me/settings` + módulo nativo |
 
 Compartilhar e os 4 cards (prancha 08 a 12 deste fluxo): rota `compartilhar/[tipo]`, render local. A tela Recorde (celebração após PR) está no fluxo 2, prancha 10, rota `treino/[sessionId]/recorde`.
