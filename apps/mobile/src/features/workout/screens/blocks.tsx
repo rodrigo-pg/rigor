@@ -113,6 +113,7 @@ export function BlockCard({
     </Card>
   );
 }
+const equal = { minHeight: 56 } as const;
 const clock = (seconds: number) => {
   const value = Math.max(0, Math.round(seconds));
   return `${Math.floor(value / 60)}:${String(value % 60).padStart(2, "0")}`;
@@ -398,19 +399,22 @@ export function BlockStep({
     ) : (
       <>
         {alert}
+        {/* Side-by-side buttons share one height and short labels. */}
         <View style={{ ...row, gap: 10 }}>
           <View style={fill}>
             <Button
               label={!timer ? h.start : running ? h.pause : h.resume}
               variant={running ? "outline" : "primary"}
+              style={equal}
               onPress={() => updateTimer(block.id, running ? "pause" : "start")}
             />
           </View>
           {timer && (
             <View style={fill}>
               <Button
-                label={mobility ? h.logMobility : h.finishTimer}
+                label={mobility ? h.finishShort : h.finishTimer}
                 variant={running ? "primary" : "outline"}
+                style={equal}
                 onPress={() => {
                   if (!mobility) return openForm();
                   updateTimer(block.id, "pause");
@@ -420,14 +424,21 @@ export function BlockStep({
             </View>
           )}
         </View>
+        {/* Before starting: the other ways out share one line. */}
         {!timer && (
-          <Button
-            label={mobility ? h.logMobility : h.manual}
-            variant="ghost"
-            onPress={() => (mobility ? log(block.minutes, 3) : setForm(true))}
-          />
+          <View style={{ ...row, gap: 10 }}>
+            <View style={fill}>
+              <Button
+                label={mobility ? h.finishShort : h.noTimer}
+                variant="ghost"
+                onPress={() =>
+                  mobility ? log(block.minutes, 3) : setForm(true)
+                }
+              />
+            </View>
+            <View style={fill}>{skip}</View>
+          </View>
         )}
-        {skip}
       </>
     );
   const phase = at.phase;
@@ -435,19 +446,21 @@ export function BlockStep({
   const steady = phase?.kind === "steady";
   const guided = (
     <Card>
-      <Label tone={mobility ? "ice" : "accent"}>
-        {mobility && phase?.kind === "hold"
-          ? format(h.position, { index: phase.index, total: phase.total })
-          : mobility && phase?.kind === "switch"
-            ? h.switchSide
-            : phaseLabel(phase)}
-      </Label>
+      {!steady && (
+        <Label tone={mobility ? "ice" : "accent"}>
+          {mobility && phase?.kind === "hold"
+            ? [
+                format(h.position, { index: phase.index, total: phase.total }),
+                ...(phase.side ? [format(h.side, { side: phase.side })] : []),
+              ].join(" · ")
+            : mobility && phase?.kind === "switch"
+              ? h.switchSide
+              : phaseLabel(phase)}
+        </Label>
+      )}
       {mobility && phase && (
         <Text size={18} weight="semibold">
           {phaseLabel(phase)}
-          {phase.kind === "hold" && phase.side
-            ? ` · ${format(h.side, { side: phase.side })}`
-            : ""}
         </Text>
       )}
       <View style={{ alignItems: "center", paddingVertical: 8 }}>
@@ -509,11 +522,10 @@ export function BlockStep({
   const body = (
     <>
       <StageBar session={session} />
-      <Label tone={mobility ? "ice" : "accent"}>
-        {format(h.minutes, { minutes: block.minutes })}
-      </Label>
       <Display>{blockTitle(block)}</Display>
-      <Text tone="muted">{blockHint(block)}</Text>
+      <Text tone="muted">
+        {format(h.minutes, { minutes: block.minutes })} · {blockHint(block)}
+      </Text>
       {!(form && !mobility) && guided}
       {mobility &&
         block.items.map((id, index) => {

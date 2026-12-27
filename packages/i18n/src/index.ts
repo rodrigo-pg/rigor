@@ -230,6 +230,8 @@ export const ptBR = {
     nextPosition: "Próxima: {name}",
     position: "Posição {index} de {total}",
     allDone: "Rotina completa.",
+    finishShort: "Concluir",
+    noTimer: "Sem cronômetro",
     goalCue: "Meta de {minutes} min atingida.",
   },
   water: {
@@ -1907,6 +1909,8 @@ export const en: Copy = {
     nextPosition: "Next: {name}",
     position: "Position {index} of {total}",
     allDone: "Routine complete.",
+    finishShort: "Done",
+    noTimer: "No timer",
     goalCue: "{minutes}-minute goal reached.",
   },
   water: {
@@ -3536,6 +3540,8 @@ export const es: Copy = {
     nextPosition: "Siguiente: {name}",
     position: "Posición {index} de {total}",
     allDone: "Rutina completa.",
+    finishShort: "Concluir",
+    noTimer: "Sin cronómetro",
     goalCue: "Meta de {minutes} min alcanzada.",
   },
   water: {
