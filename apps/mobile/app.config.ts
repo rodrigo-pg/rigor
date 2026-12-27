@@ -13,8 +13,10 @@ const config: ExpoConfig = {
   icon: "./assets/icon.png",
   ios: {
     bundleIdentifier: "app.rigor.mobile",
-    supportsTablet: true,
+    supportsTablet: false,
     usesAppleSignIn: true,
+    // Only HTTPS/OS crypto: answers App Store export compliance up front.
+    config: { usesNonExemptEncryption: false },
   },
   android: { package: "app.rigor.mobile" },
   plugins: [
