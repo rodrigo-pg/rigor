@@ -2711,7 +2711,7 @@ describe.skipIf(!url)("Postgres: onboarding and sync", () => {
         mealVision: async () => {
           calls++;
           return [
-            { foodId: "rice", grams: 100, confidence: 0.8 },
+            { foodId: "taco-3", grams: 100, confidence: 0.8 },
             { foodId: "unlisted", grams: 25, confidence: 1 },
           ];
         },
@@ -2785,7 +2785,7 @@ describe.skipIf(!url)("Postgres: onboarding and sync", () => {
     expect(
       await (await call(route, owner, { jpeg, consent: "v1" })).json(),
     ).toMatchObject({
-      items: [{ foodId: "rice", grams: 100, macros: { kcal: 128 } }],
+      items: [{ foodId: "taco-3", grams: 100, macros: { kcal: 128.3 } }],
     });
     expect(calls).toBe(1);
     const userId = (await verify(`Bearer ${owner}`)).userId;
@@ -2830,7 +2830,7 @@ describe.skipIf(!url)("Postgres: onboarding and sync", () => {
     let calls = 0;
     const vision = async () => {
       calls++;
-      return [{ foodId: "rice", grams: 100, confidence: 0.8 }];
+      return [{ foodId: "taco-3", grams: 100, confidence: 0.8 }];
     };
     const call = browser(
       makeApp({
@@ -2890,7 +2890,7 @@ describe.skipIf(!url)("Postgres: onboarding and sync", () => {
     while (await runJob(db, handlers, new Date(Date.now() + 1000))) {}
     expect(await (await call(`${base}/${id}`, owner)).json()).toMatchObject({
       status: "ready",
-      result: { items: [{ foodId: "rice", grams: 100 }] },
+      result: { items: [{ foodId: "taco-3", grams: 100 }] },
     });
     expect(calls).toBe(1);
     expect(

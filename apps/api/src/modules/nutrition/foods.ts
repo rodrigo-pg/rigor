@@ -15,6 +15,15 @@ const row = z.object({
 });
 export const normalizeFoodName = (value: string) =>
   value.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().trim();
+export type CatalogFood = z.infer<typeof row>;
+let taco: Promise<CatalogFood[]> | undefined;
+/** The TACO table shipped with the API (same rows the seed loads), cached. */
+export function tacoFoods() {
+  taco ??= Bun.file(new URL("../../../seed/taco.json", import.meta.url))
+    .json()
+    .then((raw: unknown) => z.array(row).parse(raw));
+  return taco;
+}
 /** Idempotent upsert of the TACO table shipped in apps/api/seed/taco.json. */
 export async function seedFoods(db: Db) {
   const raw: unknown = await Bun.file(

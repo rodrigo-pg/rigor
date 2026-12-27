@@ -1,4 +1,3 @@
-import { foods } from "@rigor/domain/meal-plan";
 import { z } from "zod";
 import {
   openAiJson,
@@ -9,12 +8,14 @@ import type { Db, Tx } from "../../platform/db";
 import { AppError } from "../../platform/http";
 import { prompts } from "../../platform/prompts";
 import { lockUser, recordConsent } from "../identity";
+import { tacoFoods } from "./foods";
 
 export type MealVision = (
   jpeg: string,
 ) => Promise<{ foodId: string; grams: number; confidence: number }[]>;
 export function openAiMealVision(key: string, model: string): MealVision {
   return async (jpeg) => {
+    const foods = await tacoFoods();
     const response = await fetch("https://api.openai.com/v1/responses", {
       method: "POST",
       headers: {
@@ -48,7 +49,7 @@ export function openAiMealVision(key: string, model: string): MealVision {
         text: {
           format: {
             type: "json_schema",
-            name: "rigor_meal_photo_v1",
+            name: "rigor_meal_photo_v2",
             strict: true,
             schema: {
               type: "object",
@@ -159,14 +160,17 @@ function validateMealPhoto(jpeg: string) {
 }
 async function recognizeMeal(jpeg: string, vision: MealVision) {
   try {
-    const result = await vision(jpeg);
+    const [result, foods] = await Promise.all([vision(jpeg), tacoFoods()]);
     const seen = new Set<string>();
     return {
       items: result.flatMap((entry) => {
         const found = foods.find((food) => food.id === entry.foodId);
         if (!found || seen.has(found.id) || entry.confidence < 0.35) return [];
         seen.add(found.id);
-        return [{ ...entry, name: found.name, macros: found.macros }];
+        const { kcal, protein, carbs, fat } = found;
+        return [
+          { ...entry, name: found.name, macros: { kcal, protein, carbs, fat } },
+        ];
       }),
     };
   } catch {
