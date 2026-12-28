@@ -85,6 +85,7 @@ Validadas na inicialização com um schema (falha rápida se faltar algo). Nunca
 
 ## Infraestrutura
 
+- **Site (`apps/web`):** SvelteKit estático (privacidade, termos, suporte, exclusão de conta), nginx em container, domínio `userigor.xyz`. Ver ADR 0008.
 - **API:** container `oven/bun` (Dockerfile multi-stage em `apps/api`). Dois serviços com a mesma imagem: `server` (`bun run src/server.ts`) e `worker` (`bun run src/worker.ts`). Região São Paulo. Health check `GET /health`.
 - **Banco:** Postgres do Supabase. Drizzle com driver `postgres` (postgres.js) apontando para o pooler em modo transaction com `prepare: false`. Migrações com `drizzle-kit` usando `DATABASE_URL_DIRECT`.
 - **RLS:** habilitada em **todas** as tabelas do schema `public` **sem políticas** para `anon`/`authenticated` (tudo negado ao cliente). A API conecta como usuário de banco próprio (`rigor_api`) com permissões de tabela; nunca expor esse acesso ao app.

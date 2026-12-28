@@ -161,7 +161,7 @@ Sem `RESEND_API_KEY` e `EMAIL_FROM`, a exportação avisa só por push (ver `doc
 
 | Variável | Onde obter | Observação |
 | --- | --- | --- |
-| `EXPO_PUBLIC_TERMS_URL` / `EXPO_PUBLIC_PRIVACY_URL` | páginas publicadas no seu site | obrigatórias para lojas e para a tela Criar conta |
+| `EXPO_PUBLIC_TERMS_URL` / `EXPO_PUBLIC_PRIVACY_URL` | `https://userigor.xyz/terms` e `https://userigor.xyz/privacy` (`apps/web`) | obrigatórias para lojas e para a tela Criar conta |
 | `EXPO_PUBLIC_META_APP_ID` | developers.facebook.com → Create app → App ID | só para enviar ao Instagram Stories; requer build nova |
 | `EXPO_PUBLIC_FOCUS_MODE` | — | deixe `false` até haver o entitlement Family Controls da Apple |
 

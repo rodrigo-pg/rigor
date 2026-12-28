@@ -2,6 +2,8 @@
 **/.expo
 **/.turbo
 **/dist
+**/.svelte-kit
+apps/web/build
 **/.env
 **/.env.*
 .git

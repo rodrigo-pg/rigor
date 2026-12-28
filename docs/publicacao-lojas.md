@@ -176,11 +176,21 @@ Textos já definidos em `apps/mobile/app.config.ts`: câmera, fotos, localizaç�
 ## 8. Revisão e publicação
 
 ### 8.1 Notas para o revisor (App Review Information / instruções de acesso do Play)
-Inclua:
-- **Acesso:** o app pode ser usado sem conta (prévia anônima pelo onboarding). Para o fluxo com conta, forneça um e-mail de teste e explique que o login é por código de 6 dígitos (ou crie uma conta Apple de demonstração).
-- **Onde está cada exigência:** assinatura (paywall após o limite de treinos grátis ou em Perfil), restaurar compras (paywall), exclusão de conta (Perfil → Conta → Excluir conta), denúncia e bloqueio (menu de cada post), privacidade e termos (Criar conta e paywall).
-- **Saúde:** as sugestões não são avaliação médica (texto da prontidão e do check-in de lesão).
+Sem conta de demonstração: o revisor usa a própria conta sandbox. Texto sugerido:
+
+> Rigor requires a subscription before creating an account (hard paywall after the onboarding questionnaire). Please complete the questionnaire, subscribe with your sandbox Apple Account (no charge), then sign in with Apple. Restore Purchases is on the paywall. Account deletion: Profile › Minha conta › Excluir conta. Health data (weight, injuries, food, water, supplements) is only stored after an explicit consent screen; meal photo analysis asks for consent before the first photo. Training loads and calorie targets come from fixed rules shown in Profile › Metodologia; the app is not medical advice. Privacy: https://userigor.xyz/privacy · Terms: https://userigor.xyz/terms
+
 - Contato e telefone do responsável.
+
+### Páginas públicas (`apps/web`, SvelteKit estático; ver ADR 0008)
+| Página | URL | Onde usar |
+| --- | --- | --- |
+| Política de Privacidade | `https://userigor.xyz/privacy` | App Store Connect › App Privacy › Privacy Policy URL; `EXPO_PUBLIC_PRIVACY_URL` |
+| Termos de Uso | `https://userigor.xyz/terms` | descrição da loja (EULA) e `EXPO_PUBLIC_TERMS_URL` |
+| Suporte | `https://userigor.xyz/support` | App Store Connect › Support URL |
+| Exclusão de conta | `https://userigor.xyz/delete-account` | Google Play › Data safety |
+
+Preencha `owner` em `apps/web/src/lib/owner.ts` (controlador, CPF/CNPJ, cidade, encarregado) antes de publicar. Os e-mails `suporte@` e `privacidade@` precisam receber mensagens.
 
 ### 8.2 Enviar
 - **App Store:** na versão, selecione a build e as assinaturas → **Add for Review** → Submit. Revisão típica de 24–48 h. Escolha publicação **manual** (você aperta "Release") ou automática/agendada.

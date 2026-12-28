@@ -7,6 +7,10 @@
       "!**/dist",
       "!**/.expo",
       "!**/.turbo",
+      "!**/.svelte-kit",
+      "!apps/web/build",
+      "!**/*.svelte",
+      "!apps/web/**/*.svg",
       "!!apps/mobile/ios",
       "!!apps/mobile/android",
       "!**/expo-env.d.ts"
