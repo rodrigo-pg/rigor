@@ -64,9 +64,12 @@ export function achievements(
     recordXp += 50 * Math.min(3, count);
   }
   // Activities outside the plan also count toward the weekly streak target.
+  // Compare calendar days: an activity logged today counts right away, even
+  // before noon UTC (the T12 anchor only picks the week).
+  const today = localDate(now, timeZone);
   for (const day of activityDays) {
     const at = Date.parse(`${day}T12:00:00Z`);
-    if (Number.isNaN(at) || at > now.getTime()) continue;
+    if (Number.isNaN(at) || day > today) continue;
     const key = week(new Date(at), timeZone);
     weeks.set(key, (weeks.get(key) ?? 0) + 1);
   }

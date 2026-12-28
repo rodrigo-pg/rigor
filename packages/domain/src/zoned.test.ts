@@ -20,4 +20,36 @@ describe("zoned dates without formatToParts or hourCycle", () => {
       latestReviewWeek(new Date("2026-12-27T15:00:00Z"), "America/Sao_Paulo"),
     ).toBe("2026-12-14");
   });
+  test("works when the runtime ignores the en-US locale (Hermes on iOS)", () => {
+    const Original = Intl.DateTimeFormat;
+    class ptBR extends Original {
+      constructor(_?: unknown, options?: Intl.DateTimeFormatOptions) {
+        super("pt-BR", options);
+      }
+    }
+    Intl.DateTimeFormat = ptBR as unknown as typeof Intl.DateTimeFormat;
+    try {
+      const at = new Date("2026-12-27T02:30:00Z");
+      expect(localDate(at, "America/Sao_Paulo")).toBe("2026-12-26");
+      expect(localDate(new Date("2026-03-04T12:00:00Z"), "UTC")).toBe(
+        "2026-03-04",
+      );
+    } finally {
+      Intl.DateTimeFormat = Original;
+    }
+  });
+  test("unreadable output throws instead of building a bad date", () => {
+    const Original = Intl.DateTimeFormat;
+    class broken {
+      format() {
+        return "--";
+      }
+    }
+    Intl.DateTimeFormat = broken as unknown as typeof Intl.DateTimeFormat;
+    try {
+      expect(() => localDate(new Date(), "UTC")).toThrow(RangeError);
+    } finally {
+      Intl.DateTimeFormat = Original;
+    }
+  });
 });

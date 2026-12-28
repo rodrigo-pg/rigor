@@ -63,4 +63,12 @@ describe("activities", () => {
     expect(without.streak).toBe(0);
     expect(withDays.streak).toBe(2);
   });
+  test("an activity logged today counts before noon UTC", () => {
+    const early = new Date("2026-12-28T01:30:00Z");
+    const without = achievements([], 3, early, "UTC");
+    const withToday = achievements([], 3, early, "UTC", [], 0, ["2026-12-28"]);
+    expect(withToday.protection.remaining).toBe(
+      without.protection.remaining - 1,
+    );
+  });
 });

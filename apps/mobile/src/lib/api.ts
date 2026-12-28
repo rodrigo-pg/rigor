@@ -21,5 +21,11 @@ const authenticatedFetch = async (
 };
 export const api = treaty<App>(
   process.env.EXPO_PUBLIC_API_URL ?? "http://localhost:3000",
-  { fetcher: authenticatedFetch as typeof fetch },
+  {
+    fetcher: authenticatedFetch as typeof fetch,
+    // Keep dates as the strings the API types declare. With parsing on,
+    // "2026-12-14" became a Date: the weekly review id turned into
+    // "Mon Dec 14 2026 …" in the URL (400) and `${end}T12:00:00Z` was invalid.
+    parseDate: false,
+  },
 );

@@ -1175,6 +1175,29 @@ describe.skipIf(!url)("Postgres: onboarding and sync", () => {
       (await call("/v1/nutrition/profile", owner, undefined, "DELETE")).status,
     ).toBe(200);
     expect(await (await call(latest, owner)).json()).toEqual({ review: null });
+    // "Ok, manter" on a review without enough data yet.
+    const fresh = await token(crypto.randomUUID());
+    await call("/v1/onboarding", fresh, profile);
+    await call("/v1/nutrition/profile", fresh, {
+      mode: "maintain",
+      meals: 4,
+      restrictions: [],
+      styles: [],
+      consent: "v1",
+    });
+    const pending = await (await call(latest, fresh)).json();
+    expect(pending).toMatchObject({
+      review: { id: week, change: 0, status: "insufficient" },
+    });
+    const kept = await call(path, fresh, {
+      zone,
+      decision: "keep",
+      expectedChange: 0,
+    });
+    expect({ status: kept.status, body: await kept.json() }).toMatchObject({
+      status: 200,
+      body: { accepted: "keep" },
+    });
   });
 
   test("Apple credentials bind to the authenticated subject, are revoked on deletion and the deleted token cannot recreate the account", async () => {

@@ -11,18 +11,29 @@ export const offsetDate = (date: string, days: number) =>
  * `hourCycle`, `signDisplay`) and threw when screens used them.
  */
 export function zoned(date: Date, timeZone: string) {
-  const text = new Intl.DateTimeFormat("en-US", {
-    timeZone,
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-    hour: "2-digit",
-    hour12: false,
-  }).format(date);
-  const match = /(\d{2})\/(\d{2})\/(\d{4}),?\s+(\d{1,2})/.exec(text);
-  if (!match) throw new RangeError(`Unexpected date format: ${text}`);
-  const [, month, day, year, hour] = match;
-  return { day: `${year}-${month}-${day}`, hour: Number(hour) % 24 };
+  // One field per formatter: Hermes on iOS may order the fields by the
+  // device locale (27/12 vs 12/27), so a single formatted string is ambiguous.
+  const field = (options: Intl.DateTimeFormatOptions) =>
+    Number(
+      /\d+/.exec(
+        new Intl.DateTimeFormat("en-US", { timeZone, ...options }).format(date),
+      )?.[0] ?? Number.NaN,
+    );
+  const year = field({ year: "numeric" });
+  const month = field({ month: "numeric" });
+  const day = field({ day: "numeric" });
+  const hour = field({ hour: "numeric", hour12: false }) % 24;
+  const valid =
+    year > 1970 &&
+    month >= 1 &&
+    month <= 12 &&
+    day >= 1 &&
+    day <= 31 &&
+    hour >= 0 &&
+    hour < 24;
+  if (!valid) throw new RangeError("Unexpected date format");
+  const pad = (value: number) => String(value).padStart(2, "0");
+  return { day: `${year}-${pad(month)}-${pad(day)}`, hour };
 }
 export function localDate(date: Date, timeZone: string) {
   return zoned(date, timeZone).day;

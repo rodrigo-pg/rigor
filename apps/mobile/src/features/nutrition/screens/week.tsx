@@ -28,11 +28,14 @@ const number = new Intl.NumberFormat(locale, { maximumFractionDigits: 2 })
 // everywhere (it threw when the screen opened).
 const signed = (value: number) =>
   `${value > 0 ? "+" : value < 0 ? "−" : ""}${number(Math.abs(value))}`;
-const date = new Intl.DateTimeFormat(locale, {
+const dateFormat = new Intl.DateTimeFormat(locale, {
   day: "numeric",
   month: "short",
   timeZone: "UTC",
 }).format;
+// Never format an invalid Date: Hermes throws "Invalid time value".
+const date = (value: Date) =>
+  Number.isNaN(value.getTime()) ? "" : dateFormat(value);
 export function Week() {
   const { review, query, save, hasProfile } = useWeeklyReview();
   const _colors = useColors();
