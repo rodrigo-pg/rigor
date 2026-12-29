@@ -8,6 +8,8 @@ export const timedExercises = new Set([
   "hollow-hold",
   "farmer-carry",
   "suitcase-carry",
+  "dead-hang",
+  "band-neck-isometric",
 ]);
 export const isTimed = (exerciseId: string) => timedExercises.has(exerciseId);
 /** Hold length: starts at 20 s (beginner) or 30 s, +5 s steps, 15–90 s. */

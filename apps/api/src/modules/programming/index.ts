@@ -169,7 +169,10 @@ export async function checkInInjury(
 export async function updateRoutine(
   tx: Tx,
   userId: string,
-  routine: Pick<OnboardingInput, "modalities" | "priority" | "cardio">,
+  routine: Pick<
+    OnboardingInput,
+    "modalities" | "priority" | "cardio" | "focus"
+  >,
   hasActive: (tx: Tx) => Promise<boolean>,
 ) {
   const current = await getProgram(tx, userId);

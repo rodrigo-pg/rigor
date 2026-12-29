@@ -162,6 +162,18 @@ export const ptBR = {
     },
   },
   hybrid: {
+    focusTitle: "Atenção extra (opcional)",
+    focusHint:
+      "Escolha até 2. Sem nada marcado, o plano fica equilibrado e já tem abdômen 2 vezes por semana.",
+    focusAreas: {
+      core: "Abdômen e core",
+      arms: "Braços",
+      shoulders: "Ombros e postura",
+      grip: "Antebraço e pegada",
+      neck: "Pescoço e trapézio",
+      glutes: "Glúteos",
+      calves: "Panturrilhas",
+    },
     modalities: {
       strength: "Musculação",
       calisthenics: "Calistenia",
@@ -698,6 +710,7 @@ export const ptBR = {
       "Cadeira flexora",
       "Cadeira extensora",
       "Smith",
+      "Pescoço (cinto ou máquina)",
     ],
     lifts: [
       "Supino reto",
@@ -1888,6 +1901,18 @@ export const en: Copy = {
     },
   },
   hybrid: {
+    focusTitle: "Extra attention (optional)",
+    focusHint:
+      "Pick up to 2. With nothing selected the plan stays balanced and already trains abs twice a week.",
+    focusAreas: {
+      core: "Abs and core",
+      arms: "Arms",
+      shoulders: "Shoulders and posture",
+      grip: "Forearms and grip",
+      neck: "Neck and traps",
+      glutes: "Glutes",
+      calves: "Calves",
+    },
     modalities: {
       strength: "Weight training",
       calisthenics: "Calisthenics",
@@ -2415,6 +2440,7 @@ export const en: Copy = {
       "Leg curl",
       "Leg extension",
       "Smith machine",
+      "Neck (harness or machine)",
     ],
     lifts: ["Bench press", "Back squat", "Bent-over row", "Deadlift"],
     triggers: ["Overhead", "Pushing", "Pulling", "Deep bending", "Hinging"],
@@ -3566,6 +3592,18 @@ export const es: Copy = {
     },
   },
   hybrid: {
+    focusTitle: "Atención extra (opcional)",
+    focusHint:
+      "Elige hasta 2. Sin nada marcado, el plan queda equilibrado y ya incluye abdomen 2 veces por semana.",
+    focusAreas: {
+      core: "Abdomen y core",
+      arms: "Brazos",
+      shoulders: "Hombros y postura",
+      grip: "Antebrazo y agarre",
+      neck: "Cuello y trapecio",
+      glutes: "Glúteos",
+      calves: "Pantorrillas",
+    },
     modalities: {
       strength: "Pesas",
       calisthenics: "Calistenia",
@@ -4099,6 +4137,7 @@ export const es: Copy = {
       "Curl femoral",
       "Extensión de cuádriceps",
       "Máquina Smith",
+      "Cuello (arnés o máquina)",
     ],
     lifts: [
       "Press de banca",

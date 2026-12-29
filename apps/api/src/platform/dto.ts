@@ -2,6 +2,7 @@ import {
   cardioTypes,
   equipment,
   experiences,
+  focusAreas,
   goals,
   modalities,
   presets,
@@ -25,6 +26,11 @@ export function literals<const V extends string>(values: readonly [V, ...V[]]) {
 const lift = t.Object({
   loadKg: t.Number({ exclusiveMinimum: 0, maximum: 500 }),
   reps: t.Integer({ minimum: 1, maximum: 15 }),
+});
+/** "Foco extra": up to two areas; [] clears it. */
+export const focusBody = t.Array(literals(focusAreas), {
+  maxItems: 2,
+  uniqueItems: true,
 });
 export const onboardingBody = t.Object({
   goal: literals(goals),
@@ -77,6 +83,7 @@ export const onboardingBody = t.Object({
   ),
   priority: t.Optional(literals(modalities)),
   cardio: t.Optional(literals(cardioTypes)),
+  focus: t.Optional(focusBody),
 });
 export const startBody = t.Object({
   clientId,

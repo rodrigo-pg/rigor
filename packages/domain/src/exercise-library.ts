@@ -22,6 +22,9 @@ const setup: Record<string, string> = {
   calf: "Apoie a parte da frente do pé e controle a amplitude.",
   core: "Mantenha a respiração e a pelve estável durante todo o movimento.",
   fly: "Mantenha os cotovelos levemente flexionados durante todo o arco.",
+  neck: "Comece leve e mova a cabeça devagar, sem trancos.",
+  grip: "Apoie bem o antebraço e controle a volta.",
+  glute: "Mantenha o quadril estável e contraia o glúteo no fim.",
 };
 
 // Additional catalog entries. Names are pt-BR; ids are stable and never reused.
@@ -744,8 +747,8 @@ const rows: Row[] = [
   [
     "wrist-curl",
     "Flexão de punho",
-    "Braços",
-    "curl",
+    "Antebraço",
+    "grip",
     ["dumbbells"],
     "dumbbell",
     "Antebraços apoiados; mova apenas os punhos.",
@@ -1301,6 +1304,81 @@ const rows: Row[] = [
     [],
     "body",
     "Lombar no chão com braços e pernas estendidos.",
+  ],
+  // Antebraço e pegada
+  [
+    "reverse-wrist-curl",
+    "Extensão de punho",
+    "Antebraço",
+    "grip",
+    ["dumbbells"],
+    "dumbbell",
+    "Palmas para baixo; suba só os punhos.",
+  ],
+  [
+    "dead-hang",
+    "Pendurar na barra",
+    "Antebraço",
+    "grip",
+    ["rack"],
+    "body",
+    "Braços estendidos e ombros ativos; segure firme.",
+  ],
+  // Pescoço (cinto, máquina, anilha ou elástico)
+  [
+    "neck-machine",
+    "Pescoço na máquina",
+    "Pescoço",
+    "neck",
+    ["neck"],
+    "stack",
+    "Ajuste o apoio na cabeça e mova só o pescoço.",
+  ],
+  [
+    "neck-harness-extension",
+    "Extensão de pescoço com cinto",
+    "Pescoço",
+    "neck",
+    ["neck"],
+    "dumbbell",
+    "Tronco inclinado à frente; estenda o pescoço até alinhar com o tronco.",
+  ],
+  [
+    "neck-flexion-plate",
+    "Flexão de pescoço com anilha",
+    "Pescoço",
+    "neck",
+    ["bench"],
+    "dumbbell",
+    "Deitado de costas, anilha na testa sobre uma toalha; leve o queixo ao peito.",
+  ],
+  [
+    "neck-extension-plate",
+    "Extensão de pescoço com anilha",
+    "Pescoço",
+    "neck",
+    ["bench"],
+    "dumbbell",
+    "Deitado de bruços, anilha na nuca sobre uma toalha; suba a cabeça até alinhar.",
+  ],
+  [
+    "band-neck-isometric",
+    "Isometria de pescoço com elástico",
+    "Pescoço",
+    "neck",
+    ["bands"],
+    "body",
+    "Elástico na altura da cabeça; segure a cabeça parada contra a tensão.",
+  ],
+  // Glúteos
+  [
+    "band-hip-abduction",
+    "Abdução de quadril com elástico",
+    "Glúteos",
+    "glute",
+    ["bands"],
+    "body",
+    "Elástico acima dos joelhos; afaste os joelhos sem girar o quadril.",
   ],
 ];
 

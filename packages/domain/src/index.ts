@@ -11,11 +11,13 @@ import type {
   TrainingDay,
 } from "@rigor/shared-types";
 import { libraryExercises } from "./exercise-library";
+import { cleanFocus, focusPacks, spreadDays } from "./focus";
 import { intervalRounds, planHybrid } from "./hybrid";
 import { roundStack, stackLoads } from "./stack";
 import { estimatedLoad, type LoadProfile } from "./starting-load";
 import { isTimed, startingHold } from "./timed";
 
+export { cleanFocus, focusPacks, spreadDays } from "./focus";
 export { holdLimits, isTimed, startingHold, timedExercises } from "./timed";
 
 export const e1rm = (load: number, reps: number, rir = 0) =>
@@ -397,18 +399,39 @@ const coreTrained = [
  * Days that get the core base: twice a week (ACSM 2009: 2–3 days per muscle
  * group), preferring lower-body and full-body days, as far apart as possible.
  */
-export function coreDays(split: readonly string[]) {
-  const lower = split.flatMap((focus, index) =>
-    ["Inferior", "Pernas", "Corpo inteiro"].includes(focus) ? [index] : [],
-  );
-  const pool = lower.length >= 2 ? lower : split.map((_, index) => index);
-  const first = pool[0];
-  const last = pool.at(-1);
-  return first === undefined
-    ? []
-    : last === undefined || last === first
-      ? [first]
-      : [first, last];
+export function coreDays(split: readonly string[], times = 2) {
+  return spreadDays(split, ["Inferior", "Pernas", "Corpo inteiro"], times);
+}
+/**
+ * Extra exercises for the chosen focus areas: day index → exercises with the
+ * reps (or seconds) to use. Skips areas hidden by an injury.
+ */
+export function focusPlan(
+  split: readonly string[],
+  input: OnboardingInput,
+  beginner: boolean,
+) {
+  const plan = new Map<number, { options: Exercise[]; reps: number }[]>();
+  for (const area of cleanFocus(input.focus)) {
+    if (area === "core") continue;
+    const pack = focusPacks[area];
+    if (input.injuries.some((injury) => injury.region === pack.injury))
+      continue;
+    const rotations = (beginner && pack.beginner) || pack.rotations;
+    // Days already holding an extra go last, so two areas spread out.
+    const days = spreadDays(split, pack.days, 2, new Set(plan.keys()));
+    days.forEach((day, turn) => {
+      const options = (rotations[turn % rotations.length] ?? []).flatMap(
+        (id) => {
+          const found = exercises.find((item) => item.id === id);
+          return found && canUse(found, input) ? [found] : [];
+        },
+      );
+      if (!options.length) return;
+      plan.set(day, [...(plan.get(day) ?? []), { options, reps: pack.reps }]);
+    });
+  }
+  return plan;
 }
 export function startingPrescription(
   ex: Exercise,
@@ -530,7 +553,9 @@ export function makeStrengthProgram(input: OnboardingInput): Program {
               ? ["Empurrar", "Puxar", "Pernas", "Superior", "Inferior"]
               : ["Empurrar", "Puxar", "Pernas", "Empurrar", "Puxar", "Pernas"];
   const title = [...new Set(split)].join(" / ");
-  const withCore = coreDays(split);
+  const focus = cleanFocus(input.focus);
+  const withCore = coreDays(split, focus.includes("core") ? 3 : 2);
+  const extras = focusPlan(split, input, beginner);
   const usedCore = new Set<string>();
   return {
     name: title,
@@ -599,6 +624,24 @@ export function makeStrengthProgram(input: OnboardingInput): Program {
             priority: true,
           });
         }
+      }
+      // Chosen focus areas: priority accessories, skipped if already in the day.
+      for (const extra of extras.get(index) ?? []) {
+        // First option not already in the day (e.g. lateral raise as the
+        // day's overhead exercise).
+        const exercise = extra.options.find(
+          (item) => !selected.some((row) => row.exercise.id === item.id),
+        );
+        if (!exercise) continue;
+        selected.push({
+          ...startingPrescription(exercise, input, {
+            role: "accessory",
+            sets: 3,
+            reps: isTimed(exercise.id) ? startingHold(beginner) : extra.reps,
+            restSec: 60,
+          }),
+          priority: true,
+        });
       }
       const fitted = fitDuration(selected, input.durationMin, input.plates);
       return {

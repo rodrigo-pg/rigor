@@ -46,6 +46,10 @@ const table: Record<string, Map> = {
   "Braços|curl": { primary: ["biceps"], secondary: ["forearms"] },
   "Braços|triceps": { primary: ["triceps"], secondary: [] },
   "Core|core": { primary: ["abs"], secondary: [] },
+  "Antebraço|grip": { primary: ["forearms"], secondary: [] },
+  // The map has no neck region: the traps are the closest drawn area.
+  "Pescoço|neck": { primary: ["traps"], secondary: [] },
+  "Glúteos|glute": { primary: ["glutes"], secondary: [] },
 };
 const byMuscle: Record<string, Region[]> = {
   Peito: ["chest"],
@@ -55,6 +59,9 @@ const byMuscle: Record<string, Region[]> = {
   Ombros: ["shoulders"],
   Braços: ["biceps"],
   Core: ["abs"],
+  Antebraço: ["forearms"],
+  Pescoço: ["traps"],
+  Glúteos: ["glutes"],
 };
 export function muscleMap(exercise: { muscle: string; pattern: string }): Map {
   const known = table[`${exercise.muscle}|${exercise.pattern}`];

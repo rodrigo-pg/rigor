@@ -195,6 +195,26 @@ const names: Readonly<Record<string, readonly [string, string]>> = {
     "Press de banca con agarre cerrado",
   ],
   "wrist-curl": ["Wrist curl", "Flexión de muñeca"],
+  "reverse-wrist-curl": ["Reverse wrist curl", "Extensión de muñeca"],
+  "dead-hang": ["Dead hang", "Colgarse de la barra"],
+  "neck-machine": ["Neck machine", "Cuello en máquina"],
+  "neck-harness-extension": [
+    "Neck harness extension",
+    "Extensión de cuello con arnés",
+  ],
+  "neck-flexion-plate": ["Plate neck flexion", "Flexión de cuello con disco"],
+  "neck-extension-plate": [
+    "Plate neck extension",
+    "Extensión de cuello con disco",
+  ],
+  "band-neck-isometric": [
+    "Banded neck isometric",
+    "Isometría de cuello con banda",
+  ],
+  "band-hip-abduction": [
+    "Banded hip abduction",
+    "Abducción de cadera con banda",
+  ],
   "front-squat": ["Front squat", "Sentadilla frontal"],
   "goblet-squat": ["Goblet squat", "Sentadilla goblet"],
   "box-squat": ["Box squat", "Sentadilla a banco"],
@@ -358,6 +378,9 @@ const muscles: Readonly<Record<string, readonly [string, string]>> = {
   Ombros: ["Shoulders", "Hombros"],
   Braços: ["Arms", "Brazos"],
   Core: ["Core", "Zona media"],
+  Antebraço: ["Forearms", "Antebrazos"],
+  Pescoço: ["Neck", "Cuello"],
+  Glúteos: ["Glutes", "Glúteos"],
 };
 
 export function exerciseName(

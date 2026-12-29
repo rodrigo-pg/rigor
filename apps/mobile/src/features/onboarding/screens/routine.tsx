@@ -2,6 +2,8 @@ import { makeProgram } from "@rigor/domain";
 import {
   type CardioType,
   cardioTypes,
+  type FocusArea,
+  focusAreas,
   type Modality,
   modalities,
   type OnboardingInput,
@@ -45,6 +47,7 @@ export type Routine = {
   modalities: Modality[];
   priority?: Modality;
   cardio?: CardioType;
+  focus?: FocusArea[];
 };
 /** Modalities, priority and cardio type (onboarding and Profile). */
 export function RoutinePicker({
@@ -100,6 +103,37 @@ export function RoutinePicker({
           </View>
         </>
       )}
+      {/* "Foco extra": up to two areas, none = balanced plan. */}
+      {(chosen.includes("strength") || chosen.includes("calisthenics")) && (
+        <>
+          <Label>{h.focusTitle}</Label>
+          <Text size={13} tone="muted">
+            {h.focusHint}
+          </Text>
+          <View style={chips}>
+            {focusAreas.map((item) => {
+              const focus = value.focus ?? [];
+              const selected = focus.includes(item);
+              return (
+                <Chip
+                  key={item}
+                  label={h.focusAreas[item]}
+                  selected={selected}
+                  onPress={() => {
+                    if (!selected && focus.length >= 2) return;
+                    onChange({
+                      ...value,
+                      focus: selected
+                        ? focus.filter((entry) => entry !== item)
+                        : [...focus, item],
+                    });
+                  }}
+                />
+              );
+            })}
+          </View>
+        </>
+      )}
       {chosen.includes("cardio") && (
         <>
           <Label>{h.cardioType}</Label>
@@ -132,6 +166,7 @@ export function RoutineSettings() {
     modalities: profile?.modalities ?? ["strength"],
     priority: profile?.priority,
     cardio: profile?.cardio,
+    focus: profile?.focus ?? [],
   });
   const save = useMutation({
     mutationFn: async () => {

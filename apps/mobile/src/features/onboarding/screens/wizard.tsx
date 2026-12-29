@@ -394,6 +394,7 @@ export function Wizard({ step }: { step: Step }) {
             modalities: draft.modalities ?? ["strength"],
             priority: draft.priority,
             cardio: draft.cardio,
+            focus: draft.focus ?? [],
           }}
           onChange={(routine) => patch(routine)}
         />

@@ -171,6 +171,7 @@ import { reserveAiCall, trackAiCall } from "./platform/ai-usage";
 import type { Db } from "./platform/db";
 import {
   commandBody,
+  focusBody,
   literals,
   onboardingBody,
   startBody,
@@ -1763,6 +1764,7 @@ export function makeApp({
               }),
               priority: t.Optional(literals(modalities)),
               cardio: t.Optional(literals(cardioTypes)),
+              focus: t.Optional(focusBody),
             }),
           },
         )

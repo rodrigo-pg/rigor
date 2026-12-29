@@ -18,6 +18,8 @@ export const equipment = [
   "leg_curl",
   "leg_extension",
   "smith",
+  /** Neck harness or 4-way neck machine. */
+  "neck",
 ] as const;
 export const lifts = [
   "bench-press",
@@ -43,6 +45,17 @@ export const triggers = [
   "hinge",
 ] as const;
 export const efforts = ["easy", "ideal", "hard"] as const;
+/** Extra attention areas ("foco extra"): at most 2 per person. */
+export const focusAreas = [
+  "core",
+  "arms",
+  "shoulders",
+  "grip",
+  "neck",
+  "glutes",
+  "calves",
+] as const;
+export type FocusArea = (typeof focusAreas)[number];
 /** Training modalities a person can combine (hybrid athlete). */
 export const modalities = [
   "strength",
@@ -112,6 +125,8 @@ export interface OnboardingInput {
   modalities?: Modality[];
   priority?: Modality;
   cardio?: CardioType;
+  /** Extra attention areas; unset or empty = balanced plan. */
+  focus?: FocusArea[];
 }
 export type Exercise = {
   id: string;

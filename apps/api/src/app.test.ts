@@ -3600,6 +3600,48 @@ describe.skipIf(!url)("Postgres: onboarding and sync", () => {
       (await call("/v1/program/routine", owner, { modalities: [] }, "PUT"))
         .status,
     ).toBe(400);
+    // "Foco extra": up to two areas, stored in the profile; [] clears it.
+    const focused = (await (
+      await call(
+        "/v1/program/routine",
+        owner,
+        { modalities: ["strength"], focus: ["arms", "core"] },
+        "PUT",
+      )
+    ).json()) as {
+      profile: { focus?: string[] };
+      days: {
+        exercises: { priority?: boolean; exercise: { pattern: string } }[];
+      }[];
+    };
+    expect(focused.profile.focus).toEqual(["arms", "core"]);
+    expect(
+      focused.days.flatMap((day) =>
+        day.exercises.filter(
+          (item) => item.priority && item.exercise.pattern !== "core",
+        ),
+      ).length,
+    ).toBeGreaterThan(0);
+    for (const focus of [["arms", "core", "neck"], ["wings"], ["arms", "arms"]])
+      expect(
+        (
+          await call(
+            "/v1/program/routine",
+            owner,
+            { modalities: ["strength"], focus },
+            "PUT",
+          )
+        ).status,
+      ).toBe(400);
+    const cleared = (await (
+      await call(
+        "/v1/program/routine",
+        owner,
+        { modalities: ["strength"], focus: [] },
+        "PUT",
+      )
+    ).json()) as { profile: { focus?: string[] } };
+    expect(cleared.profile.focus).toEqual([]);
   });
   test("water: health consent, owner-scoped logs, reminder and revocation", async () => {
     if (!db) return;

@@ -502,6 +502,52 @@ const steps: Readonly<Record<string, readonly [string, string]>> = {
     "Keep your hands shoulder-width apart and your elbows tucked in.",
     "Coloca las manos a la anchura de los hombros y mantén los codos cerca del cuerpo.",
   ],
+  "Comece leve e mova a cabeça devagar, sem trancos.": [
+    "Start light and move your head slowly, without jerking.",
+    "Empieza ligero y mueve la cabeza despacio, sin tirones.",
+  ],
+  "Apoie bem o antebraço e controle a volta.": [
+    "Rest your forearm firmly and control the way back.",
+    "Apoya bien el antebrazo y controla la vuelta.",
+  ],
+  "Mantenha o quadril estável e contraia o glúteo no fim.": [
+    "Keep your hips steady and squeeze your glutes at the end.",
+    "Mantén la cadera estable y contrae el glúteo al final.",
+  ],
+  "Palmas para baixo; suba só os punhos.": [
+    "Palms down; lift only your wrists.",
+    "Palmas hacia abajo; sube solo las muñecas.",
+  ],
+  "Braços estendidos e ombros ativos; segure firme.": [
+    "Arms straight and shoulders engaged; hold on tight.",
+    "Brazos extendidos y hombros activos; sujeta firme.",
+  ],
+  "Ajuste o apoio na cabeça e mova só o pescoço.": [
+    "Adjust the head pad and move only your neck.",
+    "Ajusta el apoyo en la cabeza y mueve solo el cuello.",
+  ],
+  "Tronco inclinado à frente; estenda o pescoço até alinhar com o tronco.": [
+    "Lean your torso forward; extend your neck until it lines up with your torso.",
+    "Inclina el tronco hacia delante; extiende el cuello hasta alinearlo con el tronco.",
+  ],
+  "Deitado de costas, anilha na testa sobre uma toalha; leve o queixo ao peito.":
+    [
+      "Lie on your back with a plate on your forehead over a towel; bring your chin to your chest.",
+      "Boca arriba, con un disco en la frente sobre una toalla; lleva la barbilla al pecho.",
+    ],
+  "Deitado de bruços, anilha na nuca sobre uma toalha; suba a cabeça até alinhar.":
+    [
+      "Lie face down with a plate on the back of your head over a towel; lift your head until it lines up.",
+      "Boca abajo, con un disco en la nuca sobre una toalla; sube la cabeza hasta alinearla.",
+    ],
+  "Elástico na altura da cabeça; segure a cabeça parada contra a tensão.": [
+    "Band at head height; hold your head still against the tension.",
+    "Banda a la altura de la cabeza; mantén la cabeza quieta contra la tensión.",
+  ],
+  "Elástico acima dos joelhos; afaste os joelhos sem girar o quadril.": [
+    "Band above your knees; push your knees apart without rotating your hips.",
+    "Banda por encima de las rodillas; separa las rodillas sin girar la cadera.",
+  ],
   "Antebraços apoiados; mova apenas os punhos.": [
     "Support your forearms and move only your wrists.",
     "Apoya los antebrazos y mueve solo las muñecas.",
