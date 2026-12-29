@@ -201,6 +201,7 @@ export function Menu() {
           {result.meals.map((meal, i) => (
             <ListLink
               key={meal.slot}
+              divider={i < result.meals.length - 1}
               title={`${mealSlotLabel(meal.slot)} · ${nutritionNumber(meal.kcal)} kcal`}
               subtitle={meal.items
                 .map(

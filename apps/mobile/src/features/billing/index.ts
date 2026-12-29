@@ -12,7 +12,9 @@ import {
 export const billingKey = ["billing", "status"] as const;
 const regionKey = ["billing", "region"] as const;
 export function useBillingStatus(enabled = true) {
-  const region = useQuery({
+  const cache = useQueryClient();
+  // The region only sets the free quota; it never blocks the status below.
+  useQuery({
     queryKey: regionKey,
     enabled: enabled && backendEnabled,
     staleTime: Infinity,
@@ -22,12 +24,13 @@ export function useBillingStatus(enabled = true) {
       });
       if (result.error || !result.data || "error" in result.data)
         throw new Error("Não deu para confirmar a região.");
+      void cache.invalidateQueries({ queryKey: billingKey });
       return result.data;
     },
   });
   return useQuery({
     queryKey: billingKey,
-    enabled: enabled && backendEnabled && region.isSuccess,
+    enabled: enabled && backendEnabled,
     queryFn: async () => {
       const result = await api.v1.billing.status.get();
       if (result.error || !result.data || "error" in result.data)

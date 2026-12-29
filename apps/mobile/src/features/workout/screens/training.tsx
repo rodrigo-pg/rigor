@@ -17,13 +17,13 @@ import * as Haptics from "expo-haptics";
 import { useKeepAwake } from "expo-keep-awake";
 import { router, useLocalSearchParams } from "expo-router";
 import {
-  Activity as ActivityIcon,
   ArrowLeftRight,
   Bell,
   Check,
   Dumbbell,
   Info,
   Play,
+  Plus,
   SlidersHorizontal,
   Target,
   X,
@@ -255,16 +255,17 @@ export function Today() {
           : d.yourWorkout}
       </Display>
       {program && (
-        <Card
-          accessible
-          accessibilityLabel={`${d.weekTitle}: ${week
-            .map(
-              (item) =>
-                `${dayNames[item.weekday - 1] ?? ""}, ${d.dayStatus[item.status]}`,
-            )
-            .join("; ")}`}
-        >
-          <View style={{ ...row, justifyContent: "space-between" }}>
+        <Card>
+          <View
+            accessible
+            accessibilityLabel={`${d.weekTitle}: ${week
+              .map(
+                (item) =>
+                  `${dayNames[item.weekday - 1] ?? ""}, ${d.dayStatus[item.status]}`,
+              )
+              .join("; ")}`}
+            style={{ ...row, justifyContent: "space-between" }}
+          >
             <Label>{d.weekTitle}</Label>
             <Text size={12} tone="muted">
               {format(d.weekCount, {
@@ -282,6 +283,30 @@ export function Today() {
               />
             ))}
           </View>
+          {/* Activities outside the plan count toward the week: a quiet
+              link here instead of a full row at the bottom of Home. */}
+          {!resume && (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityHint={copy.activities.linkHint}
+              onPress={() => router.push("/atividade")}
+              hitSlop={8}
+              style={({ pressed }) => ({
+                ...row,
+                gap: 6,
+                alignSelf: "flex-start",
+                opacity: pressed ? 0.6 : 1,
+              })}
+            >
+              <Icon glyph={Plus} tone="accent" size={14} />
+              <Text size={13} weight="semibold" tone="accent">
+                {copy.activities.link}
+              </Text>
+              <Text size={12} tone="muted">
+                · {copy.activities.weekHint}
+              </Text>
+            </Pressable>
+          )}
         </Card>
       )}
       {!day ? (
@@ -324,9 +349,10 @@ export function Today() {
                   </Text>
                 </Pressable>
               </View>
-              {day.exercises.map((item) => (
+              {day.exercises.map((item, index) => (
                 <ListLink
                   key={item.exercise.id}
+                  divider={index < day.exercises.length - 1}
                   title={exerciseName(locale, item.exercise)}
                   subtitle={`${item.sets} × ${item.reps} · ${item.loadKg ? `${kg(item.loadKg)} kg` : d.bodyweight}`}
                   onPress={() =>
@@ -370,14 +396,6 @@ export function Today() {
           ))}
       {day && <NutritionSummary />}
       {!resume && <StreakLink />}
-      {!resume && (
-        <ListLink
-          glyph={ActivityIcon}
-          title={copy.activities.link}
-          subtitle={copy.activities.linkHint}
-          onPress={() => router.push("/atividade")}
-        />
-      )}
       {syncError && <Text tone="warning">{syncError}</Text>}
       {start.error && start.error.message !== "BILLING_FREE_QUOTA_EXCEEDED" && (
         <Text tone="warning" accessibilityRole="alert">

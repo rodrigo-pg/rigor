@@ -58,6 +58,7 @@ import { onboarding } from "../../onboarding";
 import { useNutrition } from "..";
 import { useMealPlan } from "../plan";
 import { mealSlotLabel, nutritionNumber } from "../presentation";
+import { GoalRow } from "./goal-row";
 import { PacePicker, PaceSummary } from "./pace";
 import { SupplementsCard, SupplementsLine } from "./supplements";
 import { WaterCard, WaterLine } from "./water";
@@ -344,46 +345,26 @@ function MacroBars({
   target: Macros;
   compact?: boolean;
 }) {
-  const c = useColors();
   return (
     <View style={{ ...fill, gap: compact ? 8 : 12 }}>
       {labels.map(([key, label]) => (
-        <View
+        <GoalRow
           key={key}
-          style={{ gap: 5 }}
-          accessible
-          accessibilityLabel={`${label}: ${nutritionNumber(used[key])} / ${nutritionNumber(target[key])} g`}
-        >
-          <View style={{ ...row, justifyContent: "space-between" }}>
-            <Text size={compact ? 12 : 13} tone="muted">
-              {label}
-            </Text>
-            <Text size={compact ? 12 : 13} tone="muted">
-              <Text size={compact ? 12 : 13} weight="semibold">
-                {nutritionNumber(used[key])} g
-              </Text>{" "}
-              / {nutritionNumber(target[key])}
-            </Text>
-          </View>
-          <View
-            style={{
-              height: compact ? 5 : 6,
-              borderRadius: 3,
-              backgroundColor: c.border,
-              overflow: "hidden",
-            }}
-          >
-            <View
-              style={{
-                height: "100%",
-                width: `${Math.min(100, target[key] ? (used[key] / target[key]) * 100 : 0)}%`,
-                borderRadius: 3,
-                backgroundColor: c[macroTone[key]],
-              }}
-            />
-          </View>
-        </View>
+          label={label}
+          done={nutritionNumber(used[key])}
+          target={nutritionNumber(target[key])}
+          unit="g"
+          progress={target[key] ? used[key] / target[key] : 0}
+          tone={macroTone[key]}
+          compact={compact}
+        />
       ))}
+      {compact && (
+        <>
+          <WaterLine />
+          <SupplementsLine />
+        </>
+      )}
     </View>
   );
 }
@@ -524,8 +505,6 @@ export function NutritionSummary() {
         <View style={{ ...fill, gap: 8 }}>
           <Label>{t.todayTitle}</Label>
           <MacroBars used={used} target={target} compact />
-          <WaterLine />
-          <SupplementsLine />
         </View>
         <Icon glyph={ChevronRight} tone="muted" size={18} />
       </Card>
@@ -537,6 +516,7 @@ export function FoodToday() {
   const profile = onboarding((s) => s.profile);
   const [trainingOverride, setTraining] = useState<boolean>();
   const [removing, setRemoving] = useState<string>();
+  const colors = useColors();
   const training =
     trainingOverride ??
     (data.workoutCompleted ||
@@ -655,27 +635,38 @@ export function FoodToday() {
               ))}
             </View>
             <Label>{t.meals}</Label>
-            {(
-              saved?.meals.map((meal) => meal.slot) ??
-              mealsForDay(data.profile?.meals ?? 4)
-            ).map((item) => {
+            {/* One card per meal: what was logged in it, or the planned
+                suggestion while nothing was logged yet. */}
+            {[
+              ...new Set([
+                ...(saved?.meals.map((meal) => meal.slot) ??
+                  mealsForDay(data.profile?.meals ?? 4)),
+                ...data.meals.map((meal) => meal.slot),
+              ]),
+            ].map((item) => {
               const postWorkout = item === "Jantar" && suggestDinner;
               const meal =
                 saved?.meals.find((entry) => entry.slot === item) ??
                 (postWorkout ? postWorkoutDinner : undefined);
+              const logged = data.meals.filter((entry) => entry.slot === item);
+              const name = postWorkout ? t.dinner : mealSlotLabel(item);
+              const kcal = logged.reduce((sum, entry) => sum + entry.kcal, 0);
               return (
                 <Card key={item}>
                   <View style={row}>
-                    <Text weight="semibold" style={fill}>
-                      {postWorkout ? t.dinner : mealSlotLabel(item)}
-                    </Text>
+                    <View style={fill}>
+                      <Text weight="semibold">{name}</Text>
+                      {logged.length > 0 && (
+                        <Text size={12} tone="muted">
+                          {nutritionNumber(Math.round(kcal))} kcal
+                        </Text>
+                      )}
+                    </View>
                     <AddButton
-                      label={format(t.logSlot, {
-                        slot: postWorkout ? t.dinner : mealSlotLabel(item),
-                      })}
+                      label={format(t.logSlot, { slot: name })}
                       onPress={() =>
                         logMeal(
-                          meal
+                          meal && !logged.length
                             ? {
                                 slot: item,
                                 title: meal.items
@@ -692,7 +683,7 @@ export function FoodToday() {
                       }
                     />
                   </View>
-                  {meal && (
+                  {logged.length === 0 && meal && (
                     <Text size={12} tone="muted">
                       {meal.items
                         .map(
@@ -702,46 +693,56 @@ export function FoodToday() {
                         .join(" · ")}
                     </Text>
                   )}
+                  {logged.map((entry) => (
+                    <View
+                      key={entry.id}
+                      style={{
+                        ...row,
+                        minHeight: 48,
+                        borderTopWidth: 1,
+                        borderTopColor: colors.border,
+                        paddingTop: 8,
+                      }}
+                    >
+                      <View style={fill}>
+                        <Text numberOfLines={2}>{entry.title}</Text>
+                        <Text size={12} tone="muted">
+                          {nutritionNumber(entry.kcal)} kcal ·{" "}
+                          {nutritionNumber(entry.protein)} g{" "}
+                          {t.macros.protein.toLowerCase()}
+                        </Text>
+                      </View>
+                      {/* Two taps to delete: the trash turns into a confirm pill. */}
+                      {removing === entry.id ? (
+                        <>
+                          <IconAction
+                            label={t.cancel}
+                            icon={X}
+                            onPress={() => setRemoving(undefined)}
+                          />
+                          <PillButton
+                            label={t.removeShort}
+                            icon={Trash2}
+                            onPress={() =>
+                              data.remove.mutate(entry.id, {
+                                onSettled: () => setRemoving(undefined),
+                              })
+                            }
+                          />
+                        </>
+                      ) : (
+                        <IconAction
+                          label={t.remove}
+                          icon={Trash2}
+                          disabled={data.remove.isPending}
+                          onPress={() => setRemoving(entry.id)}
+                        />
+                      )}
+                    </View>
+                  ))}
                 </Card>
               );
             })}
-            {data.meals.map((meal) => (
-              <Card key={meal.id} style={row}>
-                <View style={fill}>
-                  <Text weight="semibold">{meal.title}</Text>
-                  <Text tone="muted">
-                    {mealSlotLabel(meal.slot)} · {nutritionNumber(meal.kcal)}{" "}
-                    kcal
-                  </Text>
-                </View>
-                {/* Two taps to delete: the trash turns into a confirm pill. */}
-                {removing === meal.id ? (
-                  <>
-                    <IconAction
-                      label={t.cancel}
-                      icon={X}
-                      onPress={() => setRemoving(undefined)}
-                    />
-                    <PillButton
-                      label={t.removeShort}
-                      icon={Trash2}
-                      onPress={() =>
-                        data.remove.mutate(meal.id, {
-                          onSettled: () => setRemoving(undefined),
-                        })
-                      }
-                    />
-                  </>
-                ) : (
-                  <IconAction
-                    label={t.remove}
-                    icon={Trash2}
-                    disabled={data.remove.isPending}
-                    onPress={() => setRemoving(meal.id)}
-                  />
-                )}
-              </Card>
-            ))}
             {data.remove.isError && (
               <Text tone="warning" accessibilityRole="alert">
                 {t.removeFailed}

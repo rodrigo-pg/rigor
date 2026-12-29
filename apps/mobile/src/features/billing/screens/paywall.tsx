@@ -290,16 +290,29 @@ export function ActiveSubscription() {
       ) : (
         <>
           <Display>{b.subscription}</Display>
-          <Text tone="muted">
-            {status.isPending || status.isFetching
-              ? b.checking
-              : b.noneConfirmed}
-          </Text>
-          <Button
-            label={b.seePlans}
-            variant="outline"
-            onPress={() => router.replace("/paywall")}
-          />
+          {status.isError ? (
+            <>
+              <Text tone="warning" accessibilityRole="alert">
+                {b.statusFailed}
+              </Text>
+              <Button
+                label={copy.retry}
+                variant="outline"
+                onPress={() => void status.refetch()}
+              />
+            </>
+          ) : status.isFetching ? (
+            <Loading label={b.checking} block />
+          ) : (
+            <>
+              <Text tone="muted">{b.noneConfirmed}</Text>
+              <Button
+                label={b.seePlans}
+                variant="outline"
+                onPress={() => router.replace("/paywall")}
+              />
+            </>
+          )}
         </>
       )}
     </Screen>

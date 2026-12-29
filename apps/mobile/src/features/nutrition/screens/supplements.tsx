@@ -37,6 +37,7 @@ import {
   type SupplementItem,
   useSupplements,
 } from "../supplements";
+import { GoalRow } from "./goal-row";
 
 const s = copy.supplements;
 const number = new Intl.NumberFormat(locale, { maximumFractionDigits: 2 })
@@ -141,13 +142,17 @@ export function SupplementsCard() {
 export function SupplementsLine() {
   const { items } = useSupplements();
   if (!items.length) return null;
+  const done = items.filter((item) => item.taken).length;
   return (
-    <Text size={12} tone="muted">
-      {format(s.line, {
-        done: items.filter((item) => item.taken).length,
-        total: items.length,
-      })}
-    </Text>
+    <GoalRow
+      label={s.title}
+      done={String(done)}
+      target={String(items.length)}
+      unit=""
+      progress={done / items.length}
+      tone="success"
+      compact
+    />
   );
 }
 type Draft = {
@@ -232,9 +237,10 @@ export function SupplementsList() {
       <Display>{s.mine}</Display>
       {items.length ? (
         <Card style={{ gap: 0, paddingVertical: 4 }}>
-          {items.map((item) => (
+          {items.map((item, index) => (
             <ListLink
               key={item.id}
+              divider={index < items.length - 1}
               glyph={Pill}
               title={item.name}
               subtitle={details(item)}

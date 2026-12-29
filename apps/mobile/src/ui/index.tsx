@@ -641,11 +641,14 @@ export function ListLink({
   subtitle,
   onPress,
   glyph,
+  divider = true,
 }: {
   title: string;
   subtitle?: string;
   onPress: () => void;
   glyph?: LucideIcon;
+  /** Line under the row; turn off for the last row of a card. */
+  divider?: boolean;
 }) {
   const c = useColors();
   return (
@@ -655,7 +658,7 @@ export function ListLink({
       style={({ pressed }) => ({
         ...row,
         minHeight: 50,
-        borderBottomWidth: 1,
+        borderBottomWidth: divider ? 1 : 0,
         borderColor: c.border,
         opacity: pressed ? 0.6 : 1,
         paddingVertical: 8,

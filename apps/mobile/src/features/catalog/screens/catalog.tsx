@@ -259,9 +259,10 @@ export function Library() {
 function MobilityList() {
   return (
     <Card style={{ paddingVertical: 4, gap: 0 }}>
-      {mobilityLibrary.map((item) => (
+      {mobilityLibrary.map((item, index) => (
         <ListLink
           key={item.id}
+          divider={index < mobilityLibrary.length - 1}
           glyph={StretchHorizontal}
           title={exerciseName(locale, item)}
           subtitle={`${t.areas[item.area]} · ${format(
@@ -278,9 +279,10 @@ function CardioList() {
   return (
     <>
       <Card style={{ paddingVertical: 4, gap: 0 }}>
-        {cardioTypes.map((type) => (
+        {cardioTypes.map((type, index) => (
           <ListLink
             key={type}
+            divider={index < cardioTypes.length - 1}
             glyph={HeartPulse}
             title={copy.hybrid.cardioTypes[type]}
             subtitle={type === "walk" ? t.walkOnly : t.zone2}

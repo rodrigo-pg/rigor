@@ -114,6 +114,7 @@ export function Profile() {
           onPress={() => router.push("/perfil/academias")}
         />
         <ListLink
+          divider={false}
           glyph={BookOpen}
           title={t.methodology}
           subtitle={t.studies}
@@ -123,9 +124,10 @@ export function Profile() {
       {Boolean(profile?.injuries.length) && (
         <Card>
           <Label>{t.injuries}</Label>
-          {profile?.injuries.map((item) => (
+          {profile?.injuries.map((item, index, all) => (
             <ListLink
               key={item.region}
+              divider={index < all.length - 1}
               title={regionName(item.region)}
               subtitle={t.injuryCheckIn}
               onPress={() =>

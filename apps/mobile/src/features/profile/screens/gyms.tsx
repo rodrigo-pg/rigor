@@ -92,6 +92,7 @@ export function Gyms() {
         items.map((item) => (
           <Card tone={item.active ? "dangerSurface" : "surface"} key={item.id}>
             <ListLink
+              divider={false}
               title={item.name}
               subtitle={`${format(t.summary, { count: item.equipment.length })}${item.active ? t.active : ""}`}
               onPress={() => router.push(`/perfil/academias/${item.id}`)}

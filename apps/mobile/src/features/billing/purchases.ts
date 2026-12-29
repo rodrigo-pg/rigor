@@ -42,7 +42,12 @@ export async function preparePurchases({ allowAnonymous = false } = {}) {
 export async function billingCountry() {
   if (purchasesAvailable) {
     try {
-      const storefront = await (await preparePurchases()).getStorefront();
+      // The store may never answer (no Apple account, sandbox hiccup):
+      // give up after 3 s and use the device region.
+      const storefront = await Promise.race([
+        preparePurchases().then((sdk) => sdk.getStorefront()),
+        new Promise<null>((resolve) => setTimeout(() => resolve(null), 3000)),
+      ]);
       if (storefront?.countryCode) return storefront.countryCode;
     } catch {
       /* fallback below */

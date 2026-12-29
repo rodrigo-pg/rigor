@@ -20,6 +20,7 @@ import {
 } from "../../../ui";
 import { decimal } from "../../onboarding";
 import { useWater, WaterConsentRequired } from "../water";
+import { GoalRow } from "./goal-row";
 
 const w = copy.water;
 const liters = new Intl.NumberFormat(locale, { maximumFractionDigits: 2 })
@@ -161,18 +162,14 @@ export function WaterCard() {
 export function WaterLine() {
   const water = useWater();
   return (
-    <View style={{ gap: 4 }}>
-      <Text size={12} tone="muted">
-        {format(w.line, {
-          done: L(water.totalMl),
-          target: L(water.target),
-        })}
-      </Text>
-      <ProgressBar
-        progress={water.totalMl / water.target}
-        tone="ice"
-        height={5}
-      />
-    </View>
+    <GoalRow
+      label={w.title}
+      done={L(water.totalMl)}
+      target={L(water.target)}
+      unit="L"
+      progress={water.target ? water.totalMl / water.target : 0}
+      tone="ice"
+      compact
+    />
   );
 }

@@ -257,6 +257,7 @@ export const ptBR = {
   activities: {
     title: "Registrar atividade",
     link: "Registrar atividade",
+    weekHint: "conta na semana",
     linkHint: "Futebol, corrida, bike, yoga… fora do plano",
     short: "Atividade",
     lead: "Conta no cardio da semana e na sequência. Não muda o seu plano de força.",
@@ -1118,6 +1119,7 @@ export const ptBR = {
     subscription: "Assinatura",
     checking: "Verificando assinatura…",
     noneConfirmed: "Nenhuma assinatura ativa confirmada.",
+    statusFailed: "Não deu para verificar sua assinatura.",
     seePlans: "Ver planos",
   },
   record: {
@@ -1956,6 +1958,7 @@ export const en: Copy = {
   activities: {
     title: "Log activity",
     link: "Log activity",
+    weekHint: "counts toward the week",
     linkHint: "Football, running, cycling, yoga… outside the plan",
     short: "Activity",
     lead: "Counts toward weekly cardio and your streak. It doesn't change your strength plan.",
@@ -2794,6 +2797,7 @@ export const en: Copy = {
     subscription: "Subscription",
     checking: "Checking subscription…",
     noneConfirmed: "No active subscription confirmed.",
+    statusFailed: "Couldn't check your subscription.",
     seePlans: "See plans",
   },
   record: {
@@ -3608,6 +3612,7 @@ export const es: Copy = {
     title: "Registrar actividad",
     link: "Registrar actividad",
     linkHint: "Fútbol, correr, bici, yoga… fuera del plan",
+    weekHint: "cuenta en la semana",
     short: "Actividad",
     lead: "Cuenta en el cardio de la semana y en la racha. No cambia tu plan de fuerza.",
     types: {
@@ -4468,6 +4473,7 @@ export const es: Copy = {
     subscription: "Suscripción",
     checking: "Verificando suscripción…",
     noneConfirmed: "Ninguna suscripción activa confirmada.",
+    statusFailed: "No se pudo verificar tu suscripción.",
     seePlans: "Ver planes",
   },
   record: {
