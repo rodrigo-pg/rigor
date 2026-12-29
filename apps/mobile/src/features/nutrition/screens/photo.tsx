@@ -38,7 +38,6 @@ import {
   Label,
   Note,
   NumberWithUnit,
-  PillButton,
   row,
   Screen,
   Text,
@@ -381,42 +380,36 @@ export function MealPhoto() {
           />
         ) : items.length ? (
           // With correction hints, re-analyzing is the main action, next to Save.
-          <View style={{ ...row, gap: 10 }}>
+          <>
             {hasFixes && (
-              <View style={fill}>
-                <Button
-                  label={retry.isPending ? t.reanalyzing : t.reanalyzeShort}
-                  icon={WandSparkles}
-                  style={{ minHeight: 56 }}
-                  disabled={retry.isPending}
-                  onPress={() => retry.mutate()}
-                />
-              </View>
-            )}
-            <View style={fill}>
               <Button
-                label={hasFixes ? t.saveShort : copy.foodDiary.save}
-                variant={hasFixes ? "outline" : "primary"}
-                style={{ minHeight: 56 }}
-                disabled={
-                  data.add.isPending || retry.isPending || totals.kcal > 5000
-                }
-                onPress={() =>
-                  data.add.mutate(
-                    {
-                      ...totals,
-                      slot,
-                      title: items
-                        .map((item) => item.name)
-                        .join(", ")
-                        .slice(0, 100),
-                    },
-                    { onSuccess: () => router.replace("/alimentacao") },
-                  )
-                }
+                label={retry.isPending ? t.reanalyzing : t.reanalyze}
+                icon={WandSparkles}
+                disabled={retry.isPending}
+                onPress={() => retry.mutate()}
               />
-            </View>
-          </View>
+            )}
+            <Button
+              label={copy.foodDiary.save}
+              variant={hasFixes ? "outline" : "primary"}
+              disabled={
+                data.add.isPending || retry.isPending || totals.kcal > 5000
+              }
+              onPress={() =>
+                data.add.mutate(
+                  {
+                    ...totals,
+                    slot,
+                    title: items
+                      .map((item) => item.name)
+                      .join(", ")
+                      .slice(0, 100),
+                  },
+                  { onSuccess: () => router.replace("/alimentacao") },
+                )
+              }
+            />
+          </>
         ) : undefined
       }
     >
@@ -517,6 +510,33 @@ export function MealPhoto() {
                         })}
                       </Text>
                     </View>
+                    {/* Fix it yourself (pencil) or tell the Rigor (wand). */}
+                    <IconAction
+                      label={format(t.swap, { food: item.name })}
+                      icon={Pencil}
+                      tone={editing === item.key ? "accent" : "muted"}
+                      onPress={() => {
+                        setFlagging(undefined);
+                        setEditing(editing === item.key ? undefined : item.key);
+                      }}
+                    />
+                    {item.confidence !== null && (
+                      <IconAction
+                        label={format(t.flag, { food: item.name })}
+                        icon={WandSparkles}
+                        tone={
+                          flagging === item.key || fixes[item.key]?.trim()
+                            ? "accent"
+                            : "muted"
+                        }
+                        onPress={() => {
+                          setEditing(undefined);
+                          setFlagging(
+                            flagging === item.key ? undefined : item.key,
+                          );
+                        }}
+                      />
+                    )}
                     <IconAction
                       label={format(t.removeFood, { food: item.name })}
                       icon={Trash2}
@@ -557,38 +577,6 @@ export function MealPhoto() {
                         })
                       }
                     />
-                  </View>
-                  {/* Labeled actions: fix it yourself, or tell the Rigor and
-                      analyze again. */}
-                  <View style={{ ...row, gap: 8, flexWrap: "wrap" }}>
-                    <PillButton
-                      label={t.edit}
-                      icon={Pencil}
-                      accessibilityLabel={format(t.swap, { food: item.name })}
-                      tone={editing === item.key ? "accent" : "text"}
-                      onPress={() => {
-                        setFlagging(undefined);
-                        setEditing(editing === item.key ? undefined : item.key);
-                      }}
-                    />
-                    {item.confidence !== null && (
-                      <PillButton
-                        label={t.askFix}
-                        icon={WandSparkles}
-                        accessibilityLabel={format(t.flag, { food: item.name })}
-                        tone={
-                          flagging === item.key || fixes[item.key]?.trim()
-                            ? "accent"
-                            : "text"
-                        }
-                        onPress={() => {
-                          setEditing(undefined);
-                          setFlagging(
-                            flagging === item.key ? undefined : item.key,
-                          );
-                        }}
-                      />
-                    )}
                   </View>
                   {flagging === item.key && (
                     <Field
