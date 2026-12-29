@@ -9,11 +9,13 @@ import { backendEnabled } from "../../../lib/supabase";
 import {
   Button,
   Card,
+  confirmDialog,
   Field,
   fill,
   Icon,
   IconAction,
   Label,
+  Note,
   ProgressBar,
   row,
   Text,
@@ -74,7 +76,18 @@ export function WaterCard() {
             icon={water.reminderOn ? BellRing : BellOff}
             tone={water.reminderOn ? "accent" : "muted"}
             disabled={water.reminder.isPending}
-            onPress={() => {
+            onPress={async () => {
+              // Turning on explains the rule first; turning off is direct.
+              if (
+                !water.reminderOn &&
+                !(await confirmDialog({
+                  title: w.reminderTitle,
+                  message: w.reminderAsk,
+                  confirm: w.reminderEnable,
+                  cancel: w.reminderLater,
+                }))
+              )
+                return;
               if (Platform.OS !== "web")
                 void Haptics.selectionAsync().catch(() => undefined);
               water.reminder.mutate(!water.reminderOn);
@@ -159,11 +172,7 @@ export function WaterCard() {
           {error}
         </Text>
       ) : null}
-      <Text size={11} tone="muted">
-        {backendEnabled && water.reminderOn && !needsConsent
-          ? `${w.reminder} · ${w.targetHint}`
-          : w.targetHint}
-      </Text>
+      <Note>{w.targetHint}</Note>
     </Card>
   );
 }

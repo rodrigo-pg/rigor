@@ -131,7 +131,6 @@ export function Barcode() {
           {product && (
             <Card>
               <Text weight="semibold">{product.name}</Text>
-              <Text tone="muted">{t.source}</Text>
               <Field
                 label={t.consumed}
                 unit="g"

@@ -25,7 +25,7 @@ export const ptBR = {
     permission: "Permita o acesso à câmera ou use a galeria.",
     galleryOnly: "Use a galeria neste aparelho.",
     consent:
-      "Só na primeira vez: a Rigor analisa a foto para reconhecer os alimentos. Ela vai sem dados de localização e não fica guardada. Parceiros de processamento estão na Política de Privacidade. Dá para desligar em Perfil › Conta.",
+      "A Rigor analisa a foto para reconhecer os alimentos, sem localização e sem guardar a imagem. Parceiros na Política de Privacidade; desligue em Perfil › Minha conta.",
     allow: "Permitir e reconhecer",
     privacy: "A Rigor analisa a foto sem dados de localização e não a guarda.",
     analyzing: "Analisando…",
@@ -52,7 +52,6 @@ export const ptBR = {
     search: "Buscar produto",
     unavailable:
       "Produto indisponível ou sem tabela nutricional completa. Confira o código ou registre manualmente.",
-    source: "Fonte: Open Food Facts · confira a embalagem.",
     consumed: "Quantidade consumida",
     logProduct: "Registrar produto",
     logFailed: "Não deu para registrar o produto.",
@@ -245,7 +244,11 @@ export const ptBR = {
     amount: "Quantidade",
     add: "Adicionar",
     undo: "Desfazer último",
-    reminder: "Lembrete às 15h se estiver abaixo de 40%",
+    reminderTitle: "Lembrete de água",
+    reminderAsk:
+      "Às 15h, se você tiver bebido menos de 40% da meta do dia, a Rigor te lembra de beber água.",
+    reminderEnable: "Ativar",
+    reminderLater: "Agora não",
     reminderTurnOn: "Ligar lembrete de água",
     reminderTurnOff: "Desligar lembrete de água",
     targetHint: "Meta de 35 ml por kg, mais 500 ml por hora de treino no dia.",
@@ -513,8 +516,6 @@ export const ptBR = {
     searching: "Buscando alimentos…",
     searchFailed: "Não deu para buscar. Tente novamente.",
     noResults: "Nenhum alimento encontrado.",
-    source:
-      "Fonte: Tabela Brasileira de Composição de Alimentos (TACO/NEPA-UNICAMP).",
   },
   groups: {
     back: "Voltar",
@@ -1727,7 +1728,7 @@ export const en: Copy = {
     permission: "Allow camera access or use your photo library.",
     galleryOnly: "Use the photo library on this device.",
     consent:
-      "First time only: Rigor analyzes the photo to identify the foods. It's sent without location data and isn't stored. Processing partners are listed in the Privacy Policy. You can turn this off in Profile › Account.",
+      "Rigor analyzes the photo to identify the foods, without location and without keeping the image. Partners in the Privacy Policy; turn off in Profile › My account.",
     allow: "Allow and identify",
     privacy:
       "Rigor analyzes the photo without location data and doesn't keep it.",
@@ -1755,7 +1756,6 @@ export const en: Copy = {
     search: "Find product",
     unavailable:
       "Product unavailable or missing nutrition facts. Check the barcode or log it manually.",
-    source: "Source: Open Food Facts · check the packaging.",
     consumed: "Amount eaten",
     logProduct: "Log product",
     logFailed: "Couldn't log the product.",
@@ -1948,7 +1948,11 @@ export const en: Copy = {
     amount: "Amount",
     add: "Add",
     undo: "Undo last",
-    reminder: "Reminder at 3 pm if below 40%",
+    reminderTitle: "Water reminder",
+    reminderAsk:
+      "At 3 pm, if you've had less than 40% of the day's goal, Rigor reminds you to drink water.",
+    reminderEnable: "Turn on",
+    reminderLater: "Not now",
     reminderTurnOn: "Turn on water reminder",
     reminderTurnOff: "Turn off water reminder",
     targetHint:
@@ -2213,7 +2217,6 @@ export const en: Copy = {
     searching: "Searching for food…",
     searchFailed: "Couldn't search. Try again.",
     noResults: "No foods found.",
-    source: "Source: Brazilian Food Composition Table (TACO/NEPA-UNICAMP).",
   },
   groups: {
     back: "Back",
@@ -3382,7 +3385,7 @@ export const es: Copy = {
     permission: "Permite el acceso a la cámara o usa la galería.",
     galleryOnly: "Usa la galería en este dispositivo.",
     consent:
-      "Solo la primera vez: Rigor analiza la foto para identificar los alimentos. Va sin datos de ubicación y no se guarda. Los socios de procesamiento están en la Política de privacidad. Puedes desactivarlo en Perfil › Cuenta.",
+      "Rigor analiza la foto para identificar los alimentos, sin ubicación y sin guardar la imagen. Socios en la Política de privacidad; desactívalo en Perfil › Mi cuenta.",
     allow: "Permitir e identificar",
     privacy: "Rigor analiza la foto sin datos de ubicación y no la guarda.",
     analyzing: "Analizando…",
@@ -3409,7 +3412,6 @@ export const es: Copy = {
     search: "Buscar producto",
     unavailable:
       "Producto no disponible o sin información nutricional completa. Revisa el código o regístralo manualmente.",
-    source: "Fuente: Open Food Facts · revisa el envase.",
     consumed: "Cantidad consumida",
     logProduct: "Registrar producto",
     logFailed: "No se pudo registrar el producto.",
@@ -3603,7 +3605,11 @@ export const es: Copy = {
     amount: "Cantidad",
     add: "Añadir",
     undo: "Deshacer el último",
-    reminder: "Recordatorio a las 15 h si estás por debajo del 40%",
+    reminderTitle: "Recordatorio de agua",
+    reminderAsk:
+      "A las 15 h, si bebiste menos del 40% de la meta del día, Rigor te recuerda beber agua.",
+    reminderEnable: "Activar",
+    reminderLater: "Ahora no",
     reminderTurnOn: "Activar recordatorio de agua",
     reminderTurnOff: "Desactivar recordatorio de agua",
     targetHint: "Meta de 35 ml por kg, más 500 ml por hora de entreno ese día.",
@@ -3868,8 +3874,6 @@ export const es: Copy = {
     searching: "Buscando alimentos…",
     searchFailed: "No se pudo buscar. Inténtalo de nuevo.",
     noResults: "No se encontraron alimentos.",
-    source:
-      "Fuente: Tabla Brasileña de Composición de Alimentos (TACO/NEPA-UNICAMP).",
   },
   groups: {
     back: "Volver",

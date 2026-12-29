@@ -26,6 +26,7 @@ import {
   IconAction,
   Label,
   ListLink,
+  Note,
   row,
   Screen,
   Text,
@@ -371,9 +372,7 @@ export function SupplementNew() {
               </Card>
             );
           })}
-          <Text size={12} tone="muted">
-            {s.disclaimer}
-          </Text>
+          <Note>{s.disclaimer}</Note>
         </>
       )}
     </Screen>

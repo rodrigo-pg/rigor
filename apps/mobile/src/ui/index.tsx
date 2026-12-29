@@ -3,12 +3,24 @@ import {
   ArrowLeft,
   Check,
   ChevronRight,
+  Info,
   type LucideIcon,
   Plus,
 } from "lucide-react-native";
-import { createContext, type ReactNode, useContext, useState } from "react";
+import {
+  Children,
+  cloneElement,
+  createContext,
+  Fragment,
+  isValidElement,
+  type ReactElement,
+  type ReactNode,
+  useContext,
+  useState,
+} from "react";
 import {
   ActivityIndicator,
+  Alert,
   KeyboardAvoidingView,
   Text as NativeText,
   Platform,
@@ -35,6 +47,38 @@ export const row = {
   gap: 10,
 } as const;
 export const fill = { flex: 1 } as const;
+/**
+ * Flattens children (arrays and fragments) and draws the ListLink divider
+ * only between two consecutive ListLinks: never under the last one.
+ * An explicit `divider` prop wins.
+ */
+export function separated(children: ReactNode): ReactNode[] {
+  const flat: ReactNode[] = [];
+  const walk = (nodes: ReactNode, prefix: string) => {
+    for (const child of Children.toArray(nodes)) {
+      if (!isValidElement<{ children?: ReactNode }>(child)) {
+        flat.push(child);
+        continue;
+      }
+      const key = `${prefix}${String(child.key ?? "")}`;
+      if (child.type === Fragment) walk(child.props.children, key);
+      else flat.push(cloneElement(child, { key }));
+    }
+  };
+  walk(children, "");
+  return flat.map((child, index) => {
+    if (
+      !isValidElement<{ divider?: boolean }>(child) ||
+      child.type !== ListLink
+    )
+      return child;
+    if (child.props.divider !== undefined) return child;
+    const next = flat[index + 1];
+    return cloneElement(child as ReactElement<{ divider?: boolean }>, {
+      divider: isValidElement(next) && next.type === ListLink,
+    });
+  });
+}
 export function Text({
   tone = "text",
   size = 14,
@@ -264,7 +308,7 @@ export function Screen({
             bodyStyle,
           ]}
         >
-          {children}
+          {separated(children)}
         </ScrollView>
         {footer && (
           <View
@@ -338,7 +382,7 @@ export function Card({
         style,
       ]}
     >
-      {children}
+      {separated(children)}
     </View>
   );
 }
@@ -1200,5 +1244,56 @@ export function StackedBars({
         );
       })}
     </View>
+  );
+}
+
+/**
+ * Supporting text (privacy notes, sources, disclaimers): small, muted and
+ * led by an icon, so it informs without competing with the content.
+ */
+export function Note({
+  children,
+  icon = Info,
+}: {
+  children: ReactNode;
+  icon?: LucideIcon;
+}) {
+  return (
+    <View style={{ flexDirection: "row", alignItems: "flex-start", gap: 6 }}>
+      <View style={{ paddingTop: 2 }}>
+        <Icon glyph={icon} tone="muted" size={13} />
+      </View>
+      <Text size={12} tone="muted" style={{ flex: 1, lineHeight: 17 }}>
+        {children}
+      </Text>
+    </View>
+  );
+}
+/** Native yes/no dialog (window.confirm on web). Resolves true on confirm. */
+export function confirmDialog({
+  title,
+  message,
+  confirm,
+  cancel,
+}: {
+  title: string;
+  message: string;
+  confirm: string;
+  cancel: string;
+}): Promise<boolean> {
+  if (Platform.OS === "web")
+    return Promise.resolve(
+      globalThis.confirm?.(`${title}\n\n${message}`) ?? false,
+    );
+  return new Promise((resolve) =>
+    Alert.alert(
+      title,
+      message,
+      [
+        { text: cancel, style: "cancel", onPress: () => resolve(false) },
+        { text: confirm, onPress: () => resolve(true) },
+      ],
+      { cancelable: true, onDismiss: () => resolve(false) },
+    ),
   );
 }

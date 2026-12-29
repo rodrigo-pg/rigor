@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Platform } from "react-native";
 import { copy } from "../../../lib/i18n";
-import { Button, Card, Label, Text } from "../../../ui";
+import { Button, Card, Label, Note, Text } from "../../../ui";
 import { disablePush, enablePush, pushDevice } from "../push";
 
 const s = copy.settings;
@@ -35,9 +35,7 @@ export function PushToggle() {
   return (
     <Card>
       <Label>{s.reminders}</Label>
-      <Text size={12} tone="muted">
-        {s.remindersHint}
-      </Text>
+      <Note>{s.remindersHint}</Note>
       <Button
         variant="outline"
         label={enabled ? s.remindersOff : s.remindersOn}

@@ -14,6 +14,7 @@ import {
   Icon,
   Label,
   Loading,
+  Note,
   row,
   Screen,
   Text,
@@ -218,9 +219,7 @@ export function Week() {
                         })}
             </Text>
           </Card>
-          <Text tone="muted" size={12}>
-            {t.advice}
-          </Text>
+          <Note>{t.advice}</Note>
         </>
       ) : query.isPending && query.fetchStatus !== "idle" ? (
         <Loading label={t.loading} block />

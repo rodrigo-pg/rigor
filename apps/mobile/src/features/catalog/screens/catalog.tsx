@@ -28,6 +28,7 @@ import {
   Label,
   LineChart,
   ListLink,
+  Note,
   row,
   Screen,
   Text,
@@ -55,9 +56,12 @@ const signedKg = (value: number) =>
 function ExerciseRow({
   ex,
   progress,
+  last = false,
 }: {
   ex: Exercise;
   progress: ReturnType<typeof exerciseProgress>;
+  /** No divider under the last row. */
+  last?: boolean;
 }) {
   const c = useColors();
   return (
@@ -68,7 +72,7 @@ function ExerciseRow({
         ...row,
         gap: 12,
         paddingVertical: 10,
-        borderBottomWidth: 1,
+        borderBottomWidth: last ? 0 : 1,
         borderColor: c.border,
         opacity: pressed ? 0.7 : 1,
       })}
@@ -240,9 +244,10 @@ export function Library() {
           </View>
           <View>
             {result.length ? (
-              result.map((ex) => (
+              result.map((ex, index) => (
                 <ExerciseRow
                   key={ex.id}
+                  last={index === result.length - 1}
                   ex={ex}
                   progress={progress.get(ex.id) ?? null}
                 />
@@ -290,9 +295,7 @@ function CardioList() {
           />
         ))}
       </Card>
-      <Text size={12} tone="muted">
-        {t.howToLog}
-      </Text>
+      <Note>{t.howToLog}</Note>
     </>
   );
 }

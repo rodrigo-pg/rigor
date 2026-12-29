@@ -7,7 +7,14 @@ import { File } from "expo-file-system";
 import { ImageManipulator, SaveFormat } from "expo-image-manipulator";
 import * as ImagePicker from "expo-image-picker";
 import { router, useIsFocused } from "expo-router";
-import { Camera as CameraIcon, Images, Minus, Plus } from "lucide-react-native";
+import {
+  Camera as CameraIcon,
+  Images,
+  Minus,
+  Plus,
+  ScanLine,
+  ShieldCheck,
+} from "lucide-react-native";
 import { useEffect, useRef, useState } from "react";
 import { Image, Platform, Pressable, View } from "react-native";
 import { track } from "../../../lib/analytics";
@@ -22,7 +29,7 @@ import {
   fill,
   Header,
   IconButton,
-  Label,
+  Note,
   NumberWithUnit,
   row,
   Screen,
@@ -260,7 +267,15 @@ export function MealPhoto() {
         </Header>
       }
       footer={
-        items.length ? (
+        image && !analyze.isSuccess && !items.length ? (
+          <Button
+            label={
+              analyze.isPending ? t.analyzing : allowed ? t.recognize : t.allow
+            }
+            disabled={analyze.isPending}
+            onPress={() => analyze.mutate()}
+          />
+        ) : items.length ? (
           <Button
             label={copy.foodDiary.save}
             disabled={data.add.isPending || totals.kcal > 5000}
@@ -297,10 +312,7 @@ export function MealPhoto() {
               resizeMode="cover"
             />
           ) : (
-            <Card>
-              <Label>{t.guide}</Label>
-              <Text>{t.framing}</Text>
-            </Card>
+            <Note icon={ScanLine}>{t.framing}</Note>
           )}
           {cameraError && (
             <Text accessibilityRole="alert" tone="warning">
@@ -326,25 +338,10 @@ export function MealPhoto() {
               />
             </View>
           )}
+          {/* AI disclosure next to the action (App Review 5.1.2 and LGPD);
+              after the first analysis the ai_processing consent is on file. */}
           {image && !analyze.isSuccess && (
-            <Card>
-              {/* AI disclosure once (App Review 5.1.2 and LGPD); after the
-                  first analysis the ai_processing consent is on file. */}
-              <Text size={allowed ? 12 : 13} tone={allowed ? "muted" : "text"}>
-                {allowed ? t.privacy : t.consent}
-              </Text>
-              <Button
-                label={
-                  analyze.isPending
-                    ? t.analyzing
-                    : allowed
-                      ? t.recognize
-                      : t.allow
-                }
-                disabled={analyze.isPending}
-                onPress={() => analyze.mutate()}
-              />
-            </Card>
+            <Note icon={ShieldCheck}>{allowed ? t.privacy : t.consent}</Note>
           )}
           {analyze.isError && (
             <Text accessibilityRole="alert" tone="warning">

@@ -5,7 +5,7 @@ import {
   setAnalyticsEnabled,
 } from "../../../lib/analytics";
 import { copy } from "../../../lib/i18n";
-import { Card, Label, Text, Toggle } from "../../../ui";
+import { Card, Label, Note, Toggle } from "../../../ui";
 
 const s = copy.settings;
 
@@ -26,9 +26,7 @@ export function AnalyticsToggle() {
           void setAnalyticsEnabled(value);
         }}
       />
-      <Text size={12} tone="muted">
-        {s.analyticsHint}
-      </Text>
+      <Note>{s.analyticsHint}</Note>
     </Card>
   );
 }

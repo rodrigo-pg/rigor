@@ -18,6 +18,7 @@ import {
   Label,
   ListLink,
   Loading,
+  Note,
   Option,
   row,
   Screen,
@@ -215,9 +216,7 @@ export function Menu() {
           <Card tone="iceSurface">
             <Text>{t.swap}</Text>
             {!result.closeToTarget && <Text tone="warning">{t.offTarget}</Text>}
-            <Text size={12} tone="muted">
-              {t.disclaimer}
-            </Text>
+            <Note>{t.disclaimer}</Note>
           </Card>
         </>
       ) : (

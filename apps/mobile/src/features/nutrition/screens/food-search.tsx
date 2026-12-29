@@ -13,6 +13,7 @@ import {
   fill,
   Icon,
   Label,
+  Note,
   row,
   Text,
   useColors,
@@ -151,9 +152,6 @@ export function FoodSearch({ onAdd }: { onAdd: (item: FoodPortion) => void }) {
           ))}
         </>
       )}
-      <Text size={12} tone="muted">
-        {t.source}
-      </Text>
     </Card>
   );
 }
