@@ -1,8 +1,9 @@
 import { waterLogLimits } from "@rigor/domain/water";
 import { format } from "@rigor/i18n";
-import { Droplet, Undo2 } from "lucide-react-native";
+import * as Haptics from "expo-haptics";
+import { BellOff, BellRing, Droplet, Undo2 } from "lucide-react-native";
 import { useState } from "react";
-import { View } from "react-native";
+import { Platform, View } from "react-native";
 import { copy, locale } from "../../../lib/i18n";
 import { backendEnabled } from "../../../lib/supabase";
 import {
@@ -16,7 +17,6 @@ import {
   ProgressBar,
   row,
   Text,
-  Toggle,
 } from "../../../ui";
 import { decimal } from "../../onboarding";
 import { useWater, WaterConsentRequired } from "../water";
@@ -67,6 +67,20 @@ export function WaterCard() {
             target: L(water.target),
           })}
         </Text>
+        {/* Reminder as a bell next to undo: accent when on. */}
+        {backendEnabled && water.items.length > 0 && !needsConsent && (
+          <IconAction
+            label={water.reminderOn ? w.reminderTurnOff : w.reminderTurnOn}
+            icon={water.reminderOn ? BellRing : BellOff}
+            tone={water.reminderOn ? "accent" : "muted"}
+            disabled={water.reminder.isPending}
+            onPress={() => {
+              if (Platform.OS !== "web")
+                void Haptics.selectionAsync().catch(() => undefined);
+              water.reminder.mutate(!water.reminderOn);
+            }}
+          />
+        )}
         {water.items.length > 0 && !needsConsent && (
           <IconAction
             label={w.undo}
@@ -145,15 +159,10 @@ export function WaterCard() {
           {error}
         </Text>
       ) : null}
-      {backendEnabled && !needsConsent && water.items.length > 0 && (
-        <Toggle
-          label={w.reminder}
-          value={water.reminderOn}
-          onChange={(on) => water.reminder.mutate(on)}
-        />
-      )}
       <Text size={11} tone="muted">
-        {w.targetHint}
+        {backendEnabled && water.reminderOn && !needsConsent
+          ? `${w.reminder} · ${w.targetHint}`
+          : w.targetHint}
       </Text>
     </Card>
   );

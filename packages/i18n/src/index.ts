@@ -246,6 +246,8 @@ export const ptBR = {
     add: "Adicionar",
     undo: "Desfazer último",
     reminder: "Lembrete às 15h se estiver abaixo de 40%",
+    reminderTurnOn: "Ligar lembrete de água",
+    reminderTurnOff: "Desligar lembrete de água",
     targetHint: "Meta de 35 ml por kg, mais 500 ml por hora de treino no dia.",
     consent:
       "Consumo de água é dado de saúde. Autorize o uso para registrar e acompanhar.",
@@ -1947,6 +1949,8 @@ export const en: Copy = {
     add: "Add",
     undo: "Undo last",
     reminder: "Reminder at 3 pm if below 40%",
+    reminderTurnOn: "Turn on water reminder",
+    reminderTurnOff: "Turn off water reminder",
     targetHint:
       "Target of 35 ml per kg, plus 500 ml per hour of training that day.",
     consent: "Water intake is health data. Allow its use to log and track it.",
@@ -3600,6 +3604,8 @@ export const es: Copy = {
     add: "Añadir",
     undo: "Deshacer el último",
     reminder: "Recordatorio a las 15 h si estás por debajo del 40%",
+    reminderTurnOn: "Activar recordatorio de agua",
+    reminderTurnOff: "Desactivar recordatorio de agua",
     targetHint: "Meta de 35 ml por kg, más 500 ml por hora de entreno ese día.",
     consent:
       "El consumo de agua es un dato de salud. Autoriza su uso para registrarlo y seguirlo.",
