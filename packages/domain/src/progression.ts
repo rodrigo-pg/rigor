@@ -7,6 +7,7 @@ import type {
 import { currentVariation, masteryReps, stepVariation } from "./calisthenics";
 import { prescribeBlocks } from "./hybrid";
 import { exercises as catalog, plates } from "./index";
+import { holdLimits, isTimed } from "./timed";
 
 function loadSteps(item: Prescription, inventory: readonly number[]) {
   if (item.exercise.loadKind === "stack" && item.stackKg?.length)
@@ -125,6 +126,33 @@ export function prescribeDay(
         previous.slice(1),
         inventory,
       ).exercises;
+    // Holds progress in seconds: +5 s after an easy/ideal full session,
+    // same time after a hard one or the first miss, −5 s after two misses.
+    if (isTimed(id)) {
+      const loadKg = Math.min(...entries.map((entry) => entry.loadKg));
+      const held = Math.min(...entries.map((entry) => entry.reps));
+      const done = entries.length >= prior.sets && held >= prior.reps;
+      const keep = { ...base, loadKg, reps: prior.reps };
+      if (!done)
+        return [
+          prior.ruleId === "holding_time"
+            ? {
+                ...keep,
+                reps: Math.max(holdLimits.min, prior.reps - holdLimits.step),
+                ruleId: "reduced_time" as const,
+              }
+            : { ...keep, ruleId: "holding_time" as const },
+        ];
+      if (!effort || effort === "hard")
+        return [{ ...keep, ruleId: "holding_time" as const }];
+      return [
+        {
+          ...keep,
+          reps: Math.min(holdLimits.max, prior.reps + holdLimits.step),
+          ruleId: "progressing_time" as const,
+        },
+      ];
+    }
     const recordedLoad = Math.min(...entries.map((entry) => entry.loadKg));
     const loadKg = base.stackKg?.length
       ? (available.filter((value) => value <= recordedLoad).at(-1) ??

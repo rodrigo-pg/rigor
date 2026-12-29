@@ -1,4 +1,4 @@
-import { exercises, kg } from "@rigor/domain";
+import { exercises, isTimed, kg } from "@rigor/domain";
 import { muscleGroups, searchExercises } from "@rigor/domain/catalog";
 import { exerciseProgress } from "@rigor/domain/exercise-progress";
 import { mobilityLibrary } from "@rigor/domain/mobility";
@@ -119,7 +119,9 @@ function ExerciseRow({
         {progress ? (
           <>
             <Text size={14} weight="semibold">
-              {kg(progress.last.loadKg)} kg × {progress.last.reps}
+              {isTimed(ex.id)
+                ? `${progress.last.reps} s`
+                : `${kg(progress.last.loadKg)} kg × ${progress.last.reps}`}
             </Text>
             {progress.change !== null && (
               <Text size={12} tone={progress.change > 0 ? "success" : "muted"}>

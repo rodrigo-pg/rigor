@@ -1,5 +1,6 @@
 import type { Session, SetEntry } from "@rigor/shared-types";
 import { e1rm, sessionVolume } from "./index";
+import { isTimed } from "./timed";
 
 export type RecordMetric =
   | "heaviest"
@@ -21,8 +22,11 @@ export function recordMetrics(session: Session, history: readonly Session[]) {
     previous: number;
     loadKg?: number;
   }[] = [];
+  // Timed holds (seconds) don't make load or rep records.
   for (const exerciseId of new Set(
-    session.entries.map((entry) => entry.exerciseId),
+    session.entries
+      .map((entry) => entry.exerciseId)
+      .filter((id) => !isTimed(id)),
   )) {
     const current = session.entries.filter(
       (entry) => entry.exerciseId === exerciseId,
@@ -118,6 +122,7 @@ export function trainingRecords(history: readonly Session[], gymId?: string) {
     };
     const volumes = new Map<string, number>();
     for (const { exerciseId, loadKg, reps } of session.entries) {
+      if (isTimed(exerciseId)) continue;
       update(exerciseId, "heaviest", loadKg);
       update(exerciseId, "e1rm", e1rm(loadKg, reps));
       update(exerciseId, "reps_at_load", reps, loadKg);

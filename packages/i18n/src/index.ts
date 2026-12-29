@@ -965,6 +965,11 @@ export const ptBR = {
     suggestion: "Sugestão de hoje",
     why: "Por quê?",
     prescription: "kg × {reps} reps · {sets} séries",
+    prescriptionTimed: "segundos · {sets} séries",
+    seconds: "Segundos",
+    loggedSeconds: "Segundos registrados",
+    timerStart: "Iniciar cronômetro",
+    timerStop: "Parar",
     recovery: "Uma série a menos para recuperar este grupo muscular.",
     reserve:
       "Deixe {rir} repetições na reserva. Se sentir dor, interrompa o exercício.",
@@ -997,6 +1002,7 @@ export const ptBR = {
     next: "Próxima",
     nextSet: "Série {set}",
     repsShort: "{count} reps",
+    secondsShort: "{count} s",
     continue: "Continuar treino",
     howWasIt: "Como foi?",
     setsCount: "{count} séries",
@@ -1066,6 +1072,12 @@ export const ptBR = {
         "Você dominou a variação atual. Passamos para uma versão mais difícil, com menos repetições.",
       easier_variation:
         "Você ficou abaixo da meta duas vezes. Voltamos para uma variação mais fácil para retomar a progressão.",
+      progressing_time:
+        "Você segurou o tempo todo com margem. Vamos acrescentar 5 segundos.",
+      holding_time:
+        "Mantivemos o tempo para você firmar a posição com controle.",
+      reduced_time:
+        "Você ficou abaixo do tempo duas vezes. Tiramos 5 segundos para retomar a progressão.",
       deload_week:
         "Reduzimos carga e séries nesta semana para recuperar antes do próximo bloco.",
     },
@@ -2658,6 +2670,11 @@ export const en: Copy = {
     suggestion: "Today's suggestion",
     why: "Why?",
     prescription: "kg × {reps} reps · {sets} sets",
+    prescriptionTimed: "seconds · {sets} sets",
+    seconds: "Seconds",
+    loggedSeconds: "Logged seconds",
+    timerStart: "Start timer",
+    timerStop: "Stop",
     recovery: "One set fewer so this muscle group can recover.",
     reserve:
       "Leave {rir} reps in reserve. If you feel pain, stop the exercise.",
@@ -2690,6 +2707,7 @@ export const en: Copy = {
     next: "Next",
     nextSet: "Set {set}",
     repsShort: "{count} reps",
+    secondsShort: "{count} s",
     continue: "Continue workout",
     howWasIt: "How was it?",
     setsCount: "{count} sets",
@@ -2758,6 +2776,12 @@ export const en: Copy = {
         "You've mastered this variation. We moved you to a harder version with fewer reps.",
       easier_variation:
         "You were below target twice. We moved to an easier variation to restart the progression.",
+      progressing_time:
+        "You held the whole time with room to spare. Adding 5 seconds.",
+      holding_time:
+        "We kept the time so you can lock in the position with control.",
+      reduced_time:
+        "You fell short of the time twice. We took off 5 seconds to restart the progression.",
       deload_week:
         "We cut load and sets this week to recover before the next block.",
     },
@@ -4344,6 +4368,11 @@ export const es: Copy = {
     suggestion: "Sugerencia de hoy",
     why: "¿Por qué?",
     prescription: "kg × {reps} reps · {sets} series",
+    prescriptionTimed: "segundos · {sets} series",
+    seconds: "Segundos",
+    loggedSeconds: "Segundos registrados",
+    timerStart: "Iniciar cronómetro",
+    timerStop: "Parar",
     recovery: "Una serie menos para que este grupo muscular se recupere.",
     reserve:
       "Deja {rir} repeticiones en reserva. Si sientes dolor, detén el ejercicio.",
@@ -4376,6 +4405,7 @@ export const es: Copy = {
     next: "Siguiente",
     nextSet: "Serie {set}",
     repsShort: "{count} reps",
+    secondsShort: "{count} s",
     continue: "Continuar entreno",
     howWasIt: "¿Cómo fue?",
     setsCount: "{count} series",
@@ -4446,6 +4476,12 @@ export const es: Copy = {
         "Dominaste la variación actual. Pasamos a una versión más difícil, con menos repeticiones.",
       easier_variation:
         "Quedaste por debajo de la meta dos veces. Volvimos a una variación más fácil para retomar la progresión.",
+      progressing_time:
+        "Aguantaste todo el tiempo con margen. Sumamos 5 segundos.",
+      holding_time:
+        "Mantuvimos el tiempo para que afiances la posición con control.",
+      reduced_time:
+        "Quedaste por debajo del tiempo dos veces. Quitamos 5 segundos para retomar la progresión.",
       deload_week:
         "Esta semana bajamos carga y series para recuperarte antes del próximo bloque.",
     },

@@ -1,4 +1,4 @@
-import { kg } from "@rigor/domain";
+import { isTimed, kg } from "@rigor/domain";
 import { methodology } from "@rigor/domain/methodology";
 import { nutritionTargets } from "@rigor/domain/nutrition";
 import { contentText, exerciseName, format, planName } from "@rigor/i18n";
@@ -330,8 +330,9 @@ export function ReadyPlan() {
                 {exerciseName(locale, item.exercise)}
               </Text>
               <Text size={12} tone="muted">
-                {item.sets} × {item.reps} ·{" "}
-                {item.loadKg ? `${kg(item.loadKg)} kg` : t.bodyweight}
+                {isTimed(item.exercise.id)
+                  ? `${item.sets} × ${item.reps} s`
+                  : `${item.sets} × ${item.reps} · ${item.loadKg ? `${kg(item.loadKg)} kg` : t.bodyweight}`}
               </Text>
             </View>
           ))

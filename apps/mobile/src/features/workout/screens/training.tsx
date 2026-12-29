@@ -1,6 +1,7 @@
 import {
   availableSwaps,
   canAddSessionSet,
+  isTimed,
   kg,
   plates,
   sessionSetLimit,
@@ -76,6 +77,7 @@ import {
 import { type WeekDay, weekProgress } from "../week";
 import { BlockCard, BlockStep, blockTitle, StageBar } from "./blocks";
 import { ClockPill, ConfirmCancel, Pill } from "./controls";
+import { HoldTimer } from "./hold-timer";
 
 const prescribeWithRecovery: typeof prescribeDay = (
   day,
@@ -354,7 +356,11 @@ export function Today() {
                   key={item.exercise.id}
                   divider={index < day.exercises.length - 1}
                   title={exerciseName(locale, item.exercise)}
-                  subtitle={`${item.sets} × ${item.reps} · ${item.loadKg ? `${kg(item.loadKg)} kg` : d.bodyweight}`}
+                  subtitle={
+                    isTimed(item.exercise.id)
+                      ? `${item.sets} × ${item.reps} s`
+                      : `${item.sets} × ${item.reps} · ${item.loadKg ? `${kg(item.loadKg)} kg` : d.bodyweight}`
+                  }
                   onPress={() =>
                     router.push({
                       pathname: "/porque-carga",
@@ -615,6 +621,9 @@ export function Series() {
   const load =
     values.key === key ? values.load : kg(last?.loadKg ?? item.loadKg);
   const reps = values.key === key ? values.reps : String(item.reps);
+  // Holds are logged in seconds (stored in `reps`); body holds have no load.
+  const timed = isTimed(item.exercise.id);
+  const loaded = !timed || item.exercise.loadKind !== "body";
   const record = () => {
     if (set > limit) {
       go(session.id, "esforco");
@@ -755,10 +764,17 @@ export function Series() {
             }
           />
         </View>
-        <NumberWithUnit
-          value={kg(item.loadKg)}
-          unit={format(e.prescription, { reps: item.reps, sets: item.sets })}
-        />
+        {timed ? (
+          <NumberWithUnit
+            value={String(item.reps)}
+            unit={format(e.prescriptionTimed, { sets: item.sets })}
+          />
+        ) : (
+          <NumberWithUnit
+            value={kg(item.loadKg)}
+            unit={format(e.prescription, { reps: item.reps, sets: item.sets })}
+          />
+        )}
       </Card>
       {item.recoveryAdjusted && <Text tone="muted">{e.recovery}</Text>}
       {item.rir && (
@@ -785,14 +801,16 @@ export function Series() {
         return draft ? (
           <Card key={entry.set}>
             <Label>{format(e.editSet, { set: entry.set })}</Label>
+            {loaded && (
+              <Field
+                label={e.loggedLoad}
+                value={draft.load}
+                keyboardType="decimal-pad"
+                onChangeText={(load) => setEditing({ ...draft, load })}
+              />
+            )}
             <Field
-              label={e.loggedLoad}
-              value={draft.load}
-              keyboardType="decimal-pad"
-              onChangeText={(load) => setEditing({ ...draft, load })}
-            />
-            <Field
-              label={e.loggedReps}
+              label={timed ? e.loggedSeconds : e.loggedReps}
               value={draft.reps}
               keyboardType="number-pad"
               onChangeText={(reps) => setEditing({ ...draft, reps })}
@@ -859,7 +877,9 @@ export function Series() {
           <View style={row} key={entry.set}>
             <Text tone="success">{entry.set}</Text>
             <Text style={fill}>
-              {kg(entry.loadKg)} kg × {entry.reps}
+              {timed
+                ? `${loaded ? `${kg(entry.loadKg)} kg · ` : ""}${entry.reps} s`
+                : `${kg(entry.loadKg)} kg × ${entry.reps}`}
             </Text>
             <Button
               variant="ghost"
@@ -878,7 +898,42 @@ export function Series() {
           </View>
         );
       })}
-      {set <= limit && (
+      {set <= limit && timed && (
+        <Card style={{ gap: 12 }}>
+          <HoldTimer
+            key={key}
+            target={item.reps}
+            onDone={(seconds) =>
+              setValues({ key, load, reps: String(seconds) })
+            }
+          />
+          <View style={{ flexDirection: "row", gap: 12 }}>
+            {loaded && (
+              <View style={fill}>
+                <Field
+                  label={e.load}
+                  unit="kg"
+                  value={load}
+                  keyboardType="decimal-pad"
+                  onChangeText={(value) =>
+                    setValues({ key, load: value, reps })
+                  }
+                />
+              </View>
+            )}
+            <View style={fill}>
+              <Field
+                label={e.seconds}
+                unit="s"
+                value={reps}
+                keyboardType="number-pad"
+                onChangeText={(value) => setValues({ key, load, reps: value })}
+              />
+            </View>
+          </View>
+        </Card>
+      )}
+      {set <= limit && !timed && (
         <Card style={{ flexDirection: "row", gap: 12 }}>
           <View style={fill}>
             <Field
@@ -990,7 +1045,9 @@ export function Rest() {
           </Display>
           <Text>
             {exerciseName(locale, item.exercise)} ·{" "}
-            {format(f.repsShort, { count: item.reps })}
+            {format(isTimed(item.exercise.id) ? f.secondsShort : f.repsShort, {
+              count: item.reps,
+            })}
           </Text>
         </Card>
       )}
@@ -1070,7 +1127,9 @@ export function EffortScreen() {
       <Text tone="muted">
         {format(f.setsCount, { count: total })} ·{" "}
         {entries
-          .map(({ loadKg, reps }) => `${kg(loadKg)} kg × ${reps}`)
+          .map(({ exerciseId, loadKg, reps }) =>
+            isTimed(exerciseId) ? `${reps} s` : `${kg(loadKg)} kg × ${reps}`,
+          )
           .join(" · ")}
       </Text>
       {(["easy", "ideal", "hard"] as const).map((id, i) => (
@@ -1086,8 +1145,9 @@ export function EffortScreen() {
         <Card tone="iceSurface">
           <Label tone="ice">{f.projection}</Label>
           <Text>
-            {kg(preview.loadKg)} kg ×{" "}
-            {format(f.repsShort, { count: preview.reps })}
+            {isTimed(preview.exercise.id)
+              ? format(f.secondsShort, { count: preview.reps })
+              : `${kg(preview.loadKg)} kg × ${format(f.repsShort, { count: preview.reps })}`}
           </Text>
           <Text size={12} tone="muted">
             {reasons[preview.ruleId]} {f.projectionNote}
@@ -1420,10 +1480,14 @@ export function Rationale() {
       {current ? (
         <>
           <Display>{exerciseName(locale, current.exercise)}</Display>
-          <NumberWithUnit
-            value={kg(current.loadKg)}
-            unit={`kg × ${current.reps}`}
-          />
+          {isTimed(current.exercise.id) ? (
+            <NumberWithUnit value={String(current.reps)} unit="s" />
+          ) : (
+            <NumberWithUnit
+              value={kg(current.loadKg)}
+              unit={`kg × ${current.reps}`}
+            />
+          )}
           <Card>
             <Text weight="semibold">
               {current.ruleId === "first_session"

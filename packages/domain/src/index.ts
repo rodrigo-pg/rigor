@@ -14,6 +14,9 @@ import { libraryExercises } from "./exercise-library";
 import { intervalRounds, planHybrid } from "./hybrid";
 import { roundStack, stackLoads } from "./stack";
 import { estimatedLoad, type LoadProfile } from "./starting-load";
+import { isTimed, startingHold } from "./timed";
+
+export { holdLimits, isTimed, startingHold, timedExercises } from "./timed";
 
 export const e1rm = (load: number, reps: number, rir = 0) =>
   load * (1 + (reps + rir) / 30);
@@ -369,12 +372,20 @@ const patterns: Record<string, string[]> = {
   Puxar: ["pull", "pull", "hinge", "curl"],
   Pernas: ["squat", "hinge", "squat", "calf"],
 };
-// Rep-based core options (holds like the plank wait for timed sets).
-const coreBeginner = ["dead-bug", "crunch", "reverse-crunch", "bird-dog"];
+// Core options in order of preference; holds (plank…) are timed sets.
+const coreBeginner = [
+  "plank",
+  "dead-bug",
+  "crunch",
+  "side-plank",
+  "bird-dog",
+  "reverse-crunch",
+];
 const coreTrained = [
   "cable-crunch",
   "hanging-knee-raise",
   "ab-wheel-barbell",
+  "side-plank",
   "reverse-crunch",
   "pallof-press",
   "band-pallof-press",
@@ -581,7 +592,8 @@ export function makeStrengthProgram(input: OnboardingInput): Program {
             ...startingPrescription(core, input, {
               role: "accessory",
               sets: 3,
-              reps: 12,
+              // Timed holds: `reps` carries the seconds.
+              reps: isTimed(core.id) ? startingHold(beginner) : 12,
               restSec: 60,
             }),
             priority: true,

@@ -8,6 +8,7 @@
     "./billing": "./src/billing.ts",
     "./nutrition": "./src/nutrition.ts",
     "./records": "./src/records.ts",
+    "./timed": "./src/timed.ts",
     "./meal-plan": "./src/meal-plan.ts",
     "./gamification": "./src/gamification.ts",
     "./nutrition-review": "./src/nutrition-review.ts",
