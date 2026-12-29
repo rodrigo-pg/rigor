@@ -106,6 +106,16 @@ const texts: Record<string, readonly [en: string, es: string]> = {
     "After each exercise, tell us how many more reps you could have done.",
     "Después de cada ejercicio, indica cuántas repeticiones más podrías haber hecho.",
   ],
+  "Abdômen e core": ["Abs and core", "Abdomen y core"],
+  "Cada grupo muscular, inclusive o core, responde bem a 2 ou 3 treinos por semana.":
+    [
+      "Every muscle group, core included, responds well to 2 or 3 sessions a week.",
+      "Cada grupo muscular, incluido el core, responde bien a 2 o 3 entrenamientos por semana.",
+    ],
+  "Todo plano inclui um exercício de abdômen em dois dias da semana.": [
+    "Every plan includes an ab exercise on two days of the week.",
+    "Todo plan incluye un ejercicio de abdomen en dos días de la semana.",
+  ],
   "Sem ir à falha toda série": [
     "No need to train to failure every set",
     "Sin llegar al fallo en cada serie",

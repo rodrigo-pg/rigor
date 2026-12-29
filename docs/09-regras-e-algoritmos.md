@@ -140,6 +140,12 @@ Para cada slot do dia (definido pelo template da divisão: ex. Inferior = `squat
 6. evitar o mesmo exercício em dois dias da mesma semana (exceto `main` em full body).
 Se um slot ficar sem candidato, usa o slot alternativo do template ou peso corporal; registra no `rationale`.
 
+### 3.4.1 Base que todo plano tem (implementado em `domain/index.ts`)
+- **Movimentos por tipo de dia:** Superior = empurrar, puxar, empurrar, puxar, desenvolvimento, **tríceps**, rosca; Empurrar = empurrar, empurrar, desenvolvimento, **tríceps**; Puxar = puxar, puxar, dobradiça, rosca; Inferior/Pernas e Corpo inteiro como antes. Até dez/2026 tríceps e core nunca entravam no plano.
+- **Core 2× por semana** (`coreDays`): um exercício de abdômen (3 × 12, descanso 60 s) em dois dias, de preferência Inferior, Pernas ou Corpo inteiro, o mais afastados possível; com um dia só, uma vez. Cada dia usa um exercício diferente: iniciantes `dead-bug`, `crunch`, `reverse-crunch`, `bird-dog`; os demais `cable-crunch`, `hanging-knee-raise`, `ab-wheel-barbell`, `reverse-crunch`, `pallof-press`… Isometrias (prancha, canoinha, carregamentos) ficam fora até existir série por tempo.
+  - Fonte: ACSM, *Progression models in resistance training for healthy adults*, Med Sci Sports Exerc, 2009, doi 10.1249/MSS.0b013e3181915670 (2–3 dias por semana por grupo muscular); frequência ≥ 2×/semana igual ou melhor que 1× (Schoenfeld et al., 2016, Sports Med, doi 10.1007/s40279-016-0543-8; 2019, doi 10.1080/02640414.2018.1555906). Exercícios de abdômen não reduzem gordura local (Vispute et al., 2011, J Strength Cond Res, doi 10.1519/JSC.0b013e3181fb4a46): o app não promete "barriga trincada". DOIs conferidos no PubMed.
+- **Acessório prioritário** (`Prescription.priority`): quando o tempo aperta, `fitDuration` corta primeiro séries e exercícios dos acessórios comuns; o core (e, depois, os focos escolhidos) só sai por último.
+
 ### 3.5 Deload
 Semana `deload_week` = semana 6 no template padrão de 8 semanas (semanas 7–8 retomam a progressão a partir das cargas pré-deload) — configurável por template. Deload reativo: se em 2 semanas seguidas ≥ 40% dos exercícios forem `hard` ou a prontidão média for < 50, antecipa o deload (avisa o usuário).
 

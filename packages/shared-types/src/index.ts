@@ -131,6 +131,8 @@ export type Prescription = {
   role: "main" | "secondary" | "accessory";
   rir?: number;
   recoveryAdjusted?: boolean;
+  /** Accessory that time cuts last (core base, chosen focus). */
+  priority?: boolean;
   stackKg?: number[];
   ruleId:
     | "stalled"

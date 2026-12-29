@@ -326,19 +326,33 @@ export function fitDuration(
   inventory: readonly number[] = [],
 ) {
   const next = items.map((item) => ({ ...item }));
-  while (estimateDuration(next, inventory) > minutes) {
+  // Regular accessories give way first; priority ones (core base, focus)
+  // only after them.
+  const trim = (priority: boolean) => {
     const acc = next
-      .filter((item) => item.role === "accessory" && item.sets > 2)
+      .filter(
+        (item) =>
+          item.role === "accessory" &&
+          Boolean(item.priority) === priority &&
+          item.sets > 2,
+      )
       .sort((a, b) => b.sets - a.sets)[0];
     if (acc) {
       acc.sets--;
-      continue;
+      return true;
     }
-    const last = next.map((item) => item.role).lastIndexOf("accessory");
-    if (last >= 0) {
-      next.splice(last, 1);
-      continue;
-    }
+    const last = next
+      .map(
+        (item) =>
+          item.role === "accessory" && Boolean(item.priority) === priority,
+      )
+      .lastIndexOf(true);
+    if (last < 0) return false;
+    next.splice(last, 1);
+    return true;
+  };
+  while (estimateDuration(next, inventory) > minutes) {
+    if (trim(false) || trim(true)) continue;
     const secondary = next.find(
       (item) => item.role === "secondary" && item.sets > 2,
     );
@@ -348,13 +362,43 @@ export function fitDuration(
   return next;
 }
 const patterns: Record<string, string[]> = {
-  Superior: ["push", "pull", "push", "pull", "overhead", "curl"],
+  Superior: ["push", "pull", "push", "pull", "overhead", "triceps", "curl"],
   Inferior: ["squat", "hinge", "squat", "hinge", "calf"],
   "Corpo inteiro": ["squat", "push", "pull", "hinge", "calf"],
-  Empurrar: ["push", "push", "overhead", "curl"],
+  Empurrar: ["push", "push", "overhead", "triceps"],
   Puxar: ["pull", "pull", "hinge", "curl"],
   Pernas: ["squat", "hinge", "squat", "calf"],
 };
+// Rep-based core options (holds like the plank wait for timed sets).
+const coreBeginner = ["dead-bug", "crunch", "reverse-crunch", "bird-dog"];
+const coreTrained = [
+  "cable-crunch",
+  "hanging-knee-raise",
+  "ab-wheel-barbell",
+  "reverse-crunch",
+  "pallof-press",
+  "band-pallof-press",
+  "crunch",
+  "russian-twist",
+  "dead-bug",
+];
+/**
+ * Days that get the core base: twice a week (ACSM 2009: 2–3 days per muscle
+ * group), preferring lower-body and full-body days, as far apart as possible.
+ */
+export function coreDays(split: readonly string[]) {
+  const lower = split.flatMap((focus, index) =>
+    ["Inferior", "Pernas", "Corpo inteiro"].includes(focus) ? [index] : [],
+  );
+  const pool = lower.length >= 2 ? lower : split.map((_, index) => index);
+  const first = pool[0];
+  const last = pool.at(-1);
+  return first === undefined
+    ? []
+    : last === undefined || last === first
+      ? [first]
+      : [first, last];
+}
 export function startingPrescription(
   ex: Exercise,
   input: Pick<OnboardingInput, "lifts" | "injuries" | "plates" | "stacks"> &
@@ -475,6 +519,8 @@ export function makeStrengthProgram(input: OnboardingInput): Program {
               ? ["Empurrar", "Puxar", "Pernas", "Superior", "Inferior"]
               : ["Empurrar", "Puxar", "Pernas", "Empurrar", "Puxar", "Pernas"];
   const title = [...new Set(split)].join(" / ");
+  const withCore = coreDays(split);
+  const usedCore = new Set<string>();
   return {
     name: title,
     weeks: 8,
@@ -518,6 +564,29 @@ export function makeStrengthProgram(input: OnboardingInput): Program {
             restSec: role === "main" ? 150 : role === "secondary" ? 120 : 75,
           }),
         );
+      }
+      // Core base: one rep-based core exercise, a different one each day;
+      // stability drills for beginners, loaded/hanging work after that.
+      if (withCore.includes(index)) {
+        const order = beginner ? coreBeginner : coreTrained;
+        const options = order.flatMap((id) => {
+          const ex = exercises.find((item) => item.id === id);
+          return ex && canUse(ex, input) ? [ex] : [];
+        });
+        const core =
+          options.find((item) => !usedCore.has(item.id)) ?? options[0];
+        if (core) {
+          usedCore.add(core.id);
+          selected.push({
+            ...startingPrescription(core, input, {
+              role: "accessory",
+              sets: 3,
+              reps: 12,
+              restSec: 60,
+            }),
+            priority: true,
+          });
+        }
       }
       const fitted = fitDuration(selected, input.durationMin, input.plates);
       return {

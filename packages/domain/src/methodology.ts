@@ -16,6 +16,14 @@ export const methodology = [
     "A divisão segue os dias que você tem disponíveis.",
   ],
   [
+    "core",
+    "Abdômen e core",
+    "Cada grupo muscular, inclusive o core, responde bem a 2 ou 3 treinos por semana.",
+    "American College of Sports Medicine · Med Sci Sports Exerc, 2009",
+    "10.1249/MSS.0b013e3181915670",
+    "Todo plano inclui um exercício de abdômen em dois dias da semana.",
+  ],
+  [
     "carga",
     "Carga e repetições",
     "Força pede carga alta; hipertrofia acontece numa faixa ampla.",
