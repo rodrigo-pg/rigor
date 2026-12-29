@@ -544,6 +544,7 @@ export function makeApp({
                 auth.userId,
                 body.storagePath,
                 body.mealSlot,
+                body.note,
               );
               set.status = 202;
               return { ...analysis, items: [] };
@@ -565,6 +566,8 @@ export function makeApp({
               body.jpeg,
               mealVision,
               mealVisionModel,
+              true,
+              body.note,
             );
           },
           {
@@ -572,6 +575,7 @@ export function makeApp({
               t.Object({
                 storagePath: t.String({ minLength: 1, maxLength: 100 }),
                 mealSlot: t.String({ minLength: 1, maxLength: 40 }),
+                note: t.Optional(t.String({ maxLength: 200 })),
                 consent: t.Literal("v1"),
               }),
               t.Object({
@@ -580,6 +584,7 @@ export function makeApp({
                   maxLength: 950000,
                   pattern: "^[A-Za-z0-9+/]+={0,2}$",
                 }),
+                note: t.Optional(t.String({ maxLength: 200 })),
                 consent: t.Literal("v1"),
               }),
             ]),

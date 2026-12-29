@@ -12,8 +12,11 @@ import {
   Images,
   Minus,
   Plus,
+  Replace,
   ScanLine,
   ShieldCheck,
+  Trash2,
+  X,
 } from "lucide-react-native";
 import { useEffect, useRef, useState } from "react";
 import { Image, Platform, Pressable, View } from "react-native";
@@ -26,9 +29,12 @@ import {
   Button,
   Card,
   Display,
+  Field,
   fill,
   Header,
+  IconAction,
   IconButton,
+  Label,
   Note,
   NumberWithUnit,
   row,
@@ -38,10 +44,20 @@ import {
 } from "../../../ui";
 import { useNutrition } from "..";
 import { mealSlotLabel, nutritionNumber } from "../presentation";
+import { type Food, FoodPicker } from "./food-search";
 import { FullCamera } from "./full-camera";
 import { SlotPicker } from "./slot-picker";
 
 const t = copy.foodCapture;
+type Row = {
+  key: string;
+  foodId: string;
+  name: string;
+  grams: number;
+  per100: { kcal: number; protein: number; carbs: number; fat: number };
+  /** null when the person chose the food. */
+  confidence: number | null;
+};
 
 export function MealPhoto() {
   const [access, request] = useCameraPermissions();
@@ -55,7 +71,10 @@ export function MealPhoto() {
     height: number;
   }>();
   const [slot, setSlot] = useState("Almoço");
-  const [adjust, setAdjust] = useState<Record<string, number>>({});
+  // Recognized foods, editable: grams, swap for another TACO food, remove, add.
+  const [rows, setRows] = useState<Row[]>([]);
+  const [editing, setEditing] = useState<string>();
+  const [note, setNote] = useState("");
   const [cameraError, setCameraError] = useState("");
   const data = useNutrition();
   const cache = useQueryClient();
@@ -117,8 +136,14 @@ export function MealPhoto() {
         signal,
       });
       if (!upload.ok) throw new Error();
+      const description = note.trim();
       const queued = await photos.analyze.post(
-        { storagePath, mealSlot: slot, consent: "v1" },
+        {
+          storagePath,
+          mealSlot: slot,
+          ...(description ? { note: description } : {}),
+          consent: "v1",
+        },
         { fetch: { signal } },
       );
       if (queued.error || queued.status !== 202) throw new Error();
@@ -142,11 +167,26 @@ export function MealPhoto() {
       }
       throw new Error();
     },
+    onSuccess: (items) =>
+      setRows(
+        items
+          .map((item) => ({
+            key: item.foodId,
+            foodId: item.foodId,
+            name: item.name,
+            grams: Math.round(item.grams),
+            per100: item.macros,
+            confidence: item.confidence,
+          }))
+          // Heaviest first: what weighs most on the plate leads the list.
+          .sort((a, b) => b.per100.kcal * b.grams - a.per100.kcal * a.grams),
+      ),
   });
   const select = (item: { uri: string; width: number; height: number }) => {
     setImage(item);
     setOpen(false);
-    setAdjust({});
+    setRows([]);
+    setEditing(undefined);
     setCameraError("");
     analyze.reset();
   };
@@ -174,17 +214,35 @@ export function MealPhoto() {
       setCameraError(t.captureFailed);
     }
   };
-  const estimates = (analyze.data ?? []).map((item) => {
-    const grams = adjust[item.foodId] ?? Math.round(item.grams);
-    const factor = grams / 100;
+  const estimates = rows.map((item) => {
+    const factor = item.grams / 100;
     return {
       ...item,
-      grams,
-      kcal: item.macros.kcal * factor,
-      protein: item.macros.protein * factor,
-      carbs: item.macros.carbs * factor,
-      fat: item.macros.fat * factor,
+      kcal: item.per100.kcal * factor,
+      protein: item.per100.protein * factor,
+      carbs: item.per100.carbs * factor,
+      fat: item.per100.fat * factor,
     };
+  });
+  const change = (key: string, next: Partial<Row> | null) =>
+    setRows((current) =>
+      next
+        ? current.map((item) =>
+            item.key === key ? { ...item, ...next } : item,
+          )
+        : current.filter((item) => item.key !== key),
+    );
+  const fromFood = (food: Food) => ({
+    foodId: food.id,
+    name: food.name,
+    per100: {
+      kcal: food.kcal,
+      protein: food.protein,
+      carbs: food.carbs,
+      fat: food.fat,
+    },
+    // Chosen by the person: no "check this" hint.
+    confidence: null,
   });
   const totals = sumMeals(estimates);
   const items = estimates.filter((item) => item.grams > 0);
@@ -341,65 +399,151 @@ export function MealPhoto() {
           {/* AI disclosure next to the action (App Review 5.1.2 and LGPD);
               after the first analysis the ai_processing consent is on file. */}
           {image && !analyze.isSuccess && (
-            <Note icon={ShieldCheck}>{allowed ? t.privacy : t.consent}</Note>
+            <>
+              <Field
+                label={t.noteLabel}
+                placeholder={t.notePlaceholder}
+                value={note}
+                onChangeText={setNote}
+                maxLength={200}
+                multiline
+                editable={!analyze.isPending}
+              />
+              <Note icon={ShieldCheck}>{allowed ? t.privacy : t.consent}</Note>
+            </>
           )}
           {analyze.isError && (
             <Text accessibilityRole="alert" tone="warning">
               {t.analysisFailed}
             </Text>
           )}
-          {analyze.isSuccess && !estimates.length && (
+          {analyze.isSuccess && !estimates.length && editing !== "add" && (
             <Text tone="muted">{t.empty}</Text>
           )}
-          {estimates.length > 0 && (
+          {analyze.isSuccess && (
             <>
-              <NumberWithUnit
-                value={nutritionNumber(totals.kcal)}
-                unit={t.estimated}
-              />
-              <Text tone="muted">
-                {format(t.macros, {
-                  protein: nutritionNumber(totals.protein),
-                  carbs: nutritionNumber(totals.carbs),
-                  fat: nutritionNumber(totals.fat),
-                })}
-              </Text>
+              {estimates.length > 0 && (
+                <>
+                  <NumberWithUnit
+                    value={nutritionNumber(Math.round(totals.kcal))}
+                    unit={t.estimated}
+                  />
+                  <Text tone="muted">
+                    {format(t.macros, {
+                      protein: nutritionNumber(Math.round(totals.protein)),
+                      carbs: nutritionNumber(Math.round(totals.carbs)),
+                      fat: nutritionNumber(Math.round(totals.fat)),
+                    })}
+                  </Text>
+                </>
+              )}
               {estimates.map((item) => (
-                <Card style={row} key={item.foodId}>
-                  <View style={fill}>
-                    <Text>{item.name}</Text>
-                    <Text
-                      tone={item.confidence < 0.65 ? "warning" : "muted"}
-                      size={12}
-                    >
-                      {item.confidence < 0.65
-                        ? t.confirmFood
-                        : t.confirmPortion}
-                    </Text>
+                <Card key={item.key}>
+                  <View style={row}>
+                    <View style={fill}>
+                      <Text weight="semibold">{item.name}</Text>
+                      <Text size={12} tone="muted">
+                        {format(t.itemEnergy, {
+                          kcal: nutritionNumber(Math.round(item.kcal)),
+                          share: totals.kcal
+                            ? Math.round((item.kcal / totals.kcal) * 100)
+                            : 0,
+                        })}
+                      </Text>
+                    </View>
+                    <IconAction
+                      label={format(t.swap, { food: item.name })}
+                      icon={Replace}
+                      tone={editing === item.key ? "accent" : "muted"}
+                      onPress={() =>
+                        setEditing(editing === item.key ? undefined : item.key)
+                      }
+                    />
+                    <IconAction
+                      label={format(t.removeFood, { food: item.name })}
+                      icon={Trash2}
+                      onPress={() => change(item.key, null)}
+                    />
                   </View>
-                  <IconButton
-                    label={format(t.decrease, { food: item.name })}
-                    icon={Minus}
-                    onPress={() =>
-                      setAdjust({
-                        ...adjust,
-                        [item.foodId]: Math.max(0, item.grams - 10),
-                      })
-                    }
-                  />
-                  <Text>{nutritionNumber(item.grams)} g</Text>
-                  <IconButton
-                    label={format(t.increase, { food: item.name })}
-                    icon={Plus}
-                    onPress={() =>
-                      setAdjust({
-                        ...adjust,
-                        [item.foodId]: Math.min(1200, item.grams + 10),
-                      })
-                    }
-                  />
+                  <View style={row}>
+                    <View style={fill}>
+                      {item.confidence !== null && (
+                        <Text
+                          size={12}
+                          tone={item.confidence < 0.65 ? "warning" : "muted"}
+                        >
+                          {item.confidence < 0.65
+                            ? t.confirmFood
+                            : t.confirmPortion}
+                        </Text>
+                      )}
+                    </View>
+                    <IconButton
+                      label={format(t.decrease, { food: item.name })}
+                      icon={Minus}
+                      onPress={() =>
+                        change(item.key, {
+                          grams: Math.max(10, item.grams - 10),
+                        })
+                      }
+                    />
+                    <Text style={{ minWidth: 56, textAlign: "center" }}>
+                      {nutritionNumber(item.grams)} g
+                    </Text>
+                    <IconButton
+                      label={format(t.increase, { food: item.name })}
+                      icon={Plus}
+                      onPress={() =>
+                        change(item.key, {
+                          grams: Math.min(1200, item.grams + 10),
+                        })
+                      }
+                    />
+                  </View>
+                  {editing === item.key && (
+                    <FoodPicker
+                      onPick={(food) => {
+                        change(item.key, fromFood(food));
+                        setEditing(undefined);
+                      }}
+                    />
+                  )}
                 </Card>
               ))}
+              {editing === "add" ? (
+                <Card>
+                  <View style={row}>
+                    <View style={fill}>
+                      <Label>{t.addFood}</Label>
+                    </View>
+                    <IconAction
+                      label={copy.foodDiary.cancel}
+                      icon={X}
+                      onPress={() => setEditing(undefined)}
+                    />
+                  </View>
+                  <FoodPicker
+                    onPick={(food) => {
+                      setRows((current) => [
+                        ...current,
+                        {
+                          key: `${food.id}-${Date.now()}`,
+                          grams: 100,
+                          ...fromFood(food),
+                        },
+                      ]);
+                      setEditing(undefined);
+                    }}
+                  />
+                </Card>
+              ) : (
+                <Button
+                  label={t.addFood}
+                  icon={Plus}
+                  variant="outline"
+                  onPress={() => setEditing("add")}
+                />
+              )}
             </>
           )}
           {data.add.isError && (

@@ -12,9 +12,21 @@ import { tacoFoods } from "./foods";
 
 export type MealVision = (
   jpeg: string,
+  note?: string,
 ) => Promise<{ foodId: string; grams: number; confidence: number }[]>;
+/** The person's optional description: one line, at most 200 characters. */
+export function mealNote(value?: string) {
+  // \s also covers line breaks and tabs; other control characters go too.
+  const text = [...(value ?? "")]
+    .map((char) => ((char.codePointAt(0) ?? 32) < 32 ? " " : char))
+    .join("")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, 200);
+  return text || undefined;
+}
 export function openAiMealVision(key: string, model: string): MealVision {
-  return async (jpeg) => {
+  return async (jpeg, note) => {
     const foods = await tacoFoods();
     const response = await fetch("https://api.openai.com/v1/responses", {
       method: "POST",
@@ -43,6 +55,14 @@ export function openAiMealVision(key: string, model: string): MealVision {
                 image_url: `data:image/jpeg;base64,${jpeg}`,
                 detail: "low",
               },
+              ...(note
+                ? [
+                    {
+                      type: "input_text",
+                      text: `Descrição da pessoa: ${JSON.stringify(note)}`,
+                    },
+                  ]
+                : []),
             ],
           },
         ],
@@ -117,6 +137,7 @@ export async function analyzeMealPhoto(
   vision?: MealVision,
   model = "unreported",
   recordGrant = true,
+  note?: string,
 ) {
   if (!vision) throw visionUnavailable();
   validateMealPhoto(jpeg);
@@ -133,7 +154,7 @@ export async function analyzeMealPhoto(
     if (recordGrant) await recordConsent(tx, userId, "ai_processing", true);
     return reserved;
   });
-  return trackAiCall(db, id, () => recognizeMeal(jpeg, vision));
+  return trackAiCall(db, id, () => recognizeMeal(jpeg, vision, mealNote(note)));
 }
 function visionUnavailable() {
   return new AppError(
@@ -158,9 +179,12 @@ function validateMealPhoto(jpeg: string) {
       "Envie uma foto JPEG válida.",
     );
 }
-async function recognizeMeal(jpeg: string, vision: MealVision) {
+async function recognizeMeal(jpeg: string, vision: MealVision, note?: string) {
   try {
-    const [result, foods] = await Promise.all([vision(jpeg), tacoFoods()]);
+    const [result, foods] = await Promise.all([
+      vision(jpeg, note),
+      tacoFoods(),
+    ]);
     const seen = new Set<string>();
     return {
       items: result.flatMap((entry) => {

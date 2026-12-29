@@ -7,7 +7,7 @@ import { enqueue } from "../../platform/work";
 import { status } from "../billing";
 import { hasConsent, lockUser, recordConsent } from "../identity";
 import { mealPhotos } from "./meal-photo-schema";
-import { analyzeMealPhoto, type MealVision } from "./photo";
+import { analyzeMealPhoto, type MealVision, mealNote } from "./photo";
 import { profiles } from "./schema";
 
 const analyze = "nutrition.analyze_meal_photo";
@@ -63,6 +63,7 @@ export async function queueMealPhoto(
   userId: string,
   path: string,
   slot: string,
+  note?: string,
 ) {
   return db.transaction(async (tx) => {
     if (!(await lockUser(tx, userId))) throw notFound();
@@ -79,7 +80,12 @@ export async function queueMealPhoto(
       .update(mealPhotos)
       .set({ slot, status: "processing" })
       .where(eq(mealPhotos.id, row.id));
-    await enqueue(tx, { type: analyze, payload: { id: row.id, userId } });
+    // The description rides only in the job payload: never stored with the photo.
+    const text = mealNote(note);
+    await enqueue(tx, {
+      type: analyze,
+      payload: { id: row.id, userId, ...(text ? { note: text } : {}) },
+    });
     return { id: row.id };
   });
 }
@@ -114,8 +120,12 @@ export function mealPhotoJobs(
     [
       analyze,
       async (tx: Tx, job: { payload: unknown }) => {
-        const { id, userId } = z
-          .object({ id: z.uuid(), userId: z.uuid() })
+        const { id, userId, note } = z
+          .object({
+            id: z.uuid(),
+            userId: z.uuid(),
+            note: z.string().max(200).optional(),
+          })
           .parse(job.payload);
         if (!(await lockUser(tx, userId))) return;
         const [row] = await tx
@@ -145,6 +155,7 @@ export function mealPhotoJobs(
             vision,
             model,
             false,
+            note,
           );
           await tx
             .update(mealPhotos)

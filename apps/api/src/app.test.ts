@@ -2879,8 +2879,10 @@ describe.skipIf(!url)("Postgres: onboarding and sync", () => {
       },
     };
     let calls = 0;
-    const vision = async () => {
+    const notes: (string | undefined)[] = [];
+    const vision = async (_jpeg: string, note?: string) => {
       calls++;
+      notes.push(note);
       return [{ foodId: "taco-3", grams: 100, confidence: 0.8 }];
     };
     const call = browser(
@@ -2920,7 +2922,20 @@ describe.skipIf(!url)("Postgres: onboarding and sync", () => {
       uploadUrl: string;
     };
     expect(uploadUrl).toContain(storagePath);
-    const body = { storagePath, mealSlot: "Almoço", consent: "v1" };
+    const body = {
+      storagePath,
+      mealSlot: "Almoço",
+      note: "  arroz integral\n e frango   grelhado ",
+      consent: "v1",
+    };
+    expect(
+      (
+        await call(`${base}/analyze`, owner, {
+          ...body,
+          note: "x".repeat(201),
+        })
+      ).status,
+    ).toBe(400);
     expect((await call(`${base}/analyze`, other, body)).status).toBe(404);
     for (let i = 0; i < 2; i++)
       expect((await call(`${base}/analyze`, owner, body)).status).toBe(202);
@@ -2944,6 +2959,11 @@ describe.skipIf(!url)("Postgres: onboarding and sync", () => {
       result: { items: [{ foodId: "taco-3", grams: 100 }] },
     });
     expect(calls).toBe(1);
+    // The description reaches the model cleaned up, and is not stored.
+    expect(notes).toEqual(["arroz integral e frango grelhado"]);
+    expect(
+      JSON.stringify(await (await call(`${base}/${id}`, owner)).json()),
+    ).not.toContain("arroz integral");
     expect(
       (await call("/v1/nutrition/profile", owner, undefined, "DELETE")).status,
     ).toBe(200);
