@@ -35,6 +35,7 @@ export function hybridMix(
   days: number,
   modalities: readonly Modality[],
   priority: Modality,
+  beginner = false,
 ) {
   const resist =
     modalities.includes("strength") || modalities.includes("calisthenics");
@@ -59,11 +60,35 @@ export function hybridMix(
           ? left - 1
           : left;
   if (cardio && resist && left >= 2) resistance = Math.max(1, resistance);
+  // Lifting days cap (beginners 5, or 4 in a 7-day week; others 6): the
+  // rest become light days, easy cardio or mobility (ACSM 2009: 48 h
+  // between hard sessions for the same muscles).
+  const cap = beginner ? (days >= 7 ? 4 : 5) : 6;
+  const extra =
+    resist && (cardio || mobility) ? Math.max(0, resistance - cap) : 0;
+  resistance -= extra;
+  if (!cardio) mobilityDays += extra;
   return {
     resistance,
     cardio: cardio ? left - resistance : 0,
     mobility: mobilityDays,
   };
+}
+/**
+ * Weeks above the lifting cap (7 days, or 6+ for beginners) need a light
+ * day, so cardio or mobility must be part of the routine.
+ */
+export function needsLightDay(
+  days: number,
+  experience: OnboardingInput["experience"] | undefined,
+  modalities: readonly Modality[],
+) {
+  const beginner = experience === "new" || experience === "beginner";
+  return (
+    days >= (beginner ? 6 : 7) &&
+    !modalities.includes("cardio") &&
+    !modalities.includes("mobility")
+  );
 }
 /** Spreads `count` items over `total` slots as evenly as possible. */
 export function spread(count: number, total: number) {
@@ -134,7 +159,9 @@ export function planHybrid(
       : (modalities[0] ?? "strength");
   const cardioType = input.cardio ?? "run";
   const week = [...new Set(input.days)].sort((a, b) => a - b);
-  const mix = hybridMix(week.length, modalities, priority);
+  const beginner =
+    input.experience === "new" || input.experience === "beginner";
+  const mix = hybridMix(week.length, modalities, priority, beginner);
   // Place cardio and mobility days evenly; the rest lift.
   const kinds: DayKind[] = week.map(() => "resistance");
   const free = () =>

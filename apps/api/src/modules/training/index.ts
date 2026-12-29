@@ -1,4 +1,5 @@
 import {
+  adaptDay,
   applyCommand,
   estimateDuration,
   fitDay,
@@ -12,7 +13,13 @@ import {
   sessionDeadline,
   sessionLifetimeMs,
 } from "@rigor/domain/session-lifetime";
-import type { Command, Session } from "@rigor/shared-types";
+import type {
+  Command,
+  Equipment,
+  Session,
+  SessionPlace,
+  StackValues,
+} from "@rigor/shared-types";
 import {
   and,
   count,
@@ -38,7 +45,16 @@ export async function today(db: Db | Tx, userId: string) {
   const { inventory: _, ...result } = await prescription(db, userId);
   return result;
 }
-async function prescription(db: Db | Tx, userId: string) {
+/** Kit of the place where today's session happens, when not the usual gym. */
+export type PlaceKit = {
+  kind: SessionPlace["kind"];
+  name?: string;
+  gymId?: string;
+  equipment: Equipment[];
+  plates?: number[];
+  stacks?: StackValues;
+};
+async function prescription(db: Db | Tx, userId: string, place?: PlaceKit) {
   const plan = await getProgram(db, userId);
   if (!plan)
     throw new AppError(
@@ -53,14 +69,17 @@ async function prescription(db: Db | Tx, userId: string) {
     .orderBy(desc(sessions.position))
     .limit(100);
   const position = (recent[0]?.position ?? -1) + 1;
-  const day = plan.program.days[position % plan.program.days.length];
+  const planned = plan.program.days[position % plan.program.days.length];
+  // Another place: the day's exercises adapt to its equipment.
+  const day =
+    planned && place ? adaptDay(planned, place, plan.profile) : planned;
   if (!day)
     throw new AppError(422, "TRAINING_NO_DAY", "Não há treino planejado.");
   const week = Math.min(
     plan.program.weeks,
     Math.floor(position / plan.program.days.length) + 1,
   );
-  const inventory = plan.profile.plates;
+  const inventory = place ? (place.plates ?? []) : plan.profile.plates;
   const history = recent.map((row) => row.data);
   const draft = adjustForRecovery(
     prescribeDay(
@@ -68,7 +87,7 @@ async function prescription(db: Db | Tx, userId: string) {
       history,
       inventory,
       week === plan.program.deloadWeek,
-      plan.profile.equipment,
+      place?.equipment ?? plan.profile.equipment,
     ),
     history,
     Date.now(),
@@ -159,7 +178,9 @@ export async function startSession(
   userId: string,
   id: string,
   duration?: number,
-  gate?: (tx: Tx) => Promise<{ countsForQuota: boolean; gymId?: string }>,
+  gate?: (
+    tx: Tx,
+  ) => Promise<{ countsForQuota: boolean; gymId?: string; place?: PlaceKit }>,
 ) {
   return db.transaction(async (tx) => {
     await lockUser(tx, userId);
@@ -194,7 +215,8 @@ export async function startSession(
       if (!state.abandonedAt) return state;
     }
     const access = await gate?.(tx);
-    const { day, position, inventory } = await prescription(tx, userId);
+    const place = access?.place;
+    const { day, position, inventory } = await prescription(tx, userId, place);
     // Lifting, cardio and mobility fit the chosen time together.
     const fitted = duration ? fitDay(day, duration, inventory) : day;
     const { exercises } = fitted;
@@ -207,7 +229,22 @@ export async function startSession(
     const data: Session = {
       id,
       startedAt: new Date().toISOString(),
-      ...(access?.gymId ? { gymId: access.gymId } : {}),
+      ...(place
+        ? place.gymId
+          ? { gymId: place.gymId }
+          : {}
+        : access?.gymId
+          ? { gymId: access.gymId }
+          : {}),
+      ...(place
+        ? {
+            place: {
+              kind: place.kind,
+              ...(place.name ? { name: place.name } : {}),
+              equipment: place.equipment,
+            },
+          }
+        : {}),
       day: {
         ...fitted,
         durationMin:

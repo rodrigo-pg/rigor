@@ -239,6 +239,10 @@ const translations = {
     "You've reached today's analysis limit. Log the meal manually or try again tomorrow.",
     "Alcanzaste el límite de análisis de hoy. Registra la comida manualmente o inténtalo mañana.",
   ],
+  ROUTINE_LIGHT_DAY_REQUIRED: [
+    "With this many days a week, also pick cardio or mobility so one day stays light.",
+    "Con tantos días a la semana, elige también cardio o movilidad para tener un día ligero.",
+  ],
   NUTRITION_PHOTO_CORRECTION_REQUIRED: [
     "Say what the wrong food is.",
     "Di qué es el alimento equivocado.",

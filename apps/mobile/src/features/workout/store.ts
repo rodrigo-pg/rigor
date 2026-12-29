@@ -2,8 +2,11 @@ import { applyCommand, estimateDuration, fitDay } from "@rigor/domain";
 import { blockMinutes } from "@rigor/domain/hybrid";
 import type {
   Command,
+  Equipment,
   OnboardingInput,
+  PlaceKind,
   Session,
+  StackValues,
   TrainingDay,
 } from "@rigor/shared-types";
 import * as Crypto from "expo-crypto";
@@ -44,10 +47,25 @@ export type BlockTimer = {
   /** Skipped phases: position = real time + offset (only real time is logged). */
   offsetMs?: number;
 };
+/**
+ * "Treinar em outro lugar": where the next sessions happen until `until`
+ * (local date, inclusive). Today only, or "Modo viagem" for several days.
+ */
+export type Place = {
+  kind: PlaceKind | "gym";
+  gymId?: string;
+  name?: string;
+  equipment: Equipment[];
+  plates?: number[];
+  stacks?: StackValues;
+  until: string;
+  travel: boolean;
+};
 type WorkoutState = {
   active?: LocalSession;
   history: Session[];
   duration?: number;
+  place?: Place;
   syncing: boolean;
   syncError?: string;
 };
@@ -56,17 +74,32 @@ export const workouts = create<WorkoutState>()(
     WorkoutState,
     [],
     [],
-    Pick<WorkoutState, "active" | "history" | "duration">
+    Pick<WorkoutState, "active" | "history" | "duration" | "place">
   >(() => ({ history: [], syncing: false }), {
     name: "rigor-workouts-v1",
     storage: createJSONStorage(() => storage),
-    partialize: ({ active, history, duration }) => ({
+    partialize: ({ active, history, duration, place }) => ({
       active,
       history,
       duration,
+      place,
     }),
   }),
 );
+const pad = (value: number) => String(value).padStart(2, "0");
+/** Local calendar date (YYYY-MM-DD) `days` from now. */
+export function localDay(days = 0, now = new Date()) {
+  const date = new Date(
+    now.getFullYear(),
+    now.getMonth(),
+    now.getDate() + days,
+  );
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+}
+/** The place in use today, or undefined once its last day has passed. */
+export function currentPlace(place: Place | undefined, now = new Date()) {
+  return place && place.until >= localDay(0, now) ? place : undefined;
+}
 export function adjusted(
   day: TrainingDay,
   duration?: number,

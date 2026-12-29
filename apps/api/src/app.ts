@@ -1,6 +1,6 @@
 import { cors } from "@elysiajs/cors";
 import { openapi } from "@elysiajs/openapi";
-import { exercises } from "@rigor/domain";
+import { exercises, placeEquipment } from "@rigor/domain";
 import { activityTypes } from "@rigor/domain/activities";
 import { muscleGroups, searchExercises } from "@rigor/domain/catalog";
 import { creatorPlans } from "@rigor/domain/creator-plans";
@@ -39,6 +39,7 @@ import {
   activeGymName,
   adoptProfileGym,
   assertStackPhoto,
+  gymKit,
   listGyms,
   nearbyGym,
   ownsGym,
@@ -1939,7 +1940,27 @@ export function makeApp({
                   await quotaUsed(tx, auth.userId),
                   billing,
                 );
-                return { ...access, gymId: await activeGymId(tx, auth.userId) };
+                // "Treinar em outro lugar": a saved gym or a ready-made kit.
+                const where = body.place;
+                const place = !where
+                  ? undefined
+                  : where.kind === "gym"
+                    ? await gymKit(tx, auth.userId, where.gymId).then(
+                        ({ id, ...kit }) => ({
+                          ...kit,
+                          kind: "gym" as const,
+                          gymId: id,
+                        }),
+                      )
+                    : {
+                        kind: where.kind,
+                        equipment: placeEquipment[where.kind],
+                      };
+                return {
+                  ...access,
+                  gymId: await activeGymId(tx, auth.userId),
+                  ...(place ? { place } : {}),
+                };
               },
             );
           },

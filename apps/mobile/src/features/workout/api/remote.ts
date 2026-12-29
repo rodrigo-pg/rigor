@@ -1,11 +1,25 @@
 import type { Command } from "@rigor/shared-types";
 import { api } from "../../../lib/api";
+import type { Place } from "../store";
 
-export async function startTraining(clientId: string, durationMin?: number) {
+export async function startTraining(
+  clientId: string,
+  durationMin?: number,
+  place?: Place,
+) {
   const result = await api.v1.training.sessions.post({
     clientId,
     durationMin,
     date: new Date().toISOString().slice(0, 10),
+    // The API adapts the day to the place (a saved gym or a ready-made kit).
+    ...(place
+      ? {
+          place:
+            place.kind === "gym"
+              ? { kind: "gym" as const, gymId: place.gymId ?? "" }
+              : { kind: place.kind },
+        }
+      : {}),
   });
   if (result.status === 402) throw new Error("BILLING_FREE_QUOTA_EXCEEDED");
   if (result.error || !result.data || "error" in result.data)

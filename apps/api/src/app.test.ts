@@ -3519,6 +3519,58 @@ describe.skipIf(!url)("Postgres: onboarding and sync", () => {
     expect((await call(route, other, undefined, "DELETE")).status).toBe(200);
     expect((await call(route, other)).status).toBe(404);
   });
+  test("training elsewhere adapts only that session to the place", async () => {
+    if (!db) return;
+    await migrate(db, {
+      migrationsFolder: new URL("../drizzle", import.meta.url).pathname,
+    });
+    const call = browser(makeApp({ db, verify, production: true }));
+    const owner = await token(crypto.randomUUID());
+    expect(
+      (
+        await call("/v1/onboarding", owner, {
+          ...profile,
+          modalities: ["strength"],
+        })
+      ).status,
+    ).toBe(200);
+    const start = (place: unknown) =>
+      call("/v1/training/sessions", owner, {
+        clientId: Bun.randomUUIDv7(),
+        date: "2026-12-29",
+        place,
+      });
+    expect((await start({ kind: "beach" })).status).toBe(400);
+    expect(
+      (await start({ kind: "gym", gymId: crypto.randomUUID() })).status,
+    ).toBe(404);
+    const away = await start({ kind: "bodyweight" });
+    expect(away.status).toBe(200);
+    const session = (await away.json()) as {
+      gymId?: string;
+      place?: { kind: string; equipment: string[] };
+      day: { exercises: { exercise: { equipment: string[] } }[] };
+    };
+    expect(session.place).toEqual({ kind: "bodyweight", equipment: [] });
+    expect(session.gymId).toBeUndefined();
+    expect(session.day.exercises.length).toBeGreaterThan(0);
+    expect(
+      session.day.exercises.every(
+        (item) => item.exercise.equipment.length === 0,
+      ),
+    ).toBe(true);
+    // The plan itself keeps the gym exercises.
+    const plan = (await (await call("/v1/program", owner)).json()) as {
+      program: {
+        days: { exercises: { exercise: { equipment: string[] } }[] }[];
+      };
+    };
+    expect(
+      plan.program.days.some((day) =>
+        day.exercises.some((item) => item.exercise.equipment.length > 0),
+      ),
+    ).toBe(true);
+  });
   test("hybrid plans: cardio-only days start, log blocks and complete", async () => {
     if (!db) return;
     await migrate(db, {
@@ -3600,6 +3652,45 @@ describe.skipIf(!url)("Postgres: onboarding and sync", () => {
       (await call("/v1/program/routine", owner, { modalities: [] }, "PUT"))
         .status,
     ).toBe(400);
+    // 7 days: fine with mobility (one light day), refused with lifting only.
+    const seven = { ...profile, days: [1, 2, 3, 4, 5, 6, 7] };
+    const weekly = await token(crypto.randomUUID());
+    expect(
+      (
+        await call("/v1/onboarding", weekly, {
+          ...seven,
+          modalities: ["strength", "mobility"],
+        })
+      ).status,
+    ).toBe(200);
+    const week = (await (await call("/v1/program", weekly)).json()) as {
+      program: {
+        days: { focus: string; exercises: unknown[]; blocks?: unknown[] }[];
+      };
+    };
+    expect(week.program.days).toHaveLength(7);
+    expect(
+      week.program.days.every(
+        (day) => day.exercises.length || day.blocks?.length,
+      ),
+    ).toBe(true);
+    expect(week.program.days.some((day) => day.focus === "Mobilidade")).toBe(
+      true,
+    );
+    expect(
+      (
+        await call(
+          "/v1/program/routine",
+          weekly,
+          { modalities: ["strength"] },
+          "PUT",
+        )
+      ).status,
+    ).toBe(422);
+    expect(
+      (await call("/v1/onboarding", await token(crypto.randomUUID()), seven))
+        .status,
+    ).toBe(422);
     // "Foco extra": up to two areas, stored in the profile; [] clears it.
     const focused = (await (
       await call(

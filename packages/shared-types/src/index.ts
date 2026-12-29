@@ -45,6 +45,15 @@ export const triggers = [
   "hinge",
 ] as const;
 export const efforts = ["easy", "ideal", "hard"] as const;
+/** "Treinar em outro lugar": ready-made places besides the saved gyms. */
+export const placeKinds = ["hotel", "dumbbells", "bodyweight"] as const;
+export type PlaceKind = (typeof placeKinds)[number];
+/** Where a session happened when it was not the usual gym. */
+export type SessionPlace = {
+  kind: PlaceKind | "gym";
+  name?: string;
+  equipment: Equipment[];
+};
 /** Extra attention areas ("foco extra"): at most 2 per person. */
 export const focusAreas = [
   "core",
@@ -221,6 +230,8 @@ export type Session = {
   blockLogs?: Record<string, BlockLog>;
   completedAt?: string;
   gymId?: string;
+  /** Set when the day was adapted to another place (travel, home…). */
+  place?: SessionPlace;
   abandonedAt?: string;
   abandonedReason?: "timeout";
 };

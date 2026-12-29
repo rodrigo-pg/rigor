@@ -5,6 +5,7 @@ import {
   focusAreas,
   goals,
   modalities,
+  placeKinds,
   presets,
   regions,
   triggers,
@@ -41,7 +42,7 @@ export const onboardingBody = t.Object({
   weightKg: t.Number({ minimum: 25, maximum: 400 }),
   days: t.Array(t.Integer({ minimum: 1, maximum: 7 }), {
     minItems: 2,
-    maxItems: 6,
+    maxItems: 7,
     uniqueItems: true,
   }),
   durationMin: t.Integer({ minimum: 30, maximum: 90 }),
@@ -89,6 +90,13 @@ export const startBody = t.Object({
   clientId,
   date: t.String({ format: "date" }),
   durationMin: t.Optional(t.Integer({ minimum: 30, maximum: 90 })),
+  /** "Treinar em outro lugar": a saved gym or a ready-made place. */
+  place: t.Optional(
+    t.Union([
+      t.Object({ kind: t.Literal("gym"), gymId: uuid }),
+      t.Object({ kind: literals(placeKinds) }),
+    ]),
+  ),
 });
 const commandBase = { clientId, occurredAt: t.String({ format: "date-time" }) };
 export const commandBody = t.Object({

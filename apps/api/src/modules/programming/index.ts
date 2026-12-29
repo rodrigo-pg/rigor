@@ -4,6 +4,7 @@ import {
   programFromCreatorPlan,
   rebuildProgram,
 } from "@rigor/domain/creator-plans";
+import { needsLightDay } from "@rigor/domain/hybrid";
 import {
   adaptInjuries,
   type InjuryResponse,
@@ -69,6 +70,21 @@ export async function startCreatorPlan(
   await tx.update(programs).set({ program }).where(eq(programs.userId, userId));
   return { ...program, profile: current.profile };
 }
+/** 7 days (6+ for beginners) need cardio or mobility for a light day. */
+function requireLightDay(input: OnboardingInput) {
+  if (
+    needsLightDay(
+      new Set(input.days).size,
+      input.experience,
+      input.modalities ?? ["strength"],
+    )
+  )
+    throw new AppError(
+      422,
+      "ROUTINE_LIGHT_DAY_REQUIRED",
+      "Com tantos dias na semana, escolha também cardio ou mobilidade para ter um dia leve.",
+    );
+}
 export async function saveProgram(
   db: Db,
   auth: Auth,
@@ -83,6 +99,7 @@ export async function saveProgram(
     );
   if (input.plates.some((value) => !plateSizes.includes(value)))
     throw new AppError(400, "REQUEST_INVALID", "Anilha inválida.");
+  requireLightDay(input);
   const program = makeProgram(input);
   if (!program.days.some((day) => day.exercises.length || day.blocks?.length))
     throw new AppError(
@@ -185,6 +202,7 @@ export async function updateRoutine(
       "Finalize o treino antes de trocar de plano.",
     );
   const profile: OnboardingInput = { ...current.profile, ...routine };
+  requireLightDay(profile);
   const program = makeProgram(profile);
   if (!program.days.some((day) => day.exercises.length || day.blocks?.length))
     throw new AppError(

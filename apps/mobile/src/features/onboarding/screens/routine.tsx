@@ -1,4 +1,5 @@
 import { makeProgram } from "@rigor/domain";
+import { needsLightDay } from "@rigor/domain/hybrid";
 import {
   type CardioType,
   cardioTypes,
@@ -168,6 +169,11 @@ export function RoutineSettings() {
     cardio: profile?.cardio,
     focus: profile?.focus ?? [],
   });
+  const lightDay = needsLightDay(
+    profile?.days.length ?? 0,
+    profile?.experience,
+    routine.modalities,
+  );
   const save = useMutation({
     mutationFn: async () => {
       if (!profile) throw new Error();
@@ -193,14 +199,16 @@ export function RoutineSettings() {
       header={<Header back={() => router.back()}>{h.settingsTitle}</Header>}
       footer={
         <>
-          {(save.isError || busy) && (
+          {(save.isError || busy || lightDay) && (
             <Text tone="warning" accessibilityRole="alert">
-              {busy ? h.finishFirst : h.saveFailed}
+              {busy ? h.finishFirst : lightDay ? h.lightDay : h.saveFailed}
             </Text>
           )}
           <Button
             label={save.isPending ? h.saving : h.save}
-            disabled={!routine.modalities.length || save.isPending || busy}
+            disabled={
+              !routine.modalities.length || lightDay || save.isPending || busy
+            }
             onPress={() => save.mutate()}
           />
         </>

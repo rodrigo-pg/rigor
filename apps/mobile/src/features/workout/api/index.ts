@@ -6,7 +6,7 @@ import { useEffect } from "react";
 import { track } from "../../../lib/analytics";
 import { backendEnabled } from "../../../lib/supabase";
 import { localGyms } from "../../profile/gyms";
-import { adjusted, id, workouts } from "../store";
+import { adjusted, id, type Place, workouts } from "../store";
 
 export function useStartWorkout() {
   return useMutation({
@@ -14,10 +14,13 @@ export function useStartWorkout() {
       day,
       profile,
       duration,
+      place,
     }: {
       day: TrainingDay;
       profile: OnboardingInput;
       duration?: number;
+      /** "Treinar em outro lugar": `day` is already adapted to it. */
+      place?: Place;
     }) => {
       const existing = workouts.getState().active;
       if (
@@ -28,14 +31,32 @@ export function useStartWorkout() {
         throw new Error("Conclua ou sincronize o treino anterior.");
       const sessionId = id();
       const session = backendEnabled
-        ? await (await import("./remote")).startTraining(sessionId, duration)
+        ? await (await import("./remote")).startTraining(
+            sessionId,
+            duration,
+            place,
+          )
         : {
             id: sessionId,
             startedAt: new Date().toISOString(),
-            gymId:
-              localGyms.getState().items.find((gym) => gym.active)?.id ??
-              "initial",
-            day: adjusted(day, duration, profile.plates),
+            ...(place?.kind === "gym" || !place
+              ? {
+                  gymId:
+                    place?.gymId ??
+                    localGyms.getState().items.find((gym) => gym.active)?.id ??
+                    "initial",
+                }
+              : {}),
+            ...(place
+              ? {
+                  place: {
+                    kind: place.kind,
+                    ...(place.name ? { name: place.name } : {}),
+                    equipment: place.equipment,
+                  },
+                }
+              : {}),
+            day: adjusted(day, duration, place ? place.plates : profile.plates),
             entries: [],
             efforts: {},
             pain: [],
@@ -44,11 +65,12 @@ export function useStartWorkout() {
       workouts.setState({
         active: {
           session,
+          // Swaps during the workout use the place's equipment.
           profile: {
-            equipment: profile.equipment,
+            equipment: place?.equipment ?? profile.equipment,
             injuries: profile.injuries,
-            plates: profile.plates,
-            stacks: profile.stacks,
+            plates: place ? (place.plates ?? []) : profile.plates,
+            stacks: place ? place.stacks : profile.stacks,
           },
           queue: [],
           remote: backendEnabled,

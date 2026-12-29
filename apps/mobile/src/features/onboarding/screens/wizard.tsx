@@ -1,4 +1,4 @@
-import { defaultModalities } from "@rigor/domain/hybrid";
+import { defaultModalities, needsLightDay } from "@rigor/domain/hybrid";
 import { defaultPace, nutritionTargets } from "@rigor/domain/nutrition";
 import { format } from "@rigor/i18n";
 import { experiences, goals, presets } from "@rigor/shared-types";
@@ -61,6 +61,7 @@ const defaultDays: Record<number, number[]> = {
   4: [1, 2, 4, 5],
   5: [1, 2, 3, 5, 6],
   6: [1, 2, 3, 4, 5, 6],
+  7: [1, 2, 3, 4, 5, 6, 7],
 };
 const bodySchema = z.object({
   age: z.number().int().min(16).max(100),
@@ -205,6 +206,11 @@ export function Wizard({ step }: { step: Step }) {
       return setError(t.errors.body);
     if (step === "modalidades" && !draft.modalities?.length)
       return setError(h.pickOne);
+    if (
+      step === "modalidades" &&
+      needsLightDay(draft.days.length, draft.experience, draft.modalities ?? [])
+    )
+      return setError(h.lightDay);
     if (step === "rotina" && draft.days.length !== draft.daysPerWeek)
       return setError(format(t.errors.days, { count: draft.daysPerWeek }));
     if (dietSteps.includes(step) && skip) {
@@ -332,22 +338,18 @@ export function Wizard({ step }: { step: Step }) {
         <>
           <Label>{t.daysPerWeek}</Label>
           <View style={chips}>
-            {[2, 3, 4, 5, 6]
-              .filter(
-                (n) =>
-                  n !== 6 ||
-                  !["new", "beginner"].includes(draft.experience ?? ""),
-              )
-              .map((n) => (
-                <Chip
-                  key={n}
-                  label={String(n)}
-                  selected={draft.daysPerWeek === n}
-                  onPress={() =>
-                    patch({ daysPerWeek: n, days: defaultDays[n] ?? [] })
-                  }
-                />
-              ))}
+            {/* 6 and 7 for everyone: weeks above the lifting cap get
+                light days (cardio or mobility), checked in Modalidades. */}
+            {[2, 3, 4, 5, 6, 7].map((n) => (
+              <Chip
+                key={n}
+                label={String(n)}
+                selected={draft.daysPerWeek === n}
+                onPress={() =>
+                  patch({ daysPerWeek: n, days: defaultDays[n] ?? [] })
+                }
+              />
+            ))}
           </View>
           <Label>{t.whichDays}</Label>
           <View style={chips}>

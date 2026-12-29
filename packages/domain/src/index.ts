@@ -5,11 +5,13 @@ import type {
   Exercise,
   GymPreset,
   OnboardingInput,
+  PlaceKind,
   Prescription,
   Program,
   Session,
   TrainingDay,
 } from "@rigor/shared-types";
+import { ladderOf } from "./calisthenics";
 import { libraryExercises } from "./exercise-library";
 import { cleanFocus, focusPacks, spreadDays } from "./focus";
 import { intervalRounds, planHybrid } from "./hybrid";
@@ -653,6 +655,86 @@ export function makeStrengthProgram(input: OnboardingInput): Program {
       };
     }),
   };
+}
+/** Equipment of the ready-made places in "Treinar em outro lugar". */
+export const placeEquipment: Record<PlaceKind, Equipment[]> = {
+  hotel: ["dumbbells", "bench", "bands"],
+  dumbbells: ["dumbbells", "bands"],
+  bodyweight: [],
+};
+/**
+ * Adapts a planned day to another place: exercises the place can't do
+ * become another of the same movement (same muscle first) that it can;
+ * without one, they are left out. Substitutes start from their own history
+ * in `prescribeDay`, so the plan's progression is untouched.
+ */
+export function adaptDay(
+  day: TrainingDay,
+  kit: Pick<OnboardingInput, "equipment"> &
+    Partial<Pick<OnboardingInput, "plates" | "stacks">>,
+  input: OnboardingInput,
+): TrainingDay {
+  const profile = {
+    ...input,
+    equipment: kit.equipment,
+    plates: kit.plates ?? [],
+    stacks: kit.stacks ?? {},
+  };
+  // Exercises the place can do stay; only the others look for a substitute.
+  const used = new Set(
+    day.exercises
+      .filter((item) => canUse(item.exercise, profile))
+      .map((item) => item.exercise.id),
+  );
+  const beginner =
+    input.experience === "new" || input.experience === "beginner";
+  const adapted = day.exercises.flatMap((item): Prescription[] => {
+    if (canUse(item.exercise, profile)) return [item];
+    const options = exercises.filter(
+      (ex) =>
+        ex.pattern === item.exercise.pattern &&
+        !used.has(ex.id) &&
+        canUse(ex, profile),
+    );
+    // Same muscle first; a loaded exercise prefers a loaded substitute
+    // (dumbbells before push-ups at a hotel gym).
+    // Body-weight ladders: trained people skip the first step (knee
+    // push-up, bridge…); only advanced ones start at the top (nordic curl…).
+    const easy = (ex: Exercise) => {
+      const ladder = ladderOf(ex.id);
+      if (!ladder) return false;
+      const step = ladder.indexOf(ex.id);
+      return (
+        (!beginner && step === 0) ||
+        (input.experience !== "advanced" && step === ladder.length - 1)
+      );
+    };
+    const score = (ex: Exercise) =>
+      (ex.muscle === item.exercise.muscle ? 0 : 2) +
+      (item.exercise.loadKind !== "body" && ex.loadKind === "body" ? 1 : 0) +
+      (easy(ex) ? 0.5 : 0);
+    const next = [...options].sort((a, b) => score(a) - score(b))[0];
+    if (!next) return [];
+    used.add(next.id);
+    const reps =
+      isTimed(next.id) === isTimed(item.exercise.id)
+        ? item.reps
+        : isTimed(next.id)
+          ? startingHold(beginner)
+          : 12;
+    return [
+      {
+        ...startingPrescription(next, profile, {
+          role: item.role,
+          sets: item.sets,
+          reps,
+          restSec: item.restSec,
+        }),
+        ...(item.priority ? { priority: true } : {}),
+      },
+    ];
+  });
+  return { ...day, exercises: adapted };
 }
 export function availableSwaps(
   session: Session,

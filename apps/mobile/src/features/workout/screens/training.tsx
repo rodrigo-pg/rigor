@@ -1,8 +1,10 @@
 import {
+  adaptDay,
   availableSwaps,
   canAddSessionSet,
   isTimed,
   kg,
+  placeEquipment,
   plates,
   sessionSetLimit,
   sessionVolume,
@@ -12,8 +14,14 @@ import { injuryInterval } from "@rigor/domain/injury";
 import { adjustForRecovery, prescribeDay } from "@rigor/domain/progression";
 import { recordMetrics, sessionRecords } from "@rigor/domain/records";
 import { contentText, exerciseName, format, muscleName } from "@rigor/i18n";
-import type { Effort, Prescription } from "@rigor/shared-types";
-import { regions } from "@rigor/shared-types";
+import type {
+  Effort,
+  OnboardingInput,
+  Prescription,
+  Program,
+  Session,
+} from "@rigor/shared-types";
+import { placeKinds, regions } from "@rigor/shared-types";
 import * as Haptics from "expo-haptics";
 import { useKeepAwake } from "expo-keep-awake";
 import { router, useLocalSearchParams } from "expo-router";
@@ -23,6 +31,7 @@ import {
   Check,
   Dumbbell,
   Info,
+  MapPin,
   Play,
   Plus,
   SlidersHorizontal,
@@ -45,8 +54,10 @@ import {
   IconButton,
   Label,
   ListLink,
+  Note,
   NumberWithUnit,
   Option,
+  PillButton,
   ProgressSegments,
   Ring,
   row,
@@ -59,6 +70,7 @@ import { useBillingStatus } from "../../billing";
 import { QuotaWarning } from "../../billing/screens/paywall";
 import { NutritionSummary } from "../../nutrition/screens/nutrition";
 import { decimal, onboarding } from "../../onboarding";
+import { useGyms } from "../../profile/gyms";
 import { StreakLink } from "../../social/screens/streak";
 import { useStartWorkout } from "../api";
 import { useWorkoutSummary } from "../api/summary";
@@ -67,10 +79,13 @@ import {
   adjusted,
   cardioTotals,
   command,
+  currentPlace,
   elapsed,
   inProgress,
+  localDay,
   nextBlock,
   nextExercise,
+  type Place,
   togglePause,
   workouts,
 } from "../store";
@@ -92,6 +107,30 @@ const prescribeWithRecovery: typeof prescribeDay = (
     Date.now(),
   );
 
+/**
+ * Today's planned day, prescribed; at another place ("Treinar em outro
+ * lugar") it first adapts to that place's equipment.
+ */
+function plannedDay(
+  program: Program | undefined,
+  history: Session[],
+  profile: OnboardingInput | undefined,
+  place: Place | undefined,
+) {
+  const base = program?.days[history.length % program.days.length];
+  if (!base) return undefined;
+  const week = program
+    ? Math.floor(history.length / program.days.length) + 1
+    : 1;
+  const day = place && profile ? adaptDay(base, place, profile) : base;
+  return prescribeWithRecovery(
+    day,
+    history,
+    place ? (place.plates ?? []) : (profile?.plates ?? []),
+    week === program?.deloadWeek,
+    place?.equipment ?? profile?.equipment,
+  );
+}
 const d = copy.today;
 const dayNames = copy.onboarding.days;
 const e = copy.series;
@@ -151,6 +190,55 @@ function WeekDot({
     </View>
   );
 }
+const placeName = (place: Place) =>
+  place.kind === "gym"
+    ? (place.name ?? d.placeGym)
+    : (d.placeKinds[place.kind]?.[0] ?? place.kind);
+/** Home: where today's session happens (quiet link, or the active place). */
+function PlaceLine({ place }: { place: Place | undefined }) {
+  if (!place)
+    return (
+      <Pressable
+        accessibilityRole="button"
+        onPress={() => router.push("/ajustar-treino")}
+        hitSlop={8}
+        style={({ pressed }) => ({
+          ...row,
+          gap: 6,
+          alignSelf: "flex-start",
+          opacity: pressed ? 0.6 : 1,
+        })}
+      >
+        <Icon glyph={MapPin} tone="accent" size={14} />
+        <Text size={13} weight="semibold" tone="accent">
+          {d.placeLink}
+        </Text>
+      </Pressable>
+    );
+  const [year, month, day] = place.until.split("-").map(Number);
+  const until = new Date(year ?? 0, (month ?? 1) - 1, day ?? 1);
+  return (
+    <Card tone="iceSurface" style={{ ...row, paddingVertical: 10 }}>
+      <Icon glyph={MapPin} tone="ice" size={18} />
+      <Text size={13} style={fill}>
+        {place.travel
+          ? format(d.travelUntil, {
+              place: placeName(place),
+              date: until.toLocaleDateString(locale, {
+                day: "numeric",
+                month: "short",
+              }),
+            })
+          : format(d.placeToday, { place: placeName(place) })}
+      </Text>
+      <PillButton
+        label={d.placeEnd}
+        tone="text"
+        onPress={() => workouts.setState({ place: undefined })}
+      />
+    </Card>
+  );
+}
 export function Today() {
   const program = onboarding((s) => s.program);
   const profile = onboarding((s) => s.profile);
@@ -166,20 +254,10 @@ export function Today() {
     billing.data?.quotaEnforced && !billing.data.premium
       ? billing.data.freeQuota
       : undefined;
-  const base = program?.days[history.length % program.days.length];
-  const programWeek = program
-    ? Math.floor(history.length / program.days.length) + 1
-    : 1;
-  const raw =
-    base &&
-    prescribeWithRecovery(
-      base,
-      history,
-      profile?.plates ?? [],
-      programWeek === program?.deloadWeek,
-      profile?.equipment,
-    );
-  const day = raw && adjusted(raw, duration, profile?.plates);
+  const place = currentPlace(workouts((s) => s.place));
+  const raw = plannedDay(program, history, profile, place);
+  const day =
+    raw && adjusted(raw, duration, place ? place.plates : profile?.plates);
   const resume = active && inProgress(active) ? active : undefined;
   const planStartedAt = onboarding((s) => s.planStartedAt);
   const scheduled =
@@ -200,7 +278,7 @@ export function Today() {
     if (quota?.remaining === 0) return router.push("/paywall");
     if (raw && profile)
       start.mutate(
-        { day: raw, profile, duration },
+        { day: raw, profile, duration, place },
         {
           onSuccess: (session) => router.push(`/treino/${session.id}`),
           onError: (error) => {
@@ -256,6 +334,7 @@ export function Today() {
             })
           : d.yourWorkout}
       </Display>
+      {program && !resume && <PlaceLine place={place} />}
       {program && (
         <Card>
           <View
@@ -411,26 +490,67 @@ export function Today() {
     </Screen>
   );
 }
+const spans = [1, 3, 7, 14] as const;
+type Choice = Omit<Place, "until" | "travel">;
+/** "Ajustar o treino": session length and where it happens today/this trip. */
 export function Adjust() {
   const current = workouts((s) => s.duration);
+  const saved = currentPlace(workouts((s) => s.place));
   const history = workouts((s) => s.history);
   const program = onboarding((s) => s.program);
   const profile = onboarding((s) => s.profile);
+  const gyms = useGyms().items.filter((gym) => !gym.active);
   const [minutes, set] = useState(current ?? profile?.durationMin ?? 60);
-  const base = program?.days[history.length % program.days.length];
-  const week = program
-    ? Math.floor(history.length / program.days.length) + 1
-    : 1;
-  const day =
-    base &&
-    prescribeWithRecovery(
-      base,
-      history,
-      profile?.plates ?? [],
-      week === program?.deloadWeek,
-      profile?.equipment,
-    );
-  const preview = day && adjusted(day, minutes, profile?.plates);
+  const [choice, setChoice] = useState<Choice | undefined>(
+    saved && {
+      kind: saved.kind,
+      gymId: saved.gymId,
+      name: saved.name,
+      equipment: saved.equipment,
+      plates: saved.plates,
+      stacks: saved.stacks,
+    },
+  );
+  const [span, setSpan] = useState<number>(
+    saved?.travel
+      ? Math.max(
+          2,
+          Math.round(
+            (Date.parse(`${saved.until}T12:00:00`) -
+              Date.parse(`${localDay()}T12:00:00`)) /
+              86_400_000,
+          ) + 1,
+        )
+      : 1,
+  );
+  const place: Place | undefined = choice && {
+    ...choice,
+    until: localDay(span - 1),
+    travel: span > 1,
+  };
+  const day = plannedDay(program, history, profile, place);
+  const preview =
+    day && adjusted(day, minutes, place ? place.plates : profile?.plates);
+  const same = (item: Choice) =>
+    choice?.kind === item.kind && choice.gymId === item.gymId;
+  const options: (Choice & { title: string; description: string })[] = [
+    ...gyms.map((gym) => ({
+      kind: "gym" as const,
+      gymId: gym.id,
+      name: gym.name,
+      equipment: gym.equipment,
+      plates: gym.plates,
+      stacks: gym.stacks,
+      title: gym.name,
+      description: d.placeGym,
+    })),
+    ...placeKinds.map((kind) => ({
+      kind,
+      equipment: placeEquipment[kind],
+      title: d.placeKinds[kind]?.[0] ?? kind,
+      description: d.placeKinds[kind]?.[1] ?? "",
+    })),
+  ];
   return (
     <Screen
       header={<Header back={() => router.back()}>{d.adjustTitle}</Header>}
@@ -438,7 +558,7 @@ export function Adjust() {
         <Button
           label={d.apply}
           onPress={() => {
-            workouts.setState({ duration: minutes });
+            workouts.setState({ duration: minutes, place });
             router.back();
           }}
         />
@@ -456,6 +576,41 @@ export function Adjust() {
           />
         ))}
       </View>
+      {/* "Treinar em outro lugar": only the coming sessions adapt. */}
+      <Label>{d.placeTitle}</Label>
+      <Option
+        title={d.placeUsual}
+        description={profile?.gymName ?? d.noGym}
+        icon={Dumbbell}
+        selected={!choice}
+        onPress={() => setChoice(undefined)}
+      />
+      {options.map(({ title, description, ...item }) => (
+        <Option
+          key={item.gymId ?? item.kind}
+          title={title}
+          description={description}
+          icon={MapPin}
+          selected={same(item)}
+          onPress={() => setChoice(item)}
+        />
+      ))}
+      {choice && (
+        <>
+          <Label>{d.placeHowLong}</Label>
+          <View style={{ ...row, flexWrap: "wrap" }}>
+            {spans.map((n, index) => (
+              <Chip
+                key={n}
+                label={d.placeSpans[index] ?? String(n)}
+                selected={span === n}
+                onPress={() => setSpan(n)}
+              />
+            ))}
+          </View>
+          <Note icon={MapPin}>{d.placeHint}</Note>
+        </>
+      )}
       {preview && (
         <Card>
           <Text weight="semibold">{format(d.withMinutes, { minutes })}</Text>
@@ -480,10 +635,6 @@ export function Adjust() {
           )}
         </Card>
       )}
-      <Label>{d.gym}</Label>
-      <Card>
-        <Text>{profile?.gymName ?? d.noGym}</Text>
-      </Card>
     </Screen>
   );
 }

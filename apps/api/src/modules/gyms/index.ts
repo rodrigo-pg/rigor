@@ -75,6 +75,18 @@ export async function activeGymName(tx: Tx, userId: string) {
   const gym = (await initial(tx, userId)).find((row) => row.active);
   return gym && gym.preset !== "home" ? gym.name : undefined;
 }
+/** One saved gym's kit, for training there once ("Treinar em outro lugar"). */
+export async function gymKit(tx: Tx, userId: string, id: string) {
+  const gym = (await initial(tx, userId)).find((row) => row.id === id);
+  if (!gym) throw missing();
+  return {
+    id: gym.id,
+    name: gym.name,
+    equipment: gym.equipment,
+    plates: gym.plates,
+    stacks: gym.stacks,
+  };
+}
 export async function listGyms(db: Db, userId: string) {
   return db.transaction((tx) => exportGyms(tx, userId));
 }
