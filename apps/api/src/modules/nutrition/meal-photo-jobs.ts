@@ -6,6 +6,7 @@ import type { SignedObjectStorage } from "../../platform/storage";
 import { enqueue } from "../../platform/work";
 import { status } from "../billing";
 import { hasConsent, lockUser, recordConsent } from "../identity";
+import { tacoFoods } from "./foods";
 import { mealPhotos } from "./meal-photo-schema";
 import { analyzeMealPhoto, type MealVision, mealNote } from "./photo";
 import { profiles } from "./schema";
@@ -89,6 +90,65 @@ export async function queueMealPhoto(
     return { id: row.id };
   });
 }
+/** Items the person flagged as wrong: the TACO id and what it really is. */
+export type MealFix = { foodId: string; hint: string };
+const fixes = z
+  .array(z.object({ foodId: z.string().max(40), hint: z.string().max(80) }))
+  .max(8);
+/**
+ * Analyzes the same photo again with the person's corrections. Only for a
+ * finished analysis (the photo is kept for 90 days); counts toward the
+ * daily AI limit like a new photo.
+ */
+export async function retryMealPhoto(
+  db: Db,
+  userId: string,
+  id: string,
+  corrections: MealFix[],
+  note?: string,
+) {
+  const cleaned = corrections.flatMap(({ foodId, hint }) => {
+    const text = mealNote(hint, 80);
+    return text ? [{ foodId: foodId.slice(0, 40), hint: text }] : [];
+  });
+  if (!cleaned.length)
+    throw new AppError(
+      422,
+      "NUTRITION_PHOTO_CORRECTION_REQUIRED",
+      "Diga o que é o alimento errado.",
+    );
+  return db.transaction(async (tx) => {
+    if (!(await lockUser(tx, userId))) throw notFound();
+    await lockProfile(tx, userId);
+    const [row] = await tx
+      .select()
+      .from(mealPhotos)
+      .where(and(eq(mealPhotos.id, id), eq(mealPhotos.userId, userId)))
+      .for("update");
+    if (!row) throw notFound();
+    if (row.status === "processing") return { id };
+    if (
+      row.status !== "ready" ||
+      Date.now() - row.createdAt.getTime() >= retention
+    )
+      throw notFound();
+    await tx
+      .update(mealPhotos)
+      .set({ status: "processing", result: null, error: null })
+      .where(eq(mealPhotos.id, id));
+    const text = mealNote(note);
+    await enqueue(tx, {
+      type: analyze,
+      payload: {
+        id,
+        userId,
+        ...(text ? { note: text } : {}),
+        corrections: cleaned.slice(0, 8),
+      },
+    });
+    return { id };
+  });
+}
 export async function getMealPhoto(db: Db, userId: string, id: string) {
   const [row] = await db
     .select({
@@ -111,6 +171,15 @@ export async function scheduleMealPhotoDeletion(tx: Tx, userId: string) {
     await enqueue(tx, { type: cleanup, payload: { path } });
 }
 
+/** Correction hints with the TACO name the model saw (ids it can't map are dropped). */
+async function named(corrections: MealFix[]) {
+  if (!corrections.length) return [];
+  const foods = await tacoFoods();
+  return corrections.flatMap(({ foodId, hint }) => {
+    const food = foods.find((item) => item.id === foodId);
+    return food ? [{ name: food.name, hint }] : [];
+  });
+}
 export function mealPhotoJobs(
   storage?: SignedObjectStorage,
   vision?: MealVision,
@@ -120,11 +189,12 @@ export function mealPhotoJobs(
     [
       analyze,
       async (tx: Tx, job: { payload: unknown }) => {
-        const { id, userId, note } = z
+        const { id, userId, note, corrections } = z
           .object({
             id: z.uuid(),
             userId: z.uuid(),
             note: z.string().max(200).optional(),
+            corrections: fixes.optional(),
           })
           .parse(job.payload);
         if (!(await lockUser(tx, userId))) return;
@@ -156,6 +226,7 @@ export function mealPhotoJobs(
             model,
             false,
             note,
+            await named(corrections ?? []),
           );
           await tx
             .update(mealPhotos)

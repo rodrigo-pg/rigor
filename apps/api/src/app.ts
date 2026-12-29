@@ -92,6 +92,7 @@ import {
   removeSupplement,
   removeWater,
   reserveMealPhoto,
+  retryMealPhoto,
   reviewWeek,
   saveMealPlan,
   savePreferences,
@@ -519,6 +520,48 @@ export function makeApp({
             return getMealPhoto(db, auth.userId, params.id);
           },
           { params: t.Object({ id: uuid }) },
+        )
+        .post(
+          "/nutrition/meal-photos/:id/retry",
+          async ({ auth, params, body, set }) => {
+            set.headers["cache-control"] = "private, no-store";
+            requireRegistered(auth);
+            const access = await status(db, auth.userId, 0, billing);
+            if (!access.premium)
+              throw new AppError(
+                402,
+                "BILLING_PREMIUM_REQUIRED",
+                "Recurso Premium.",
+              );
+            if (!mealVision || !mealPhotoStorage)
+              throw new AppError(
+                503,
+                "NUTRITION_VISION_UNAVAILABLE",
+                "Leitura por foto não configurada.",
+              );
+            const analysis = await retryMealPhoto(
+              db,
+              auth.userId,
+              params.id,
+              body.corrections,
+              body.note,
+            );
+            set.status = 202;
+            return analysis;
+          },
+          {
+            params: t.Object({ id: uuid }),
+            body: t.Object({
+              note: t.Optional(t.String({ maxLength: 200 })),
+              corrections: t.Array(
+                t.Object({
+                  foodId: t.String({ minLength: 1, maxLength: 40 }),
+                  hint: t.String({ minLength: 1, maxLength: 80 }),
+                }),
+                { minItems: 1, maxItems: 8 },
+              ),
+            }),
+          },
         )
         .post(
           "/nutrition/meal-photos/analyze",

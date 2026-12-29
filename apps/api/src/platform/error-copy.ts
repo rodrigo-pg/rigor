@@ -239,6 +239,10 @@ const translations = {
     "You've reached today's analysis limit. Log the meal manually or try again tomorrow.",
     "Alcanzaste el límite de análisis de hoy. Registra la comida manualmente o inténtalo mañana.",
   ],
+  NUTRITION_PHOTO_CORRECTION_REQUIRED: [
+    "Say what the wrong food is.",
+    "Di qué es el alimento equivocado.",
+  ],
   NUTRITION_PHOTO_NOT_FOUND: [
     "Meal photo not found.",
     "No se encontró la foto de la comida.",

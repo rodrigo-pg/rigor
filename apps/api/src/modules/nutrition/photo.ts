@@ -10,23 +10,26 @@ import { prompts } from "../../platform/prompts";
 import { lockUser, recordConsent } from "../identity";
 import { tacoFoods } from "./foods";
 
+/** A recognized item the person flagged as wrong, with what it really is. */
+export type MealCorrection = { name: string; hint: string };
 export type MealVision = (
   jpeg: string,
   note?: string,
+  corrections?: MealCorrection[],
 ) => Promise<{ foodId: string; grams: number; confidence: number }[]>;
-/** The person's optional description: one line, at most 200 characters. */
-export function mealNote(value?: string) {
+/** The person's optional description: one line, at most `max` characters. */
+export function mealNote(value?: string, max = 200) {
   // \s also covers line breaks and tabs; other control characters go too.
   const text = [...(value ?? "")]
     .map((char) => ((char.codePointAt(0) ?? 32) < 32 ? " " : char))
     .join("")
     .replace(/\s+/g, " ")
     .trim()
-    .slice(0, 200);
+    .slice(0, max);
   return text || undefined;
 }
 export function openAiMealVision(key: string, model: string): MealVision {
-  return async (jpeg, note) => {
+  return async (jpeg, note, corrections = []) => {
     const foods = await tacoFoods();
     const response = await fetch("https://api.openai.com/v1/responses", {
       method: "POST",
@@ -53,13 +56,27 @@ export function openAiMealVision(key: string, model: string): MealVision {
               {
                 type: "input_image",
                 image_url: `data:image/jpeg;base64,${jpeg}`,
-                detail: "low",
+                // High detail: small foods and preparations were being missed.
+                detail: "high",
               },
               ...(note
                 ? [
                     {
                       type: "input_text",
                       text: `Descrição da pessoa: ${JSON.stringify(note)}`,
+                    },
+                  ]
+                : []),
+              ...(corrections.length
+                ? [
+                    {
+                      type: "input_text",
+                      text: `Correções da análise anterior: ${corrections
+                        .map(
+                          ({ name, hint }) =>
+                            `${JSON.stringify(name)} estava errado; a pessoa diz: ${JSON.stringify(hint)}`,
+                        )
+                        .join("; ")}`,
                     },
                   ]
                 : []),
@@ -138,6 +155,7 @@ export async function analyzeMealPhoto(
   model = "unreported",
   recordGrant = true,
   note?: string,
+  corrections: MealCorrection[] = [],
 ) {
   if (!vision) throw visionUnavailable();
   validateMealPhoto(jpeg);
@@ -154,7 +172,9 @@ export async function analyzeMealPhoto(
     if (recordGrant) await recordConsent(tx, userId, "ai_processing", true);
     return reserved;
   });
-  return trackAiCall(db, id, () => recognizeMeal(jpeg, vision, mealNote(note)));
+  return trackAiCall(db, id, () =>
+    recognizeMeal(jpeg, vision, mealNote(note), corrections),
+  );
 }
 function visionUnavailable() {
   return new AppError(
@@ -179,10 +199,15 @@ function validateMealPhoto(jpeg: string) {
       "Envie uma foto JPEG válida.",
     );
 }
-async function recognizeMeal(jpeg: string, vision: MealVision, note?: string) {
+async function recognizeMeal(
+  jpeg: string,
+  vision: MealVision,
+  note?: string,
+  corrections: MealCorrection[] = [],
+) {
   try {
     const [result, foods] = await Promise.all([
-      vision(jpeg, note),
+      vision(jpeg, note, corrections),
       tacoFoods(),
     ]);
     const seen = new Set<string>();

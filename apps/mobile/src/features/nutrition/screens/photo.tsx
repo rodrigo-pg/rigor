@@ -10,12 +10,14 @@ import { router, useIsFocused } from "expo-router";
 import {
   Camera as CameraIcon,
   Images,
+  MessageSquareWarning,
   Minus,
   Plus,
   Replace,
   ScanLine,
   ShieldCheck,
   Trash2,
+  WandSparkles,
   X,
 } from "lucide-react-native";
 import { useEffect, useRef, useState } from "react";
@@ -75,6 +77,10 @@ export function MealPhoto() {
   const [rows, setRows] = useState<Row[]>([]);
   const [editing, setEditing] = useState<string>();
   const [note, setNote] = useState("");
+  // Hints for wrong items ("é batata-doce"), sent back with the same photo.
+  const [fixes, setFixes] = useState<Record<string, string>>({});
+  const [flagging, setFlagging] = useState<string>();
+  const photoId = useRef<string>(null);
   const [cameraError, setCameraError] = useState("");
   const data = useNutrition();
   const cache = useQueryClient();
@@ -96,6 +102,67 @@ export function MealPhoto() {
   const colors = useColors();
   const pending = useRef<AbortController>(null);
   useEffect(() => () => pending.current?.abort(), []);
+  const poll = async (id: string, signal: AbortSignal) => {
+    const photos = api.v1.nutrition["meal-photos"];
+    for (let step = 0; step < 30 && !signal.aborted; step++) {
+      const result = await photos({ id }).get({ fetch: { signal } });
+      if (
+        result.error ||
+        !result.data ||
+        !("status" in result.data) ||
+        result.data.status === "failed"
+      )
+        throw new Error();
+      if (result.data.status === "ready") {
+        const items = result.data.result?.items ?? [];
+        track("meal_photo_analyzed", { items: items.length });
+        return items;
+      }
+      await new Promise((resolve) => setTimeout(resolve, 2000));
+    }
+    throw new Error();
+  };
+  const toRows = (items: Awaited<ReturnType<typeof poll>>): Row[] =>
+    items
+      .map((item) => ({
+        key: item.foodId,
+        foodId: item.foodId,
+        name: item.name,
+        grams: Math.round(item.grams),
+        per100: item.macros,
+        confidence: item.confidence,
+      }))
+      // Heaviest first: what weighs most on the plate leads the list.
+      .sort((a, b) => b.per100.kcal * b.grams - a.per100.kcal * a.grams);
+  /** Same photo again, with the hints for the items marked as wrong. */
+  const retry = useMutation({
+    mutationFn: async () => {
+      const id = photoId.current;
+      if (!id) throw new Error();
+      pending.current?.abort();
+      const controller = new AbortController();
+      pending.current = controller;
+      const corrections = rows.flatMap((item) => {
+        const hint = fixes[item.key]?.trim();
+        return hint && item.confidence !== null
+          ? [{ foodId: item.foodId, hint: hint.slice(0, 80) }]
+          : [];
+      });
+      const description = note.trim();
+      const queued = await api.v1.nutrition["meal-photos"]({ id }).retry.post(
+        { corrections, ...(description ? { note: description } : {}) },
+        { fetch: { signal: controller.signal } },
+      );
+      if (queued.error || queued.status !== 202) throw new Error();
+      return poll(id, controller.signal);
+    },
+    onSuccess: (items) => {
+      setRows(toRows(items));
+      setFixes({});
+      setFlagging(undefined);
+      setEditing(undefined);
+    },
+  });
   const analyze = useMutation({
     mutationFn: async () => {
       if (!image) throw new Error();
@@ -147,46 +214,22 @@ export function MealPhoto() {
         { fetch: { signal } },
       );
       if (queued.error || queued.status !== 202) throw new Error();
+      photoId.current = id;
       // The API recorded the ai_processing consent with this request.
       if (!allowed) void cache.invalidateQueries({ queryKey: ["consents"] });
-      for (let step = 0; step < 30 && !signal.aborted; step++) {
-        const result = await photos({ id }).get({ fetch: { signal } });
-        if (
-          result.error ||
-          !result.data ||
-          !("status" in result.data) ||
-          result.data.status === "failed"
-        )
-          throw new Error();
-        if (result.data.status === "ready") {
-          const items = result.data.result?.items ?? [];
-          track("meal_photo_analyzed", { items: items.length });
-          return items;
-        }
-        await new Promise((resolve) => setTimeout(resolve, 2000));
-      }
-      throw new Error();
+      return poll(id, signal);
     },
-    onSuccess: (items) =>
-      setRows(
-        items
-          .map((item) => ({
-            key: item.foodId,
-            foodId: item.foodId,
-            name: item.name,
-            grams: Math.round(item.grams),
-            per100: item.macros,
-            confidence: item.confidence,
-          }))
-          // Heaviest first: what weighs most on the plate leads the list.
-          .sort((a, b) => b.per100.kcal * b.grams - a.per100.kcal * a.grams),
-      ),
+    onSuccess: (items) => setRows(toRows(items)),
   });
   const select = (item: { uri: string; width: number; height: number }) => {
     setImage(item);
     setOpen(false);
     setRows([]);
     setEditing(undefined);
+    setFixes({});
+    setFlagging(undefined);
+    photoId.current = null;
+    retry.reset();
     setCameraError("");
     analyze.reset();
   };
@@ -336,7 +379,9 @@ export function MealPhoto() {
         ) : items.length ? (
           <Button
             label={copy.foodDiary.save}
-            disabled={data.add.isPending || totals.kcal > 5000}
+            disabled={
+              data.add.isPending || retry.isPending || totals.kcal > 5000
+            }
             onPress={() =>
               data.add.mutate(
                 {
@@ -451,6 +496,22 @@ export function MealPhoto() {
                         })}
                       </Text>
                     </View>
+                    {item.confidence !== null && (
+                      <IconAction
+                        label={format(t.flag, { food: item.name })}
+                        icon={MessageSquareWarning}
+                        tone={
+                          flagging === item.key || fixes[item.key]?.trim()
+                            ? "accent"
+                            : "muted"
+                        }
+                        onPress={() =>
+                          setFlagging(
+                            flagging === item.key ? undefined : item.key,
+                          )
+                        }
+                      />
+                    )}
                     <IconAction
                       label={format(t.swap, { food: item.name })}
                       icon={Replace}
@@ -500,6 +561,18 @@ export function MealPhoto() {
                       }
                     />
                   </View>
+                  {flagging === item.key && (
+                    <Field
+                      label={t.fixLabel}
+                      placeholder={t.fixPlaceholder}
+                      value={fixes[item.key] ?? ""}
+                      onChangeText={(hint) =>
+                        setFixes({ ...fixes, [item.key]: hint })
+                      }
+                      maxLength={80}
+                      autoFocus
+                    />
+                  )}
                   {editing === item.key && (
                     <FoodPicker
                       onPick={(food) => {
@@ -510,6 +583,19 @@ export function MealPhoto() {
                   )}
                 </Card>
               ))}
+              {Object.values(fixes).some((hint) => hint.trim()) && (
+                <Button
+                  label={retry.isPending ? t.reanalyzing : t.reanalyze}
+                  icon={WandSparkles}
+                  disabled={retry.isPending}
+                  onPress={() => retry.mutate()}
+                />
+              )}
+              {retry.isError && (
+                <Text accessibilityRole="alert" tone="warning">
+                  {t.analysisFailed}
+                </Text>
+              )}
               {editing === "add" ? (
                 <Card>
                   <View style={row}>

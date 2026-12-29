@@ -2880,9 +2880,15 @@ describe.skipIf(!url)("Postgres: onboarding and sync", () => {
     };
     let calls = 0;
     const notes: (string | undefined)[] = [];
-    const vision = async (_jpeg: string, note?: string) => {
+    const fixed: unknown[] = [];
+    const vision = async (
+      _jpeg: string,
+      note?: string,
+      corrections: { name: string; hint: string }[] = [],
+    ) => {
       calls++;
-      notes.push(note);
+      if (corrections.length) fixed.push(corrections);
+      else notes.push(note);
       return [{ foodId: "taco-3", grams: 100, confidence: 0.8 }];
     };
     const call = browser(
@@ -2961,6 +2967,31 @@ describe.skipIf(!url)("Postgres: onboarding and sync", () => {
     expect(calls).toBe(1);
     // The description reaches the model cleaned up, and is not stored.
     expect(notes).toEqual(["arroz integral e frango grelhado"]);
+    // Retry with a correction: same photo, the model gets the TACO name and hint.
+    const retry = `${base}/${id}/retry`;
+    const fix = {
+      corrections: [{ foodId: "taco-3", hint: " batata-doce\n " }],
+    };
+    expect((await call(retry, other, fix)).status).toBe(404);
+    expect(
+      (
+        await call(retry, owner, {
+          corrections: [{ foodId: "taco-3", hint: " " }],
+        })
+      ).status,
+    ).toBe(422);
+    expect((await call(retry, owner, fix)).status).toBe(202);
+    expect(await (await call(`${base}/${id}`, owner)).json()).toMatchObject({
+      status: "processing",
+    });
+    while (await runJob(db, handlers, new Date(Date.now() + 1000))) {}
+    expect(calls).toBe(2);
+    expect(fixed).toEqual([
+      [{ name: "Arroz, tipo 1, cozido", hint: "batata-doce" }],
+    ]);
+    expect(await (await call(`${base}/${id}`, owner)).json()).toMatchObject({
+      status: "ready",
+    });
     expect(
       JSON.stringify(await (await call(`${base}/${id}`, owner)).json()),
     ).not.toContain("arroz integral");

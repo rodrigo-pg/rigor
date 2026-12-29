@@ -23,6 +23,7 @@ export {
   mealPhotoJobs,
   queueMealPhoto,
   reserveMealPhoto,
+  retryMealPhoto,
   scheduleMealPhotoDeletion,
 } from "./meal-photo-jobs";
 export { getMealPlan, saveMealPlan, suggestMealPlan } from "./meal-plan";

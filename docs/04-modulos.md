@@ -202,6 +202,7 @@ Por que essa divisão:
 | POST | `/v1/nutrition/planned-meals/:id/swap` | Gera alternativa equivalente |
 | GET | `/v1/nutrition/foods?q=` / `/v1/nutrition/foods/barcode/:ean` | Busca e código de barras |
 | POST | `/v1/nutrition/meal-photos/upload-url` | Reserva para perfil de alimentação ativo e Premium; devolve `id`, `storagePath` e `uploadUrl` para PUT de JPEG no bucket privado |
+| POST | `/v1/nutrition/meal-photos/:id/retry` | `corrections: [{ foodId, hint }]` (1–8, dica até 80 caracteres), `note?` → 202; reanalisa a mesma foto pronta com as correções; 404 para foto de outra pessoa, em upload ou vencida; 422 se as dicas vierem vazias |
 | POST | `/v1/nutrition/meal-photos/analyze` | `storagePath`, `mealSlot`, `note?` (descrição opcional, até 200 caracteres, não gravada), `consent: 'v1'` → 202; aceita `jpeg` base64 síncrono temporariamente para instalações antigas; o app atual usa upload assinado e consulta de estado |
 | GET | `/v1/nutrition/meal-photos/:analysisId` | Estado `processing`, `ready` ou `failed` e resultado disponível só ao proprietário |
 | POST | `/v1/nutrition/meal-logs` | Salva refeição (itens confirmados/ajustados) |
