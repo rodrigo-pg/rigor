@@ -15,7 +15,6 @@ import {
   Icon,
   IconAction,
   Label,
-  Note,
   ProgressBar,
   row,
   Text,
@@ -172,7 +171,6 @@ export function WaterCard() {
           {error}
         </Text>
       ) : null}
-      <Note>{w.targetHint}</Note>
     </Card>
   );
 }

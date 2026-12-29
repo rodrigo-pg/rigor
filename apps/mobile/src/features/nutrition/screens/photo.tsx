@@ -10,10 +10,9 @@ import { router, useIsFocused } from "expo-router";
 import {
   Camera as CameraIcon,
   Images,
-  MessageSquareWarning,
   Minus,
+  Pencil,
   Plus,
-  Replace,
   ScanLine,
   ShieldCheck,
   Trash2,
@@ -39,6 +38,7 @@ import {
   Label,
   Note,
   NumberWithUnit,
+  PillButton,
   row,
   Screen,
   Text,
@@ -289,6 +289,9 @@ export function MealPhoto() {
   });
   const totals = sumMeals(estimates);
   const items = estimates.filter((item) => item.grams > 0);
+  const hasFixes = rows.some(
+    (item) => item.confidence !== null && Boolean(fixes[item.key]?.trim()),
+  );
   const back = () =>
     router.canGoBack() ? router.back() : router.replace("/alimentacao");
   const openCamera = async () => {
@@ -377,25 +380,43 @@ export function MealPhoto() {
             onPress={() => analyze.mutate()}
           />
         ) : items.length ? (
-          <Button
-            label={copy.foodDiary.save}
-            disabled={
-              data.add.isPending || retry.isPending || totals.kcal > 5000
-            }
-            onPress={() =>
-              data.add.mutate(
-                {
-                  ...totals,
-                  slot,
-                  title: items
-                    .map((item) => item.name)
-                    .join(", ")
-                    .slice(0, 100),
-                },
-                { onSuccess: () => router.replace("/alimentacao") },
-              )
-            }
-          />
+          // With correction hints, re-analyzing is the main action, next to Save.
+          <View style={{ ...row, gap: 10 }}>
+            {hasFixes && (
+              <View style={fill}>
+                <Button
+                  label={retry.isPending ? t.reanalyzing : t.reanalyzeShort}
+                  icon={WandSparkles}
+                  style={{ minHeight: 56 }}
+                  disabled={retry.isPending}
+                  onPress={() => retry.mutate()}
+                />
+              </View>
+            )}
+            <View style={fill}>
+              <Button
+                label={hasFixes ? t.saveShort : copy.foodDiary.save}
+                variant={hasFixes ? "outline" : "primary"}
+                style={{ minHeight: 56 }}
+                disabled={
+                  data.add.isPending || retry.isPending || totals.kcal > 5000
+                }
+                onPress={() =>
+                  data.add.mutate(
+                    {
+                      ...totals,
+                      slot,
+                      title: items
+                        .map((item) => item.name)
+                        .join(", ")
+                        .slice(0, 100),
+                    },
+                    { onSuccess: () => router.replace("/alimentacao") },
+                  )
+                }
+              />
+            </View>
+          </View>
         ) : undefined
       }
     >
@@ -496,30 +517,6 @@ export function MealPhoto() {
                         })}
                       </Text>
                     </View>
-                    {item.confidence !== null && (
-                      <IconAction
-                        label={format(t.flag, { food: item.name })}
-                        icon={MessageSquareWarning}
-                        tone={
-                          flagging === item.key || fixes[item.key]?.trim()
-                            ? "accent"
-                            : "muted"
-                        }
-                        onPress={() =>
-                          setFlagging(
-                            flagging === item.key ? undefined : item.key,
-                          )
-                        }
-                      />
-                    )}
-                    <IconAction
-                      label={format(t.swap, { food: item.name })}
-                      icon={Replace}
-                      tone={editing === item.key ? "accent" : "muted"}
-                      onPress={() =>
-                        setEditing(editing === item.key ? undefined : item.key)
-                      }
-                    />
                     <IconAction
                       label={format(t.removeFood, { food: item.name })}
                       icon={Trash2}
@@ -561,6 +558,38 @@ export function MealPhoto() {
                       }
                     />
                   </View>
+                  {/* Labeled actions: fix it yourself, or tell the Rigor and
+                      analyze again. */}
+                  <View style={{ ...row, gap: 8, flexWrap: "wrap" }}>
+                    <PillButton
+                      label={t.edit}
+                      icon={Pencil}
+                      accessibilityLabel={format(t.swap, { food: item.name })}
+                      tone={editing === item.key ? "accent" : "text"}
+                      onPress={() => {
+                        setFlagging(undefined);
+                        setEditing(editing === item.key ? undefined : item.key);
+                      }}
+                    />
+                    {item.confidence !== null && (
+                      <PillButton
+                        label={t.askFix}
+                        icon={WandSparkles}
+                        accessibilityLabel={format(t.flag, { food: item.name })}
+                        tone={
+                          flagging === item.key || fixes[item.key]?.trim()
+                            ? "accent"
+                            : "text"
+                        }
+                        onPress={() => {
+                          setEditing(undefined);
+                          setFlagging(
+                            flagging === item.key ? undefined : item.key,
+                          );
+                        }}
+                      />
+                    )}
+                  </View>
                   {flagging === item.key && (
                     <Field
                       label={t.fixLabel}
@@ -583,14 +612,6 @@ export function MealPhoto() {
                   )}
                 </Card>
               ))}
-              {Object.values(fixes).some((hint) => hint.trim()) && (
-                <Button
-                  label={retry.isPending ? t.reanalyzing : t.reanalyze}
-                  icon={WandSparkles}
-                  disabled={retry.isPending}
-                  onPress={() => retry.mutate()}
-                />
-              )}
               {retry.isError && (
                 <Text accessibilityRole="alert" tone="warning">
                   {t.analysisFailed}

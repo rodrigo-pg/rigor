@@ -13,7 +13,6 @@ import {
   fill,
   Icon,
   Label,
-  Note,
   row,
   Text,
   useColors,
