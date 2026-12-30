@@ -540,14 +540,8 @@ export function Wizard({ step }: { step: Step }) {
   return (
     <Screen
       header={
-        <Header
-          back={back}
-          right={
-            <Text size={12} tone="muted">
-              {index + 1}/{steps.length}
-            </Text>
-          }
-        >
+        <Header back={back}>
+          {/* Progress bar only; the step count stays for VoiceOver. */}
           <ProgressSegments step={index + 1} total={steps.length} />
         </Header>
       }
