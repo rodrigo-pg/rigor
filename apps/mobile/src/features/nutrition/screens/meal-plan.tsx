@@ -12,6 +12,7 @@ import {
   Card,
   Chip,
   Display,
+  ErrorState,
   fill,
   Header,
   IconButton,
@@ -295,10 +296,11 @@ export function Shopping() {
         </Text>
       )}
       {query.isError ? (
-        <>
-          <Text tone="warning">{t.loadFailed}</Text>
-          <Button label={copy.retry} onPress={() => void query.refetch()} />
-        </>
+        <ErrorState
+          message={t.loadFailed}
+          retry={copy.retry}
+          onRetry={() => void query.refetch()}
+        />
       ) : query.isFetching && !query.data ? (
         <Loading label={t.loading} block />
       ) : items.length ? (

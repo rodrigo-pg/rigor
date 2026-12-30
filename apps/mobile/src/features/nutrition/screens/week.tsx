@@ -9,6 +9,7 @@ import {
   Button,
   Card,
   Display,
+  ErrorState,
   fill,
   Header,
   Icon,
@@ -93,12 +94,11 @@ export function Week() {
       }
     >
       {query.isError ? (
-        <>
-          <Text tone="warning" accessibilityRole="alert">
-            {t.loadFailed}
-          </Text>
-          <Button label={copy.retry} onPress={() => void query.refetch()} />
-        </>
+        <ErrorState
+          message={t.loadFailed}
+          retry={copy.retry}
+          onRetry={() => void query.refetch()}
+        />
       ) : review ? (
         <>
           <Label tone="accent">

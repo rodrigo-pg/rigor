@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { api } from "../../../lib/api";
 import { copy } from "../../../lib/i18n";
-import { Button, Card, Label, Loading, Text } from "../../../ui";
+import { Button, Card, ErrorState, Label, Loading, Text } from "../../../ui";
 
 const s = copy.settings;
 const labels = s.purposes;
@@ -38,10 +38,10 @@ export function Consents() {
       {query.isPending ? (
         <Loading label={s.loading} block />
       ) : query.isError ? (
-        <Button
-          variant="outline"
-          label={s.retry}
-          onPress={() => void query.refetch()}
+        <ErrorState
+          message={copy.loadError}
+          retry={copy.retry}
+          onRetry={() => void query.refetch()}
         />
       ) : (
         query.data.map((item) => {

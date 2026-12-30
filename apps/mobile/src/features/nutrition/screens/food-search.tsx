@@ -9,6 +9,7 @@ import { backendEnabled } from "../../../lib/supabase";
 import {
   Button,
   Card,
+  ErrorState,
   Field,
   fill,
   Icon,
@@ -69,7 +70,14 @@ export function FoodPicker({
         onChangeText={setText}
       />
       {query.isFetching && <Text tone="muted">{t.searching}</Text>}
-      {query.isError && <Text tone="warning">{t.searchFailed}</Text>}
+      {query.isError && (
+        <ErrorState
+          compact
+          message={t.searchFailed}
+          retry={copy.retry}
+          onRetry={() => void query.refetch()}
+        />
+      )}
       {query.data?.length === 0 && <Text tone="muted">{t.noResults}</Text>}
       {/* Results as rows: name, then energy per 100 g. */}
       {query.data?.map((food) => (

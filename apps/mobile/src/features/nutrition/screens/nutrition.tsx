@@ -36,6 +36,7 @@ import {
   Card,
   Chip,
   Display,
+  ErrorState,
   fill,
   Header,
   Icon,
@@ -550,15 +551,11 @@ export function FoodToday() {
         {data.query.isFetching && !data.profile ? (
           <Loading label={t.loading} block />
         ) : data.query.isError ? (
-          <>
-            <Text accessibilityRole="alert">{t.loadFailed}</Text>
-            <Button
-              label={copy.retry}
-              onPress={() => {
-                void data.query.refetch();
-              }}
-            />
-          </>
+          <ErrorState
+            message={t.loadFailed}
+            retry={copy.retry}
+            onRetry={() => void data.query.refetch()}
+          />
         ) : !target ? (
           <>
             <WaterCard />

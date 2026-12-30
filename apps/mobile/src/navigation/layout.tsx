@@ -21,6 +21,7 @@ import { ActiveWorkoutBar } from "../features/workout/screens/controls";
 import { features } from "../lib/features";
 import { copy } from "../lib/i18n";
 import { Icon, Screen, Text, useColors } from "../ui";
+import { OfflineBanner } from "../ui/offline";
 import { Snackbar } from "../ui/snackbar";
 
 const query = new QueryClient({
@@ -80,6 +81,7 @@ export function Root() {
         />
       </Stack>
       <Snackbar />
+      <OfflineBanner />
     </QueryClientProvider>
   );
 }

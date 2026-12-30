@@ -23,6 +23,7 @@ import {
   Chip,
   Display,
   EmptyState,
+  ErrorState,
   Field,
   fill,
   Header,
@@ -274,10 +275,11 @@ export function Progress() {
           </Text>
         </View>
         {overview.query.isError ? (
-          <Button
-            label={t.retry}
-            variant="outline"
-            onPress={() => void overview.query.refetch()}
+          <ErrorState
+            compact
+            message={copy.loadError}
+            retry={copy.retry}
+            onRetry={() => void overview.query.refetch()}
           />
         ) : overview.query.isLoading ? (
           <Loading label={t.loading} />
@@ -483,10 +485,10 @@ export function Strength() {
         />
       )}
       {query.isError ? (
-        <Button
-          variant="outline"
-          label={t.retryRecords}
-          onPress={() => void query.refetch()}
+        <ErrorState
+          message={copy.loadError}
+          retry={copy.retry}
+          onRetry={() => void query.refetch()}
         />
       ) : query.isLoading ? (
         <Loading label={t.loadingRecords} />

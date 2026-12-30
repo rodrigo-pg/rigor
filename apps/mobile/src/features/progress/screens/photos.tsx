@@ -15,6 +15,7 @@ import {
   Button,
   Card,
   Chip,
+  ErrorState,
   fill,
   Header,
   Icon,
@@ -287,10 +288,10 @@ export function Photos() {
         </Card>
       )}
       {query.isError && (
-        <Button
-          label={t.retry}
-          variant="outline"
-          onPress={() => void query.refetch()}
+        <ErrorState
+          message={copy.loadError}
+          retry={copy.retry}
+          onRetry={() => void query.refetch()}
         />
       )}
       {error && (

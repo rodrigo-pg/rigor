@@ -652,6 +652,8 @@ export const ptBR = {
   login: "Já tenho conta",
   retry: "Tentar de novo",
   undo: "Desfazer",
+  loadError: "Não deu para carregar agora.",
+  offline: "Sem conexão · seus registros ficam salvos no aparelho",
   crash: {
     title: "Algo deu errado",
     body: "Essa tela teve um problema. Seus dados estão salvos.",
@@ -2425,6 +2427,8 @@ export const en: Copy = {
   login: "I already have an account",
   retry: "Try again",
   undo: "Undo",
+  loadError: "Couldn't load right now.",
+  offline: "Offline · your logs stay on this device",
   crash: {
     title: "Something went wrong",
     body: "This screen hit a problem. Your data is safe.",
@@ -4155,6 +4159,8 @@ export const es: Copy = {
   login: "Ya tengo cuenta",
   retry: "Intentar de nuevo",
   undo: "Deshacer",
+  loadError: "No se pudo cargar ahora.",
+  offline: "Sin conexión · tus registros quedan en el dispositivo",
   crash: {
     title: "Algo salió mal",
     body: "Esta pantalla tuvo un problema. Tus datos están guardados.",

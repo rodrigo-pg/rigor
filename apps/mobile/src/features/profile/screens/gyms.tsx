@@ -13,6 +13,7 @@ import {
   Chip,
   Display,
   EmptyState,
+  ErrorState,
   Field,
   Header,
   Label,
@@ -85,10 +86,10 @@ export function Gyms() {
       {query.isFetching && !items.length ? (
         <Loading label={t.loading} />
       ) : query.isError ? (
-        <Button
-          label={t.retry}
-          variant="outline"
-          onPress={() => void query.refetch()}
+        <ErrorState
+          message={copy.loadError}
+          retry={copy.retry}
+          onRetry={() => void query.refetch()}
         />
       ) : items.length ? (
         items.map((item) => (

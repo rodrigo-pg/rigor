@@ -5,6 +5,7 @@ import {
   Check,
   ChevronDown,
   ChevronRight,
+  CloudOff,
   Info,
   type LucideIcon,
   Plus,
@@ -1746,6 +1747,62 @@ export function EmptyState({
           <Button label={action} variant="outline" onPress={onAction} />
         </View>
       ) : null}
+    </View>
+  );
+}
+
+/**
+ * Something failed to load: one look everywhere (icon, message and
+ * "Tentar de novo"). `compact` fits inside a card.
+ */
+export function ErrorState({
+  message,
+  retry,
+  onRetry,
+  compact = false,
+}: {
+  message: string;
+  retry: string;
+  onRetry: () => void;
+  compact?: boolean;
+}) {
+  const c = useColors();
+  return (
+    <View
+      accessibilityRole="alert"
+      style={{
+        alignItems: compact ? "stretch" : "center",
+        gap: compact ? 8 : 10,
+        paddingVertical: compact ? 4 : 20,
+      }}
+    >
+      <View
+        style={{
+          flexDirection: compact ? "row" : "column",
+          alignItems: "center",
+          gap: 10,
+        }}
+      >
+        <View
+          style={{
+            width: compact ? 32 : 56,
+            height: compact ? 32 : 56,
+            borderRadius: compact ? 16 : 28,
+            backgroundColor: c.raised,
+            alignItems: "center",
+            justifyContent: "center",
+          }}
+        >
+          <Icon glyph={CloudOff} tone="warning" size={compact ? 16 : 24} />
+        </View>
+        <Text
+          size={compact ? 13 : 15}
+          style={compact ? { flex: 1 } : { textAlign: "center", maxWidth: 300 }}
+        >
+          {message}
+        </Text>
+      </View>
+      <Button label={retry} variant="outline" onPress={onRetry} />
     </View>
   );
 }

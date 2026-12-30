@@ -12,6 +12,7 @@ import {
   Button,
   Display,
   EmptyState,
+  ErrorState,
   fill,
   Icon,
   IconButton,
@@ -170,10 +171,11 @@ export function Recap() {
       ) : loading ? (
         <Loading label={t.loading} block />
       ) : query.isError ? (
-        <>
-          <Text tone="warning">{t.failed}</Text>
-          <Button label={t.retry} onPress={() => void query.refetch()} />
-        </>
+        <ErrorState
+          message={t.failed}
+          retry={copy.retry}
+          onRetry={() => void query.refetch()}
+        />
       ) : premium ? (
         <>
           <Display size={44}>{t.yours}</Display>
