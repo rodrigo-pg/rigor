@@ -7,11 +7,11 @@ import {
 } from "@rigor/domain/supplements";
 import { format } from "@rigor/i18n";
 import { randomUUID } from "expo-crypto";
-import * as Haptics from "expo-haptics";
 import { router, useLocalSearchParams } from "expo-router";
 import { Check, Pill, Settings2, Trash2 } from "lucide-react-native";
 import { useEffect, useRef, useState } from "react";
 import { Animated, Platform, Pressable, View } from "react-native";
+import { haptic } from "../../../lib/haptics";
 import { copy, locale } from "../../../lib/i18n";
 import {
   AddButton,
@@ -124,8 +124,12 @@ export function SupplementsCard() {
             accessibilityRole="checkbox"
             accessibilityState={{ checked: item.taken }}
             onPress={() => {
-              if (Platform.OS !== "web")
-                void Haptics.selectionAsync().catch(() => undefined);
+              // Checking the last one of the day: success; otherwise a tap.
+              const rest = items.filter(
+                (other) => other.id !== item.id && !other.taken,
+              );
+              if (!item.taken && !rest.length) haptic.success();
+              else haptic.tap();
               toggle.mutate({ id: item.id, taken: !item.taken });
             }}
             style={({ pressed }) => ({

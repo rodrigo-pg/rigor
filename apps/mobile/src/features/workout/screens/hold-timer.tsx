@@ -1,8 +1,8 @@
 import { useAudioPlayer } from "expo-audio";
-import * as Haptics from "expo-haptics";
 import { Play, Square } from "lucide-react-native";
 import { useEffect, useRef, useState } from "react";
-import { Platform, View } from "react-native";
+import { View } from "react-native";
+import { haptic } from "../../../lib/haptics";
 import { copy } from "../../../lib/i18n";
 import { Button, Display } from "../../../ui";
 
@@ -34,10 +34,7 @@ export function HoldTimer({
     if (!startedAt || held < target) return;
     setStartedAt(undefined);
     done.current(target);
-    if (Platform.OS !== "web")
-      void Haptics.notificationAsync(
-        Haptics.NotificationFeedbackType.Success,
-      ).catch(() => undefined);
+    haptic.success();
     try {
       beep.seekTo(0);
       beep.play();

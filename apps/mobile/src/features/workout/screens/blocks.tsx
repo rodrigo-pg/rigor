@@ -10,7 +10,6 @@ import { mobilityLibrary } from "@rigor/domain/mobility";
 import { exerciseName, exerciseStep, format } from "@rigor/i18n";
 import type { Block, Session } from "@rigor/shared-types";
 import { useAudioPlayer } from "expo-audio";
-import * as Haptics from "expo-haptics";
 import {
   Check,
   Dumbbell,
@@ -21,7 +20,8 @@ import {
   Timer,
 } from "lucide-react-native";
 import { type ReactNode, useEffect, useRef, useState } from "react";
-import { Platform, Pressable, View } from "react-native";
+import { Pressable, View } from "react-native";
+import { haptic } from "../../../lib/haptics";
 import { copy, locale } from "../../../lib/i18n";
 import {
   Button,
@@ -278,10 +278,7 @@ export function BlockStep({
         (goal && !cue.current.goal));
     cue.current = { index: at.index, goal };
     if (!changed) return;
-    if (Platform.OS !== "web")
-      void Haptics.notificationAsync(
-        Haptics.NotificationFeedbackType.Success,
-      ).catch(() => undefined);
+    haptic.success();
     try {
       beep.seekTo(0);
       beep.play();

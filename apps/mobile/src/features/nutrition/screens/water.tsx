@@ -1,9 +1,9 @@
 import { waterLogLimits } from "@rigor/domain/water";
 import { format } from "@rigor/i18n";
-import * as Haptics from "expo-haptics";
 import { BellOff, BellRing, Droplet, Undo2 } from "lucide-react-native";
 import { useState } from "react";
-import { Platform, View } from "react-native";
+import { View } from "react-native";
+import { haptic } from "../../../lib/haptics";
 import { copy, locale } from "../../../lib/i18n";
 import { backendEnabled } from "../../../lib/supabase";
 import {
@@ -42,10 +42,15 @@ export function WaterCard() {
     }
     setError("");
     setPending(ml);
+    const before = water.totalMl;
     water.add.mutate(ml, {
       onSuccess: () => {
         setOther(undefined);
         setPending(undefined);
+        // Goal crossed now: a success buzz; otherwise a light tap.
+        if (before < water.target && before + ml >= water.target)
+          haptic.success();
+        else haptic.tap();
       },
       onError: (cause) => {
         if (!(cause instanceof WaterConsentRequired)) {
@@ -87,8 +92,7 @@ export function WaterCard() {
                 }))
               )
                 return;
-              if (Platform.OS !== "web")
-                void Haptics.selectionAsync().catch(() => undefined);
+              haptic.tap();
               water.reminder.mutate(!water.reminderOn);
             }}
           />

@@ -22,7 +22,6 @@ import type {
   Session,
 } from "@rigor/shared-types";
 import { placeKinds, regions } from "@rigor/shared-types";
-import * as Haptics from "expo-haptics";
 import { useKeepAwake } from "expo-keep-awake";
 import { router, useLocalSearchParams } from "expo-router";
 import {
@@ -38,13 +37,15 @@ import {
   Target,
   X,
 } from "lucide-react-native";
-import { useEffect, useState } from "react";
-import { Platform, Pressable, View } from "react-native";
+import { useEffect, useRef, useState } from "react";
+import { Animated, Platform, Pressable, View } from "react-native";
 import { features } from "../../../lib/features";
+import { haptic } from "../../../lib/haptics";
 import { copy, locale } from "../../../lib/i18n";
 import {
   Button,
   Card,
+  Celebration,
   Chip,
   Display,
   Field,
@@ -821,8 +822,7 @@ export function Series() {
         },
         !lastSet ? Date.now() + item.restSec * 1000 : undefined,
       );
-      if (Platform.OS !== "web")
-        void Haptics.selectionAsync().catch(() => undefined);
+      haptic.step();
       go(session.id, lastSet ? "esforco" : "descanso");
     } catch (err) {
       setError(err instanceof Error ? err.message : e.notLogged);
@@ -1148,6 +1148,15 @@ export function Rest() {
   const { session, restUntil } = active;
   const item = nextExercise(session);
   const remaining = Math.max(0, Math.ceil(((restUntil ?? now) - now) / 1000));
+  // Rest over while the screen is open: one success buzz.
+  const buzzed = useRef(false);
+  useEffect(() => {
+    if (remaining > 0) buzzed.current = false;
+    else if (restUntil && !buzzed.current) {
+      buzzed.current = true;
+      haptic.success();
+    }
+  }, [remaining, restUntil]);
   const change = (seconds: number) =>
     workouts.setState({
       active: {
@@ -1303,7 +1312,10 @@ export function EffortScreen() {
           selected={effort === id}
           title={f.efforts[i] ?? id}
           description={f.effortDetails[i]}
-          onPress={() => set(id)}
+          onPress={() => {
+            haptic.tap();
+            set(id);
+          }}
         />
       ))}
       {preview && (
@@ -1402,6 +1414,35 @@ export function Swap() {
     </Screen>
   );
 }
+/** Big green check that springs in, with a success buzz (once per workout). */
+function DoneBadge({ sessionId }: { sessionId: string }) {
+  const c = useColors();
+  const scale = useRef(new Animated.Value(0.4)).current;
+  useEffect(() => {
+    haptic.success();
+    Animated.spring(scale, {
+      toValue: 1,
+      friction: 5,
+      tension: 120,
+      useNativeDriver: Platform.OS !== "web",
+    }).start();
+  }, [scale, sessionId]);
+  return (
+    <Animated.View
+      style={{
+        width: 64,
+        height: 64,
+        borderRadius: 32,
+        backgroundColor: c.success,
+        alignItems: "center",
+        justifyContent: "center",
+        transform: [{ scale }],
+      }}
+    >
+      <Icon glyph={Check} tone="onPrimary" size={34} />
+    </Animated.View>
+  );
+}
 export function Summary() {
   const active = useActive();
   const history = workouts((s) => s.history);
@@ -1419,198 +1460,208 @@ export function Summary() {
       params: { sessionId: session.id },
     });
   return (
-    <Screen
-      header={<Header back={() => router.replace("/hoje")} />}
-      footer={
-        <>
-          <Button label={f.share} onPress={share} />
-          <Button
-            label={f.done}
-            variant="outline"
-            onPress={() => router.replace("/hoje")}
-          />
-        </>
-      }
-    >
-      <Label tone="success">
-        {format(f.completed, { label: session.day.label })}
-      </Label>
-      <Display>
-        {format(f.onTrack, { focus: contentText(locale, session.day.focus) })}
-      </Display>
-      <View style={{ ...row, alignItems: "stretch" }}>
-        {[
-          [
-            f.time,
-            String(
-              Math.max(
-                1,
-                Math.round(
-                  (Date.parse(session.completedAt ?? session.startedAt) -
-                    Date.parse(session.startedAt)) /
-                    60000,
+    <View style={fill}>
+      <Screen
+        header={<Header back={() => router.replace("/hoje")} />}
+        footer={
+          <>
+            <Button label={f.share} onPress={share} />
+            <Button
+              label={f.done}
+              variant="outline"
+              onPress={() => router.replace("/hoje")}
+            />
+          </>
+        }
+      >
+        <DoneBadge sessionId={session.id} />
+        <Label tone="success">
+          {format(f.completed, { label: session.day.label })}
+        </Label>
+        <Display>
+          {format(f.onTrack, { focus: contentText(locale, session.day.focus) })}
+        </Display>
+        <View style={{ ...row, alignItems: "stretch" }}>
+          {[
+            [
+              f.time,
+              String(
+                Math.max(
+                  1,
+                  Math.round(
+                    (Date.parse(session.completedAt ?? session.startedAt) -
+                      Date.parse(session.startedAt)) /
+                      60000,
+                  ),
                 ),
               ),
-            ),
-            "min",
-          ],
-          ...(session.entries.length || !cardio.minutes
-            ? [
-                [f.volume, kg(sessionVolume(session)), "kg"],
-                [f.sets, String(session.entries.length), ""],
-              ]
-            : [
-                [copy.hybrid.cardioStat, String(cardio.minutes), "min"],
-                [
-                  copy.hybrid.distanceStat,
-                  cardio.km ? kg(cardio.km) : "—",
-                  cardio.km ? "km" : "",
-                ],
-              ]),
-        ].map(([title, value, unit]) => (
-          <Card style={{ flex: 1, flexBasis: 0, gap: 2 }} key={title}>
-            <Text size={12} tone="muted" numberOfLines={1}>
-              {title}
-            </Text>
-            <Display
-              size={28}
-              numberOfLines={1}
-              adjustsFontSizeToFit
-              minimumFontScale={0.6}
-            >
-              {value}
-            </Display>
-            <Text size={12} tone="muted">
-              {unit || " "}
-            </Text>
-          </Card>
-        ))}
-      </View>
-      <Card callout>
-        <Label tone="accent">{f.summary}</Label>
-        <Text>
-          {!session.entries.length
-            ? format(copy.hybrid.blocksBody, {
-                count: Object.keys(session.blockLogs ?? {}).length,
-              })
-            : format(f.summaryBody, {
-                sets: session.entries.length,
-                exercises: new Set(
-                  session.entries.map((entry) => entry.exerciseId),
-                ).size,
-              })}
-        </Text>
-        {!features.workoutSummary ? null : ai.query.data?.status === "ready" ? (
-          <>
-            <Label tone="accent">{f.aiSummary}</Label>
-            <Text weight="semibold">{ai.query.data.headline}</Text>
-            <Text>{ai.query.data.body}</Text>
-          </>
-        ) : (
-          ai.enabled &&
-          session.entries.length > 0 && (
+              "min",
+            ],
+            ...(session.entries.length || !cardio.minutes
+              ? [
+                  [f.volume, kg(sessionVolume(session)), "kg"],
+                  [f.sets, String(session.entries.length), ""],
+                ]
+              : [
+                  [copy.hybrid.cardioStat, String(cardio.minutes), "min"],
+                  [
+                    copy.hybrid.distanceStat,
+                    cardio.km ? kg(cardio.km) : "—",
+                    cardio.km ? "km" : "",
+                  ],
+                ]),
+          ].map(([title, value, unit]) => (
+            <Card style={{ flex: 1, flexBasis: 0, gap: 2 }} key={title}>
+              <Text size={12} tone="muted" numberOfLines={1}>
+                {title}
+              </Text>
+              <Display
+                size={28}
+                numberOfLines={1}
+                adjustsFontSizeToFit
+                minimumFontScale={0.6}
+              >
+                {value}
+              </Display>
+              <Text size={12} tone="muted">
+                {unit || " "}
+              </Text>
+            </Card>
+          ))}
+        </View>
+        <Card callout>
+          <Label tone="accent">{f.summary}</Label>
+          <Text>
+            {!session.entries.length
+              ? format(copy.hybrid.blocksBody, {
+                  count: Object.keys(session.blockLogs ?? {}).length,
+                })
+              : format(f.summaryBody, {
+                  sets: session.entries.length,
+                  exercises: new Set(
+                    session.entries.map((entry) => entry.exerciseId),
+                  ).size,
+                })}
+          </Text>
+          {!features.workoutSummary ? null : ai.query.data?.status ===
+            "ready" ? (
             <>
-              <Text tone="muted" size={12}>
-                {f.aiConsent}
-              </Text>
-              <Button
-                variant="outline"
-                label={
-                  ai.request.isPending || ai.query.data?.status === "processing"
-                    ? f.generating
-                    : f.generate
-                }
-                disabled={
-                  ai.request.isPending || ai.query.data?.status === "processing"
-                }
-                onPress={() => ai.request.mutate()}
-              />
-              {(ai.request.isError ||
-                ai.request.data?.status === "fallback") && (
-                <Text tone="muted" size={12}>
-                  {f.aiUnavailable}
-                </Text>
-              )}
+              <Label tone="accent">{f.aiSummary}</Label>
+              <Text weight="semibold">{ai.query.data.headline}</Text>
+              <Text>{ai.query.data.body}</Text>
             </>
-          )
-        )}
-        {Boolean(active.queue.length) && (
-          <Text tone="muted">{f.pendingSync}</Text>
-        )}
-      </Card>
-      {session.day.blocks?.map((block) => {
-        const log = session.blockLogs?.[block.id];
-        return log ? (
-          <Card key={block.id} style={row}>
-            <Text weight="semibold" style={fill}>
-              {blockTitle(block)}
-            </Text>
-            <Text size={12} tone="muted">
-              {format(copy.hybrid.logged, {
-                minutes: log.minutes,
-                rpe: log.rpe,
-              })}
-              {log.distanceKm ? ` · ${kg(log.distanceKm)} km` : ""}
-            </Text>
-          </Card>
-        ) : null;
-      })}
-      {sessionRecords(session, history).map((record) => (
-        <ListLink
-          key={record.exercise.id}
-          title={format(f.record, {
-            name: exerciseName(locale, record.exercise),
-          })}
-          subtitle={`${kg(record.entry.loadKg)} kg × ${record.entry.reps}`}
-          onPress={() =>
-            router.push({
-              pathname: "/treino/[sessionId]/recorde",
-              params: { sessionId: session.id, exerciseId: record.exercise.id },
-            })
-          }
-        />
-      ))}
-      {recordMetrics(session, history)
-        .filter((item) => item.metric !== "heaviest")
-        .map((item) => {
-          const exercise = session.day.exercises.find(
-            ({ exercise }) => exercise.id === item.exerciseId,
-          )?.exercise;
-          const title =
-            item.metric === "e1rm"
-              ? f.e1rm
-              : item.metric === "reps_at_load"
-                ? format(f.repsAt, { kg: kg(item.loadKg ?? 0) })
-                : f.exerciseVolume;
-          const unit = item.metric === "reps_at_load" ? "reps" : "kg";
-          return (
-            <View
-              key={`${item.exerciseId}:${item.metric}:${item.loadKg ?? 0}`}
-              style={row}
-            >
-              <Text style={fill}>
-                {exercise ? exerciseName(locale, exercise) : ""} · {title}
+          ) : (
+            ai.enabled &&
+            session.entries.length > 0 && (
+              <>
+                <Text tone="muted" size={12}>
+                  {f.aiConsent}
+                </Text>
+                <Button
+                  variant="outline"
+                  label={
+                    ai.request.isPending ||
+                    ai.query.data?.status === "processing"
+                      ? f.generating
+                      : f.generate
+                  }
+                  disabled={
+                    ai.request.isPending ||
+                    ai.query.data?.status === "processing"
+                  }
+                  onPress={() => ai.request.mutate()}
+                />
+                {(ai.request.isError ||
+                  ai.request.data?.status === "fallback") && (
+                  <Text tone="muted" size={12}>
+                    {f.aiUnavailable}
+                  </Text>
+                )}
+              </>
+            )
+          )}
+          {Boolean(active.queue.length) && (
+            <Text tone="muted">{f.pendingSync}</Text>
+          )}
+        </Card>
+        {session.day.blocks?.map((block) => {
+          const log = session.blockLogs?.[block.id];
+          return log ? (
+            <Card key={block.id} style={row}>
+              <Text weight="semibold" style={fill}>
+                {blockTitle(block)}
               </Text>
-              <Text tone="success">
-                {kg(item.value)} {unit}
+              <Text size={12} tone="muted">
+                {format(copy.hybrid.logged, {
+                  minutes: log.minutes,
+                  rpe: log.rpe,
+                })}
+                {log.distanceKm ? ` · ${kg(log.distanceKm)} km` : ""}
+              </Text>
+            </Card>
+          ) : null;
+        })}
+        {sessionRecords(session, history).map((record) => (
+          <ListLink
+            key={record.exercise.id}
+            title={format(f.record, {
+              name: exerciseName(locale, record.exercise),
+            })}
+            subtitle={`${kg(record.entry.loadKg)} kg × ${record.entry.reps}`}
+            onPress={() =>
+              router.push({
+                pathname: "/treino/[sessionId]/recorde",
+                params: {
+                  sessionId: session.id,
+                  exerciseId: record.exercise.id,
+                },
+              })
+            }
+          />
+        ))}
+        {recordMetrics(session, history)
+          .filter((item) => item.metric !== "heaviest")
+          .map((item) => {
+            const exercise = session.day.exercises.find(
+              ({ exercise }) => exercise.id === item.exerciseId,
+            )?.exercise;
+            const title =
+              item.metric === "e1rm"
+                ? f.e1rm
+                : item.metric === "reps_at_load"
+                  ? format(f.repsAt, { kg: kg(item.loadKg ?? 0) })
+                  : f.exerciseVolume;
+            const unit = item.metric === "reps_at_load" ? "reps" : "kg";
+            return (
+              <View
+                key={`${item.exerciseId}:${item.metric}:${item.loadKg ?? 0}`}
+                style={row}
+              >
+                <Text style={fill}>
+                  {exercise ? exerciseName(locale, exercise) : ""} · {title}
+                </Text>
+                <Text tone="success">
+                  {kg(item.value)} {unit}
+                </Text>
+              </View>
+            );
+          })}
+        {session.day.exercises.map(({ exercise }) => {
+          const entries = session.entries.filter(
+            (entry) => entry.exerciseId === exercise.id,
+          );
+          return entries.length ? (
+            <View key={exercise.id} style={row}>
+              <Text style={fill}>{exerciseName(locale, exercise)}</Text>
+              <Text tone="muted">
+                {format(f.setsCount, { count: entries.length })}
               </Text>
             </View>
-          );
+          ) : null;
         })}
-      {session.day.exercises.map(({ exercise }) => {
-        const entries = session.entries.filter(
-          (entry) => entry.exerciseId === exercise.id,
-        );
-        return entries.length ? (
-          <View key={exercise.id} style={row}>
-            <Text style={fill}>{exerciseName(locale, exercise)}</Text>
-            <Text tone="muted">
-              {format(f.setsCount, { count: entries.length })}
-            </Text>
-          </View>
-        ) : null;
-      })}
-    </Screen>
+      </Screen>
+      <Celebration />
+    </View>
   );
 }
 const reasons: Record<Prescription["ruleId"], string> = copy.session.reasons;

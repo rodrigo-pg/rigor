@@ -1,10 +1,10 @@
 import { format } from "@rigor/i18n";
-import * as Haptics from "expo-haptics";
 import { router } from "expo-router";
 import { Pill, Plus } from "lucide-react-native";
 import { useId } from "react";
-import { Animated, Platform, Pressable, View } from "react-native";
+import { Animated, Pressable, View } from "react-native";
 import Svg, { ClipPath, Defs, Path, Rect } from "react-native-svg";
+import { haptic } from "../../../lib/haptics";
 import { copy, locale } from "../../../lib/i18n";
 import {
   Icon,
@@ -129,9 +129,12 @@ export function DailyTiles() {
           tone="text"
           accessibilityLabel={w.glass}
           onPress={() => {
-            if (Platform.OS !== "web")
-              void Haptics.selectionAsync().catch(() => undefined);
+            const before = water.totalMl;
             water.add.mutate(250, {
+              onSuccess: () =>
+                before < water.target && before + 250 >= water.target
+                  ? haptic.success()
+                  : haptic.tap(),
               // First water log needs the health-data consent on the Dieta tab.
               onError: (cause) => {
                 if (cause instanceof WaterConsentRequired) openDiet();

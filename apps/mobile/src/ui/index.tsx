@@ -1564,3 +1564,107 @@ export function confirmDialog({
     ),
   );
 }
+
+const confettiColors = [
+  "primary",
+  "accent",
+  "success",
+  "warning",
+  "text",
+] as const;
+/**
+ * Short confetti burst over the screen (workout done, record). Decorative:
+ * no touches, hidden from screen readers, skipped with Reduce Motion.
+ */
+export function Celebration({ pieces = 28 }: { pieces?: number }) {
+  const c = useColors();
+  const fall = useRef(new Animated.Value(0)).current;
+  const [height, setHeight] = useState(800);
+  const [width, setWidth] = useState(390);
+  const seeds = useRef(
+    Array.from({ length: pieces }, (_, index) => ({
+      x: Math.random(),
+      drift: (Math.random() - 0.5) * 80,
+      delay: Math.random() * 0.25,
+      spin: (Math.random() > 0.5 ? 1 : -1) * (180 + Math.random() * 360),
+      size: 6 + Math.random() * 6,
+      color: confettiColors[index % confettiColors.length] ?? "primary",
+    })),
+  ).current;
+  useEffect(() => {
+    if (reduceMotion) return;
+    Animated.timing(fall, {
+      toValue: 1,
+      duration: 1800,
+      easing: Easing.out(Easing.quad),
+      useNativeDriver: Platform.OS !== "web",
+    }).start();
+  }, [fall]);
+  if (reduceMotion) return null;
+  return (
+    <View
+      pointerEvents="none"
+      aria-hidden
+      accessibilityElementsHidden
+      importantForAccessibility="no-hide-descendants"
+      onLayout={(event) => {
+        setHeight(event.nativeEvent.layout.height);
+        setWidth(event.nativeEvent.layout.width);
+      }}
+      style={{
+        position: "absolute",
+        top: 0,
+        left: 0,
+        right: 0,
+        bottom: 0,
+        overflow: "hidden",
+      }}
+    >
+      {seeds.map((seed, index) => {
+        const start = seed.delay;
+        const progress = fall.interpolate({
+          inputRange: [0, start, 1],
+          outputRange: [0, 0, 1],
+        });
+        return (
+          <Animated.View
+            key={index}
+            style={{
+              position: "absolute",
+              top: -20,
+              left: seed.x * width,
+              width: seed.size,
+              height: seed.size * 1.6,
+              borderRadius: 2,
+              backgroundColor: c[seed.color],
+              opacity: progress.interpolate({
+                inputRange: [0, 0.75, 1],
+                outputRange: [1, 1, 0],
+              }),
+              transform: [
+                {
+                  translateY: progress.interpolate({
+                    inputRange: [0, 1],
+                    outputRange: [0, height * 0.85],
+                  }),
+                },
+                {
+                  translateX: progress.interpolate({
+                    inputRange: [0, 1],
+                    outputRange: [0, seed.drift],
+                  }),
+                },
+                {
+                  rotate: progress.interpolate({
+                    inputRange: [0, 1],
+                    outputRange: ["0deg", `${seed.spin}deg`],
+                  }),
+                },
+              ],
+            }}
+          />
+        );
+      })}
+    </View>
+  );
+}
