@@ -30,6 +30,7 @@ import {
   Button,
   Card,
   Display,
+  EmptyState,
   Field,
   fill,
   Header,
@@ -477,7 +478,11 @@ export function MealPhoto() {
             </Text>
           )}
           {analyze.isSuccess && !estimates.length && editing !== "add" && (
-            <Text tone="muted">{t.empty}</Text>
+            <EmptyState
+              icon={ScanLine}
+              title={copy.emptyStates.photo}
+              body={t.empty}
+            />
           )}
           {analyze.isSuccess && (
             <>

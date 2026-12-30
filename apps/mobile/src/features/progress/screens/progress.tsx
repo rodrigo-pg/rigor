@@ -5,6 +5,7 @@ import { strengthTrend, trackedExercises } from "@rigor/domain/records";
 import { exerciseName, format } from "@rigor/i18n";
 import { router } from "expo-router";
 import {
+  CalendarCheck,
   Camera,
   ChartNoAxesColumn,
   Plus,
@@ -21,6 +22,7 @@ import {
   Card,
   Chip,
   Display,
+  EmptyState,
   Field,
   fill,
   Header,
@@ -315,7 +317,13 @@ export function Progress() {
             })}
           </View>
         ) : (
-          <Text tone="muted">{t.empty}</Text>
+          <EmptyState
+            icon={CalendarCheck}
+            title={copy.emptyStates.week}
+            body={t.empty}
+            action={copy.emptyStates.startWorkout}
+            onAction={() => router.push("/hoje")}
+          />
         )}
         {overview.data && (
           <Text tone="muted" size={12}>

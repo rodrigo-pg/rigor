@@ -7,6 +7,7 @@ import {
 import { format } from "@rigor/i18n";
 import { randomUUID } from "expo-crypto";
 import { router } from "expo-router";
+import { Activity } from "lucide-react-native";
 import { useState } from "react";
 import { View } from "react-native";
 import { copy, locale } from "../../../lib/i18n";
@@ -15,6 +16,7 @@ import {
   Card,
   Chip,
   Display,
+  EmptyState,
   Field,
   fill,
   Header,
@@ -188,7 +190,11 @@ export function ActivityScreen() {
           ))}
         </Card>
       ) : (
-        <Text tone="muted">{a.empty}</Text>
+        <EmptyState
+          icon={Activity}
+          title={copy.emptyStates.activities}
+          body={a.empty}
+        />
       )}
     </Screen>
   );

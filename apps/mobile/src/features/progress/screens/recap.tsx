@@ -2,7 +2,7 @@ import { kg } from "@rigor/domain";
 import { format } from "@rigor/i18n";
 import { router, useLocalSearchParams } from "expo-router";
 import * as Sharing from "expo-sharing";
-import { ChevronLeft, Share2, X } from "lucide-react-native";
+import { CalendarRange, ChevronLeft, Share2, X } from "lucide-react-native";
 import { type ComponentRef, useRef, useState } from "react";
 import { Platform, Pressable, useWindowDimensions, View } from "react-native";
 import { captureRef, releaseCapture } from "react-native-view-shot";
@@ -11,6 +11,7 @@ import { copy, locale } from "../../../lib/i18n";
 import {
   Button,
   Display,
+  EmptyState,
   fill,
   Icon,
   IconButton,
@@ -210,7 +211,11 @@ export function Recap() {
           )}
         </View>
       ) : (
-        <Text tone="muted">{t.empty}</Text>
+        <EmptyState
+          icon={CalendarRange}
+          title={copy.emptyStates.recap}
+          body={t.empty}
+        />
       )}
     </Screen>
   );

@@ -2,6 +2,7 @@ import { exercises, kg, plateSizes } from "@rigor/domain";
 import { exerciseName, format } from "@rigor/i18n";
 import { equipment, presets } from "@rigor/shared-types";
 import { router, useLocalSearchParams } from "expo-router";
+import { House } from "lucide-react-native";
 import { useState } from "react";
 
 import { View } from "react-native";
@@ -11,6 +12,7 @@ import {
   Card,
   Chip,
   Display,
+  EmptyState,
   Field,
   Header,
   Label,
@@ -100,7 +102,7 @@ export function Gyms() {
           </Card>
         ))
       ) : (
-        <Text tone="muted">{t.none}</Text>
+        <EmptyState icon={House} title={copy.emptyStates.gyms} body={t.none} />
       )}
     </Screen>
   );

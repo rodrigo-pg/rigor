@@ -12,7 +12,12 @@ import {
 } from "@rigor/i18n";
 import { cardioTypes, type Exercise } from "@rigor/shared-types";
 import { router, useLocalSearchParams } from "expo-router";
-import { Dumbbell, HeartPulse, StretchHorizontal } from "lucide-react-native";
+import {
+  Dumbbell,
+  HeartPulse,
+  SearchX,
+  StretchHorizontal,
+} from "lucide-react-native";
 import { useMemo, useState } from "react";
 import { Pressable, View } from "react-native";
 import { features } from "../../../lib/features";
@@ -22,6 +27,7 @@ import {
   Card,
   Chip,
   Display,
+  EmptyState,
   Field,
   fill,
   Header,
@@ -255,7 +261,19 @@ export function Library() {
                 />
               ))
             ) : (
-              <Text tone="muted">{t.empty}</Text>
+              <EmptyState
+                icon={SearchX}
+                title={copy.emptyStates.catalog}
+                body={t.empty}
+                action={copy.emptyStates.clearFilters}
+                onAction={() => {
+                  setQuery("");
+                  setMuscle(all);
+                  setDone(false);
+                  setInPlan(false);
+                  setOnly(false);
+                }}
+              />
             )}
           </View>
         </>

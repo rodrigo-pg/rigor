@@ -19,6 +19,7 @@ import {
   Card,
   Chip,
   Display,
+  EmptyState,
   Field,
   fill,
   Header,
@@ -281,7 +282,11 @@ export function SupplementsList() {
           ))}
         </Card>
       ) : (
-        <Text tone="muted">{s.empty}</Text>
+        <EmptyState
+          icon={Pill}
+          title={copy.emptyStates.supplements}
+          body={s.empty}
+        />
       )}
     </Screen>
   );

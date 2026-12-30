@@ -1668,3 +1668,57 @@ export function Celebration({ pieces = 28 }: { pieces?: number }) {
     </View>
   );
 }
+
+/**
+ * Empty state: an icon in a soft red circle, a short title, one line of
+ * help and, when useful, the next action.
+ */
+export function EmptyState({
+  icon,
+  title,
+  body,
+  action,
+  onAction,
+}: {
+  icon: LucideIcon;
+  title: string;
+  body?: string;
+  action?: string;
+  onAction?: () => void;
+}) {
+  const c = useColors();
+  return (
+    <View style={{ alignItems: "center", gap: 8, paddingVertical: 20 }}>
+      <View
+        style={{
+          width: 64,
+          height: 64,
+          borderRadius: 32,
+          backgroundColor: c.dangerSurface,
+          alignItems: "center",
+          justifyContent: "center",
+          marginBottom: 4,
+        }}
+      >
+        <Icon glyph={icon} tone="accent" size={28} />
+      </View>
+      <Text weight="semibold" size={16} style={{ textAlign: "center" }}>
+        {title}
+      </Text>
+      {body ? (
+        <Text
+          size={13}
+          tone="muted"
+          style={{ textAlign: "center", maxWidth: 300 }}
+        >
+          {body}
+        </Text>
+      ) : null}
+      {action && onAction ? (
+        <View style={{ marginTop: 8, alignSelf: "stretch" }}>
+          <Button label={action} variant="outline" onPress={onAction} />
+        </View>
+      ) : null}
+    </View>
+  );
+}
