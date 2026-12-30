@@ -5,6 +5,7 @@ import {
   isTimed,
   kg,
   placeEquipment,
+  planProgress,
   plates,
   sessionSetLimit,
   sessionVolume,
@@ -112,6 +113,21 @@ const prescribeWithRecovery: typeof prescribeDay = (
   );
 
 /**
+ * Where the plan is: index of today's day and the week, counting only the
+ * workouts done since the plan started (a redone onboarding starts at A).
+ */
+function planCycle(program: Program | undefined, history: Session[]) {
+  const total = program?.days.length ?? 0;
+  const done = planProgress(
+    history,
+    program?.startedAt ?? onboarding.getState().planStartedAt,
+  );
+  return {
+    index: total ? done % total : 0,
+    week: total ? Math.floor(done / total) + 1 : 1,
+  };
+}
+/**
  * Today's planned day, prescribed; at another place ("Treinar em outro
  * lugar") it first adapts to that place's equipment.
  */
@@ -121,11 +137,9 @@ function plannedDay(
   profile: OnboardingInput | undefined,
   place: Place | undefined,
 ) {
-  const base = program?.days[history.length % program.days.length];
+  const { index, week } = planCycle(program, history);
+  const base = program?.days[index];
   if (!base) return undefined;
-  const week = program
-    ? Math.floor(history.length / program.days.length) + 1
-    : 1;
   const day = place && profile ? adaptDay(base, place, profile) : base;
   return prescribeWithRecovery(
     day,
@@ -288,7 +302,13 @@ export function Today() {
     if (quota?.remaining === 0) return router.push("/paywall");
     if (raw && profile)
       start.mutate(
-        { day: raw, profile, duration, place },
+        {
+          day: raw,
+          profile,
+          duration,
+          place,
+          dayIndex: planCycle(program, history).index,
+        },
         {
           onSuccess: (session) => router.push(`/treino/${session.id}`),
           onError: (error) => {
@@ -330,10 +350,7 @@ export function Today() {
         })}
         {program &&
           format(d.week, {
-            week: Math.min(
-              program.weeks,
-              Math.floor(history.length / program.days.length) + 1,
-            ),
+            week: Math.min(program.weeks, planCycle(program, history).week),
             weeks: program.weeks,
           })}
       </Label>
@@ -1682,10 +1699,9 @@ export function Rationale() {
   const history = workouts((s) => s.history);
   const program = onboarding((s) => s.program);
   const profile = onboarding((s) => s.profile);
-  const base = program?.days[history.length % program.days.length];
-  const week = program
-    ? Math.floor(history.length / program.days.length) + 1
-    : 1;
+  const cycle = planCycle(program, history);
+  const base = program?.days[cycle.index];
+  const week = cycle.week;
   const current = (
     active && !active.session.completedAt && !active.session.abandonedAt
       ? active.session.day

@@ -3519,6 +3519,44 @@ describe.skipIf(!url)("Postgres: onboarding and sync", () => {
     expect((await call(route, other, undefined, "DELETE")).status).toBe(200);
     expect((await call(route, other)).status).toBe(404);
   });
+  test("the session starts the plan day the app showed; a new plan restarts the cycle", async () => {
+    if (!db) return;
+    await migrate(db, {
+      migrationsFolder: new URL("../drizzle", import.meta.url).pathname,
+    });
+    const call = browser(makeApp({ db, verify, production: true }));
+    const owner = await token(crypto.randomUUID());
+    expect(
+      (
+        await call("/v1/onboarding", owner, {
+          ...profile,
+          modalities: ["strength"],
+        })
+      ).status,
+    ).toBe(200);
+    const plan = (await (await call("/v1/program", owner)).json()) as {
+      program: { startedAt?: string; days: { label: string }[] };
+    };
+    expect(plan.program.startedAt).toBeDefined();
+    const started = await call("/v1/training/sessions", owner, {
+      clientId: Bun.randomUUIDv7(),
+      date: "2026-12-29",
+      dayIndex: 1,
+    });
+    expect(started.status).toBe(200);
+    expect(
+      ((await started.json()) as { day: { label: string } }).day.label,
+    ).toBe(plan.program.days[1]?.label ?? "B");
+    expect(
+      (
+        await call("/v1/training/sessions", owner, {
+          clientId: Bun.randomUUIDv7(),
+          date: "2026-12-29",
+          dayIndex: 99,
+        })
+      ).status,
+    ).toBe(400);
+  });
   test("training elsewhere adapts only that session to the place", async () => {
     if (!db) return;
     await migrate(db, {

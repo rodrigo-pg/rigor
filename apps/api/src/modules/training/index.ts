@@ -3,6 +3,7 @@ import {
   applyCommand,
   estimateDuration,
   fitDay,
+  planProgress,
   sessionVolume,
 } from "@rigor/domain";
 import { blockMinutes } from "@rigor/domain/hybrid";
@@ -54,7 +55,13 @@ export type PlaceKit = {
   plates?: number[];
   stacks?: StackValues;
 };
-async function prescription(db: Db | Tx, userId: string, place?: PlaceKit) {
+async function prescription(
+  db: Db | Tx,
+  userId: string,
+  place?: PlaceKit,
+  /** Day the app showed (index in the plan); used when valid. */
+  dayIndex?: number,
+) {
   const plan = await getProgram(db, userId);
   if (!plan)
     throw new AppError(
@@ -69,16 +76,24 @@ async function prescription(db: Db | Tx, userId: string, place?: PlaceKit) {
     .orderBy(desc(sessions.position))
     .limit(100);
   const position = (recent[0]?.position ?? -1) + 1;
-  const planned = plan.program.days[position % plan.program.days.length];
+  const total = plan.program.days.length;
+  // The cycle counts workouts since this plan started (a redone onboarding
+  // starts at day A); the app sends the day it showed so both always agree.
+  const done = planProgress(
+    recent.map((row) => row.data),
+    plan.program.startedAt,
+  );
+  const index =
+    dayIndex !== undefined && Number.isInteger(dayIndex) && dayIndex < total
+      ? dayIndex
+      : done % total;
+  const planned = plan.program.days[index];
   // Another place: the day's exercises adapt to its equipment.
   const day =
     planned && place ? adaptDay(planned, place, plan.profile) : planned;
   if (!day)
     throw new AppError(422, "TRAINING_NO_DAY", "Não há treino planejado.");
-  const week = Math.min(
-    plan.program.weeks,
-    Math.floor(position / plan.program.days.length) + 1,
-  );
+  const week = Math.min(plan.program.weeks, Math.floor(done / total) + 1);
   const inventory = place ? (place.plates ?? []) : plan.profile.plates;
   const history = recent.map((row) => row.data);
   const draft = adjustForRecovery(
@@ -181,6 +196,7 @@ export async function startSession(
   gate?: (
     tx: Tx,
   ) => Promise<{ countsForQuota: boolean; gymId?: string; place?: PlaceKit }>,
+  dayIndex?: number,
 ) {
   return db.transaction(async (tx) => {
     await lockUser(tx, userId);
@@ -216,7 +232,12 @@ export async function startSession(
     }
     const access = await gate?.(tx);
     const place = access?.place;
-    const { day, position, inventory } = await prescription(tx, userId, place);
+    const { day, position, inventory } = await prescription(
+      tx,
+      userId,
+      place,
+      dayIndex,
+    );
     // Lifting, cardio and mobility fit the chosen time together.
     const fitted = duration ? fitDay(day, duration, inventory) : day;
     const { exercises } = fitted;

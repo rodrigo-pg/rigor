@@ -132,7 +132,7 @@ Por que essa divisão:
 | Método | Rota | Descrição |
 | --- | --- | --- |
 | GET | `/v1/training/today` | Dia planejado + prescrição de cargas + prontidão + duração atual |
-| POST | `/v1/training/sessions` | Inicia sessão (`clientId`, `date`, `durationMin?`, `place?` = `{ kind: "gym", gymId }` ou `{ kind: "hotel" | "dumbbells" | "bodyweight" }` para adaptar só essa sessão ao lugar; 404 se a academia não é da pessoa). Exige `requireWorkoutQuota`. Retorna sessão completa para uso offline |
+| POST | `/v1/training/sessions` | Inicia sessão (`clientId`, `date`, `durationMin?`, `dayIndex?` = dia do plano mostrado no app, `place?` = `{ kind: "gym", gymId }` ou `{ kind: "hotel" | "dumbbells" | "bodyweight" }` para adaptar só essa sessão ao lugar; 404 se a academia não é da pessoa). Exige `requireWorkoutQuota`. Retorna sessão completa para uso offline |
 | GET | `/v1/training/sessions/:id` | Sessão completa |
 | POST | `/v1/training/sessions/:id/commands` | Lote de comandos offline ordenados (ver abaixo). Idempotente por `clientId` de cada comando |
 | GET | `/v1/training/sessions/:id/exercises/:sessionExerciseId/rationale` | "Por que esse peso?" (dados determinísticos + texto) |

@@ -1970,6 +1970,7 @@ export function makeApp({
                   ...(place ? { place } : {}),
                 };
               },
+              body.dayIndex,
             );
           },
           { body: startBody },

@@ -1,7 +1,13 @@
 import { expect, test } from "bun:test";
 import type { OnboardingInput } from "@rigor/shared-types";
 import { needsLightDay } from "./hybrid";
-import { adaptDay, canUse, makeProgram, placeEquipment } from "./index";
+import {
+  adaptDay,
+  canUse,
+  makeProgram,
+  placeEquipment,
+  planProgress,
+} from "./index";
 
 const input = {
   goal: "hypertrophy",
@@ -84,4 +90,19 @@ test("7 days need a light day; lifting days are capped", () => {
   expect(
     beginner.every((day) => day.exercises.length || day.blocks?.length),
   ).toBe(true);
+});
+
+test("plan progress counts only workouts done since the plan started", () => {
+  const done = (startedAt: string) => ({
+    startedAt,
+    completedAt: startedAt,
+  });
+  const history = [
+    done("2026-12-20T10:00:00Z"),
+    done("2026-12-27T10:00:00Z"),
+    { startedAt: "2026-12-28T10:00:00Z" },
+  ];
+  expect(planProgress(history)).toBe(2);
+  expect(planProgress(history, "2026-12-25T00:00:00Z")).toBe(1);
+  expect(planProgress(history, "2026-12-29T00:00:00Z")).toBe(0);
 });

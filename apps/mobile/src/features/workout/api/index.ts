@@ -15,12 +15,15 @@ export function useStartWorkout() {
       profile,
       duration,
       place,
+      dayIndex,
     }: {
       day: TrainingDay;
       profile: OnboardingInput;
       duration?: number;
       /** "Treinar em outro lugar": `day` is already adapted to it. */
       place?: Place;
+      /** Plan day shown on Home; the API starts this same day. */
+      dayIndex?: number;
     }) => {
       const existing = workouts.getState().active;
       if (
@@ -35,6 +38,7 @@ export function useStartWorkout() {
             sessionId,
             duration,
             place,
+            dayIndex,
           )
         : {
             id: sessionId,

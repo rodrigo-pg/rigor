@@ -60,7 +60,10 @@ export async function startCreatorPlan(
       "TRAINING_IN_PROGRESS",
       "Finalize o treino antes de trocar de plano.",
     );
-  const program = programFromCreatorPlan(plan, current.profile);
+  const program = {
+    ...programFromCreatorPlan(plan, current.profile),
+    startedAt: new Date().toISOString(),
+  };
   if (!program.days.some((day) => day.exercises.length || day.blocks?.length))
     throw new AppError(
       422,
@@ -116,13 +119,14 @@ export async function saveProgram(
       );
     const current = await getProgram(tx, auth.userId);
     if (current) return current.program;
+    const saved = { ...program, startedAt: new Date().toISOString() };
     await tx.insert(programs).values({
       userId: auth.userId,
       profile: input,
-      program,
+      program: saved,
       healthConsentAt: consent ? new Date() : null,
     });
-    return program;
+    return saved;
   });
 }
 export async function checkInInjury(
@@ -212,7 +216,11 @@ export async function updateRoutine(
     ),
   };
   requireLightDay(profile);
-  const program = makeProgram(profile);
+  // A new routine restarts the cycle at day A.
+  const program = {
+    ...makeProgram(profile),
+    startedAt: new Date().toISOString(),
+  };
   if (!program.days.some((day) => day.exercises.length || day.blocks?.length))
     throw new AppError(
       422,

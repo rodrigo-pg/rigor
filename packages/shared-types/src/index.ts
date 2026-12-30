@@ -191,6 +191,11 @@ export type Program = {
   weeks: number;
   deloadWeek: number;
   days: TrainingDay[];
+  /**
+   * When this plan started (ISO). The day cycle counts only workouts done
+   * since then, so a new plan starts at day A even with older history.
+   */
+  startedAt?: string;
 };
 export type SetEntry = {
   exerciseId: string;

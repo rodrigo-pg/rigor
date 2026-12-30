@@ -236,5 +236,7 @@ export function rebuildProgram(
   input: OnboardingInput,
 ) {
   const plan = creatorPlans.find((item) => item.id === current?.creatorPlanId);
-  return plan ? programFromCreatorPlan(plan, input) : makeProgram(input);
+  const next = plan ? programFromCreatorPlan(plan, input) : makeProgram(input);
+  // A rebuild (gym, injury) keeps the plan's place in the cycle.
+  return current?.startedAt ? { ...next, startedAt: current.startedAt } : next;
 }

@@ -6,11 +6,13 @@ export async function startTraining(
   clientId: string,
   durationMin?: number,
   place?: Place,
+  dayIndex?: number,
 ) {
   const result = await api.v1.training.sessions.post({
     clientId,
     durationMin,
     date: new Date().toISOString().slice(0, 10),
+    ...(dayIndex !== undefined ? { dayIndex } : {}),
     // The API adapts the day to the place (a saved gym or a ready-made kit).
     ...(place
       ? {

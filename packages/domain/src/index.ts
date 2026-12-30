@@ -736,6 +736,20 @@ export function adaptDay(
   });
   return { ...day, exercises: adapted };
 }
+/**
+ * Workouts done in the current plan (since `program.startedAt`): the index
+ * of today's day is this count modulo the number of days. Without a start
+ * date (older plans), every completed workout counts.
+ */
+export function planProgress(
+  history: readonly Pick<Session, "startedAt" | "completedAt">[],
+  startedAt?: string,
+) {
+  return history.filter(
+    (session) =>
+      session.completedAt && (!startedAt || session.startedAt >= startedAt),
+  ).length;
+}
 export function availableSwaps(
   session: Session,
   exerciseId: string,

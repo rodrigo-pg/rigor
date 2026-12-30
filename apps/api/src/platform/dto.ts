@@ -90,6 +90,8 @@ export const startBody = t.Object({
   clientId,
   date: t.String({ format: "date" }),
   durationMin: t.Optional(t.Integer({ minimum: 30, maximum: 90 })),
+  /** Index of the plan day the app showed, so both start the same day. */
+  dayIndex: t.Optional(t.Integer({ minimum: 0, maximum: 13 })),
   /** "Treinar em outro lugar": a saved gym or a ready-made place. */
   place: t.Optional(
     t.Union([
