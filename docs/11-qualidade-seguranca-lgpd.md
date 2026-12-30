@@ -65,6 +65,7 @@ Dados de saúde (sono, frequência cardíaca, lesões, medidas, fotos corporais,
 ## Acessibilidade e i18n
 
 - Contraste mínimo 4,5:1 (tokens já validados), alvos ≥ 44 pt, leitores de tela (VoiceOver/TalkBack) nas telas de treino, Dynamic Type até 130%.
+  - Implementado: `Text` cresce com o tamanho de texto do sistema até 1,6× e `Display` (títulos) até 1,3×, para os cartões não quebrarem; ícones pequenos têm `hitSlop` até 44 pt; animações e confete respeitam "Reduzir movimento"; confete é oculto do leitor de tela; o bloco de água da Hoje expõe "+250 ml" como ação do VoiceOver; carregamentos anunciam "Carregando…".
 - Nenhum texto fixo em componente: tudo via `t('chave')`. pt-BR completo na v1; en e es com a mesma estrutura de chaves (tradução revisada por humano antes de abrir os mercados).
 - Formatação: números com `Intl.NumberFormat` do locale (vírgula em pt-BR/es), datas com fuso do usuário, unidades métricas por padrão (imperial opcional na interface).
 

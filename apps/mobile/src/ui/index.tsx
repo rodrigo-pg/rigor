@@ -131,6 +131,9 @@ export function Text({
   const c = useColors();
   return (
     <NativeText
+      // Dynamic Type: grows with the system text size, up to 1.6×, so
+      // cards and buttons keep their layout.
+      maxFontSizeMultiplier={1.6}
       {...props}
       style={[
         {
@@ -155,6 +158,8 @@ export function Display({
   return (
     <NativeText
       accessibilityRole="header"
+      // Big titles already read well: they scale less (up to 1.3×).
+      maxFontSizeMultiplier={1.3}
       {...props}
       style={[
         {
@@ -1121,9 +1126,24 @@ export function Skeleton({
   );
 }
 /** Card-shaped shimmer: a title line and two text lines. */
-export function SkeletonCard({ lines = 2 }: { lines?: number }) {
+export function SkeletonCard({
+  lines = 2,
+  label,
+}: {
+  lines?: number;
+  /** Read by VoiceOver when the card stands alone ("Carregando…"). */
+  label?: string;
+}) {
   return (
-    <Card>
+    <Card
+      {...(label
+        ? {
+            accessible: true,
+            accessibilityLabel: label,
+            accessibilityLiveRegion: "polite" as const,
+          }
+        : {})}
+    >
       <Skeleton width="45%" height={16} />
       {Array.from({ length: lines }, (_, index) => (
         <Skeleton key={index} width={index % 2 ? "70%" : "90%"} height={12} />

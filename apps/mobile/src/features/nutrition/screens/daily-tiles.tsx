@@ -64,16 +64,25 @@ function Tile({
   children,
   onPress,
   label,
+  action,
 }: {
   children: React.ReactNode;
   onPress: () => void;
   label: string;
+  /** Inner button as a VoiceOver action (the tile is one element). */
+  action?: { label: string; run: () => void };
 }) {
   const c = useColors();
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={label}
+      accessibilityActions={
+        action ? [{ name: "add", label: action.label }] : undefined
+      }
+      onAccessibilityAction={(event) => {
+        if (event.nativeEvent.actionName === "add") action?.run();
+      }}
       onPress={onPress}
       style={({ pressed }) => ({
         flex: 1,
@@ -102,6 +111,19 @@ export function DailyTiles() {
   const c = useColors();
   const done = supplements.items.filter((item) => item.taken).length;
   const openDiet = () => router.push("/alimentacao");
+  const addGlass = () => {
+    const before = water.totalMl;
+    water.add.mutate(250, {
+      onSuccess: () =>
+        before < water.target && before + 250 >= water.target
+          ? haptic.success()
+          : haptic.tap(),
+      // First water log needs the health-data consent on the Dieta tab.
+      onError: (cause) => {
+        if (cause instanceof WaterConsentRequired) openDiet();
+      },
+    });
+  };
   return (
     <View style={{ flexDirection: "row", gap: 10 }}>
       <Tile
@@ -110,6 +132,7 @@ export function DailyTiles() {
           done: liters(water.totalMl / 1000),
           target: liters(water.target / 1000),
         })}
+        action={{ label: w.glass, run: addGlass }}
       >
         <Label>{w.title}</Label>
         <View style={{ flexDirection: "row", alignItems: "flex-end", gap: 12 }}>
@@ -128,19 +151,7 @@ export function DailyTiles() {
           icon={Plus}
           tone="text"
           accessibilityLabel={w.glass}
-          onPress={() => {
-            const before = water.totalMl;
-            water.add.mutate(250, {
-              onSuccess: () =>
-                before < water.target && before + 250 >= water.target
-                  ? haptic.success()
-                  : haptic.tap(),
-              // First water log needs the health-data consent on the Dieta tab.
-              onError: (cause) => {
-                if (cause instanceof WaterConsentRequired) openDiet();
-              },
-            });
-          }}
+          onPress={addGlass}
         />
       </Tile>
       <Tile

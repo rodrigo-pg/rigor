@@ -479,7 +479,8 @@ export function NutritionSummary() {
   const used = sumMeals(data.meals);
   const open = () => router.push("/alimentacao");
   // Shimmer while the day loads instead of the "set up" card flashing.
-  if (backendEnabled && data.query.isPending) return <SkeletonCard lines={3} />;
+  if (backendEnabled && data.query.isPending)
+    return <SkeletonCard lines={3} label={t.loading} />;
   if (!target)
     return (
       <Card>
