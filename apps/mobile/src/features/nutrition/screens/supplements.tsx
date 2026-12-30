@@ -10,8 +10,8 @@ import { randomUUID } from "expo-crypto";
 import * as Haptics from "expo-haptics";
 import { router, useLocalSearchParams } from "expo-router";
 import { Check, Pill, Settings2, Trash2 } from "lucide-react-native";
-import { useState } from "react";
-import { Platform, Pressable, View } from "react-native";
+import { useEffect, useRef, useState } from "react";
+import { Animated, Platform, Pressable, View } from "react-native";
 import { copy, locale } from "../../../lib/i18n";
 import {
   AddButton,
@@ -58,10 +58,46 @@ const details = (
 const back = () =>
   router.canGoBack() ? router.back() : router.replace("/alimentacao");
 
+/** Round check that pops (spring) when it gets checked. */
+function CheckDot({ checked }: { checked: boolean }) {
+  const c = useColors();
+  const scale = useRef(new Animated.Value(1)).current;
+  const first = useRef(true);
+  useEffect(() => {
+    if (first.current) {
+      first.current = false;
+      return;
+    }
+    if (!checked) return;
+    scale.setValue(0.6);
+    Animated.spring(scale, {
+      toValue: 1,
+      friction: 4,
+      tension: 160,
+      useNativeDriver: Platform.OS !== "web",
+    }).start();
+  }, [checked, scale]);
+  return (
+    <Animated.View
+      style={{
+        width: 26,
+        height: 26,
+        borderRadius: 13,
+        borderWidth: checked ? 0 : 2,
+        borderColor: c.border,
+        backgroundColor: checked ? c.success : "transparent",
+        alignItems: "center",
+        justifyContent: "center",
+        transform: [{ scale }],
+      }}
+    >
+      {checked && <Icon glyph={Check} tone="onPrimary" size={16} />}
+    </Animated.View>
+  );
+}
 /** Today's supplement checklist for the Dieta tab. */
 export function SupplementsCard() {
   const { items, toggle } = useSupplements();
-  const c = useColors();
   return (
     <Card>
       <View style={row}>
@@ -99,20 +135,7 @@ export function SupplementsCard() {
               opacity: pressed ? 0.7 : 1,
             })}
           >
-            <View
-              style={{
-                width: 26,
-                height: 26,
-                borderRadius: 13,
-                borderWidth: item.taken ? 0 : 2,
-                borderColor: c.border,
-                backgroundColor: item.taken ? c.success : "transparent",
-                alignItems: "center",
-                justifyContent: "center",
-              }}
-            >
-              {item.taken && <Icon glyph={Check} tone="onPrimary" size={16} />}
-            </View>
+            <CheckDot checked={item.taken} />
             <View style={fill}>
               <Text
                 weight="semibold"

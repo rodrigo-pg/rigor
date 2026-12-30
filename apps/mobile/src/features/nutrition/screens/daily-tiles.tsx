@@ -3,10 +3,17 @@ import * as Haptics from "expo-haptics";
 import { router } from "expo-router";
 import { Pill, Plus } from "lucide-react-native";
 import { useId } from "react";
-import { Platform, Pressable, View } from "react-native";
+import { Animated, Platform, Pressable, View } from "react-native";
 import Svg, { ClipPath, Defs, Path, Rect } from "react-native-svg";
 import { copy, locale } from "../../../lib/i18n";
-import { Icon, Label, PillButton, Text, useColors } from "../../../ui";
+import {
+  Icon,
+  Label,
+  PillButton,
+  Text,
+  useAnimatedProgress,
+  useColors,
+} from "../../../ui";
 import { useSupplements } from "../supplements";
 import { useWater, WaterConsentRequired } from "../water";
 
@@ -14,6 +21,7 @@ const w = copy.water;
 const s = copy.supplements;
 const liters = new Intl.NumberFormat(locale, { maximumFractionDigits: 1 })
   .format;
+const AnimatedRect = Animated.createAnimatedComponent(Rect);
 const BOTTLE =
   "M14 2h12v7l4 5c3 3 5 6 5 10v33a5 5 0 0 1-5 5H10a5 5 0 0 1-5-5V24c0-4 2-7 5-10l4-5z";
 
@@ -28,7 +36,11 @@ export function Bottle({
   const c = useColors();
   const id = useId().replace(/:/g, "");
   const level = Math.max(0, Math.min(1, progress));
-  const top = 64 - 56 * level;
+  // Water rises from the bottom (y 64) to the shoulder (y 8).
+  const top = useAnimatedProgress(level).interpolate({
+    inputRange: [0, 1],
+    outputRange: [64, 8],
+  });
   return (
     <Svg width={(height * 40) / 64} height={height} viewBox="0 0 40 64">
       <Defs>
@@ -36,7 +48,7 @@ export function Bottle({
           <Path d={BOTTLE} />
         </ClipPath>
       </Defs>
-      <Rect
+      <AnimatedRect
         x={0}
         y={top}
         width={40}

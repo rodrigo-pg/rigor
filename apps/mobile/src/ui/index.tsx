@@ -22,6 +22,7 @@ import {
   useState,
 } from "react";
 import {
+  AccessibilityInfo,
   Alert,
   Animated,
   Easing,
@@ -44,6 +45,35 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import Svg, { Circle, Line, Polyline, Rect } from "react-native-svg";
 
 const schemes = { dark: palette("dark"), light: palette("light") };
+let reduceMotion = false;
+void AccessibilityInfo.isReduceMotionEnabled?.()
+  .then((value) => {
+    reduceMotion = value;
+  })
+  .catch(() => undefined);
+/**
+ * 0–1 value that eases to `progress` whenever it changes (rings, bars,
+ * bottle). Instant when the system asks for reduced motion.
+ */
+export function useAnimatedProgress(progress: number) {
+  const target = Math.max(
+    0,
+    Math.min(1, Number.isFinite(progress) ? progress : 0),
+  );
+  const value = useRef(new Animated.Value(0)).current;
+  useEffect(() => {
+    const animation = Animated.timing(value, {
+      toValue: target,
+      duration: reduceMotion ? 0 : 700,
+      easing: Easing.out(Easing.cubic),
+      useNativeDriver: false,
+    });
+    animation.start();
+    return () => animation.stop();
+  }, [target, value]);
+  return value;
+}
+const AnimatedCircle = Animated.createAnimatedComponent(Circle);
 export const ThemeContext = createContext<Theme>("dark");
 export const useColors = () => schemes[useContext(ThemeContext)];
 export const row = {
@@ -628,6 +658,7 @@ export function Ring({
   const c = useColors();
   const r = size / 2 - 6;
   const length = 2 * Math.PI * r;
+  const animated = useAnimatedProgress(progress);
   return (
     <View
       style={{
@@ -651,7 +682,7 @@ export function Ring({
           stroke={c.border}
           fill="none"
         />
-        <Circle
+        <AnimatedCircle
           cx={size / 2}
           cy={size / 2}
           r={r}
@@ -660,7 +691,10 @@ export function Ring({
           fill="none"
           strokeLinecap="round"
           strokeDasharray={[length, length]}
-          strokeDashoffset={length * (1 - Math.max(0, Math.min(1, progress)))}
+          strokeDashoffset={animated.interpolate({
+            inputRange: [0, 1],
+            outputRange: [length, 0],
+          })}
           rotation={-90}
           origin={`${size / 2}, ${size / 2}`}
         />
@@ -1324,6 +1358,7 @@ export function ProgressBar({
   height?: number;
 }) {
   const c = useColors();
+  const animated = useAnimatedProgress(progress);
   return (
     <View
       style={{
@@ -1333,10 +1368,13 @@ export function ProgressBar({
         overflow: "hidden",
       }}
     >
-      <View
+      <Animated.View
         style={{
           height: "100%",
-          width: `${Math.round(Math.max(0, Math.min(1, progress)) * 100)}%`,
+          width: animated.interpolate({
+            inputRange: [0, 1],
+            outputRange: ["0%", "100%"],
+          }),
           borderRadius: height / 2,
           backgroundColor: c[tone],
         }}

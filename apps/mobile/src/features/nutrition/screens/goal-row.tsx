@@ -1,6 +1,6 @@
 import type { Color } from "@rigor/design-tokens";
-import { View } from "react-native";
-import { Text, useColors } from "../../../ui";
+import { Animated, View } from "react-native";
+import { Text, useAnimatedProgress, useColors } from "../../../ui";
 
 /**
  * One goal line of the "Alimentação de hoje" card: label, "done unit / target"
@@ -24,6 +24,7 @@ export function GoalRow({
   compact?: boolean;
 }) {
   const c = useColors();
+  const animated = useAnimatedProgress(progress);
   const size = compact ? 12 : 13;
   return (
     <View
@@ -57,10 +58,13 @@ export function GoalRow({
           overflow: "hidden",
         }}
       >
-        <View
+        <Animated.View
           style={{
             height: "100%",
-            width: `${Math.max(0, Math.min(100, progress * 100))}%`,
+            width: animated.interpolate({
+              inputRange: [0, 1],
+              outputRange: ["0%", "100%"],
+            }),
             borderRadius: 3,
             backgroundColor: c[tone],
           }}
