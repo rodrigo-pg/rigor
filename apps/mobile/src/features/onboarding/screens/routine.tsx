@@ -37,6 +37,7 @@ import { workouts } from "../../workout";
 import { onboarding } from "../store";
 
 const h = copy.hybrid;
+const o = copy.onboarding;
 const icons = {
   strength: Dumbbell,
   calisthenics: PersonStanding,
@@ -169,17 +170,22 @@ export function RoutineSettings() {
     cardio: profile?.cardio,
     focus: profile?.focus ?? [],
   });
+  // Days and session length change here too, without redoing the onboarding.
+  const [days, setDays] = useState<number[]>(profile?.days ?? []);
+  const [durationMin, setDuration] = useState(profile?.durationMin ?? 60);
   const lightDay = needsLightDay(
-    profile?.days.length ?? 0,
+    days.length,
     profile?.experience,
     routine.modalities,
   );
+  const fewDays = days.length < 2;
   const save = useMutation({
     mutationFn: async () => {
       if (!profile) throw new Error();
-      const next: OnboardingInput = { ...profile, ...routine };
+      const changes = { ...routine, days, durationMin };
+      const next: OnboardingInput = { ...profile, ...changes };
       if (!backendEnabled) return { program: makeProgram(next), profile: next };
-      const result = await api.v1.program.routine.put(routine);
+      const result = await api.v1.program.routine.put(changes);
       if (result.error || !result.data || "error" in result.data)
         throw new Error();
       const { profile: saved, ...program } = result.data;
@@ -199,15 +205,25 @@ export function RoutineSettings() {
       header={<Header back={() => router.back()}>{h.settingsTitle}</Header>}
       footer={
         <>
-          {(save.isError || busy || lightDay) && (
+          {(save.isError || busy || lightDay || fewDays) && (
             <Text tone="warning" accessibilityRole="alert">
-              {busy ? h.finishFirst : lightDay ? h.lightDay : h.saveFailed}
+              {busy
+                ? h.finishFirst
+                : fewDays
+                  ? h.fewDays
+                  : lightDay
+                    ? h.lightDay
+                    : h.saveFailed}
             </Text>
           )}
           <Button
             label={save.isPending ? h.saving : h.save}
             disabled={
-              !routine.modalities.length || lightDay || save.isPending || busy
+              !routine.modalities.length ||
+              lightDay ||
+              fewDays ||
+              save.isPending ||
+              busy
             }
             onPress={() => save.mutate()}
           />
@@ -216,6 +232,35 @@ export function RoutineSettings() {
     >
       <Display>{copy.onboarding.titles[4]}</Display>
       <Text tone="muted">{h.settingsHint}</Text>
+      <Label>{o.whichDays}</Label>
+      <View style={chips}>
+        {o.days.map((day, i) => (
+          <Chip
+            key={day}
+            label={`${day.slice(0, 3)}.`}
+            circle
+            selected={days.includes(i + 1)}
+            onPress={() =>
+              setDays(
+                days.includes(i + 1)
+                  ? days.filter((item) => item !== i + 1)
+                  : [...days, i + 1].sort((a, b) => a - b),
+              )
+            }
+          />
+        ))}
+      </View>
+      <Label>{o.duration}</Label>
+      <View style={chips}>
+        {[30, 45, 60, 75, 90].map((n) => (
+          <Chip
+            key={n}
+            label={`${n} min`}
+            selected={durationMin === n}
+            onPress={() => setDuration(n)}
+          />
+        ))}
+      </View>
       <RoutinePicker value={routine} onChange={setRoutine} />
     </Screen>
   );

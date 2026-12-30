@@ -1766,6 +1766,14 @@ export function makeApp({
               priority: t.Optional(literals(modalities)),
               cardio: t.Optional(literals(cardioTypes)),
               focus: t.Optional(focusBody),
+              days: t.Optional(
+                t.Array(t.Integer({ minimum: 1, maximum: 7 }), {
+                  minItems: 2,
+                  maxItems: 7,
+                  uniqueItems: true,
+                }),
+              ),
+              durationMin: t.Optional(t.Integer({ minimum: 30, maximum: 90 })),
             }),
           },
         )

@@ -186,10 +186,13 @@ export async function checkInInjury(
 export async function updateRoutine(
   tx: Tx,
   userId: string,
-  routine: Pick<
-    OnboardingInput,
-    "modalities" | "priority" | "cardio" | "focus"
-  >,
+  routine: Pick<OnboardingInput, "modalities"> &
+    Partial<
+      Pick<
+        OnboardingInput,
+        "priority" | "cardio" | "focus" | "days" | "durationMin"
+      >
+    >,
   hasActive: (tx: Tx) => Promise<boolean>,
 ) {
   const current = await getProgram(tx, userId);
@@ -201,7 +204,13 @@ export async function updateRoutine(
       "TRAINING_IN_PROGRESS",
       "Finalize o treino antes de trocar de plano.",
     );
-  const profile: OnboardingInput = { ...current.profile, ...routine };
+  // Only the fields sent change; the rest of the profile stays.
+  const profile: OnboardingInput = {
+    ...current.profile,
+    ...Object.fromEntries(
+      Object.entries(routine).filter(([, value]) => value !== undefined),
+    ),
+  };
   requireLightDay(profile);
   const program = makeProgram(profile);
   if (!program.days.some((day) => day.exercises.length || day.blocks?.length))

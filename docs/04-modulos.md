@@ -107,7 +107,7 @@ Por que essa divisão:
 | POST | `/v1/onboarding` | Recebe todas as respostas; em uma transação chama os serviços públicos de identity (demografia), gyms (academia, equipamentos, anilhas) e progress (peso), grava perfil e lesões, gera o programa e publica `programming.program_generated` com as cargas informadas (training cria as estimativas a partir do evento). Retorna o programa |
 | GET | `/v1/program` | Programa ativo com semanas, dias e explicação |
 | POST | `/v1/program/regenerate` | Gera novo programa (com perfil atualizado) |
-| PUT | `/v1/program/routine` | `modalities`, `priority?`, `cardio?`, `focus?` (até 2 áreas de "Atenção extra"; `[]` limpa) → remonta a semana; 409 com treino em andamento |
+| PUT | `/v1/program/routine` | `modalities`, `priority?`, `cardio?`, `days?` (2–7), `durationMin?` (30–90), `focus?` (até 2 áreas de "Atenção extra"; `[]` limpa) → remonta a semana; 409 com treino em andamento |
 | POST | `/v1/program/from-creator-plan/:planId` | Inicia plano de criador (Premium) |
 | GET | `/v1/program/days/:date` | Dia planejado (sem cargas) |
 | POST | `/v1/program/exercises/:programDayExerciseId/replace` | Troca permanente |

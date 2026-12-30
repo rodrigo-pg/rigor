@@ -197,6 +197,7 @@ export const ptBR = {
       walk: "Caminhada",
     },
     pickOne: "Escolha pelo menos uma modalidade.",
+    fewDays: "Escolha pelo menos 2 dias na semana.",
     lightDay:
       "Com tantos dias na semana, escolha também cardio ou mobilidade para ter um dia leve.",
     cardioEasy: "Cardio leve · {type}",
@@ -1969,6 +1970,7 @@ export const en: Copy = {
       walk: "Walking",
     },
     pickOne: "Choose at least one.",
+    fewDays: "Pick at least 2 days a week.",
     lightDay:
       "With this many days a week, also pick cardio or mobility so one day stays light.",
     cardioEasy: "Easy cardio · {type}",
@@ -3693,6 +3695,7 @@ export const es: Copy = {
       walk: "Caminar",
     },
     pickOne: "Elige al menos una.",
+    fewDays: "Elige al menos 2 días a la semana.",
     lightDay:
       "Con tantos días a la semana, elige también cardio o movilidad para tener un día ligero.",
     cardioEasy: "Cardio suave · {type}",

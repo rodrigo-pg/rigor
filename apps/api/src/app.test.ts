@@ -3724,6 +3724,35 @@ describe.skipIf(!url)("Postgres: onboarding and sync", () => {
           )
         ).status,
       ).toBe(400);
+    // Days and session length change without redoing the onboarding.
+    const moved = (await (
+      await call(
+        "/v1/program/routine",
+        owner,
+        {
+          modalities: ["strength", "mobility"],
+          days: [2, 4, 6],
+          durationMin: 45,
+        },
+        "PUT",
+      )
+    ).json()) as {
+      profile: { days: number[]; durationMin: number };
+      days: { weekday: number }[];
+    };
+    expect(moved.profile.days).toEqual([2, 4, 6]);
+    expect(moved.profile.durationMin).toBe(45);
+    expect(moved.days.map((day) => day.weekday)).toEqual([2, 4, 6]);
+    expect(
+      (
+        await call(
+          "/v1/program/routine",
+          owner,
+          { modalities: ["strength"], days: [1] },
+          "PUT",
+        )
+      ).status,
+    ).toBe(400);
     const cleared = (await (
       await call(
         "/v1/program/routine",
