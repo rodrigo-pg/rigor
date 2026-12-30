@@ -21,6 +21,7 @@ import { ActiveWorkoutBar } from "../features/workout/screens/controls";
 import { features } from "../lib/features";
 import { copy } from "../lib/i18n";
 import { Icon, Screen, Text, useColors } from "../ui";
+import { Snackbar } from "../ui/snackbar";
 
 const query = new QueryClient({
   defaultOptions: { queries: { retry: 1, staleTime: 30_000 } },
@@ -78,6 +79,7 @@ export function Root() {
           }}
         />
       </Stack>
+      <Snackbar />
     </QueryClientProvider>
   );
 }

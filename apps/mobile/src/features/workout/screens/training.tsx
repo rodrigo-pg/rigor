@@ -68,6 +68,7 @@ import {
   Text,
   useColors,
 } from "../../../ui";
+import { showToast } from "../../../ui/snackbar";
 import { useBillingStatus } from "../../billing";
 import { QuotaWarning } from "../../billing/screens/paywall";
 import { DailyTiles } from "../../nutrition/screens/daily-tiles";
@@ -1004,14 +1005,11 @@ export function Series() {
             />
             <View style={row}>
               <Button
-                variant={draft.confirmDelete ? "danger" : "outline"}
+                variant="outline"
                 style={{ flex: 1, flexBasis: 0, minWidth: 0 }}
-                label={draft.confirmDelete ? e.confirmDelete : e.deleteSet}
+                label={e.deleteSet}
                 onPress={() => {
-                  if (!draft.confirmDelete) {
-                    setEditing({ ...draft, confirmDelete: true });
-                    return;
-                  }
+                  // Deletes right away; the snackbar logs it again on Undo.
                   try {
                     command({
                       type: "delete_set",
@@ -1021,6 +1019,18 @@ export function Series() {
                     setEditing(undefined);
                     setValues({ key: "", load: "", reps: "" });
                     setError("");
+                    haptic.tap();
+                    showToast(format(e.setDeleted, { set: entry.set }), {
+                      label: copy.undo,
+                      run: () => {
+                        try {
+                          command({ type: "log_set", entry });
+                        } catch {
+                          // The workout moved on (finished or another set
+                          // took the slot): nothing to restore.
+                        }
+                      },
+                    });
                   } catch (err) {
                     setError(
                       err instanceof Error ? err.message : e.deleteFailed,

@@ -34,6 +34,7 @@ import {
   Text,
   useColors,
 } from "../../../ui";
+import { showToast } from "../../../ui/snackbar";
 import { decimal, onboarding } from "../../onboarding";
 import {
   SupplementConsentRequired,
@@ -433,7 +434,6 @@ function DetailForm({ item }: { item: SupplementItem }) {
     hour: item.reminderHour,
   });
   const [error, setError] = useState("");
-  const [confirm, setConfirm] = useState(false);
   const save = () => {
     const changes = parse(draft);
     if (!validSupplement(changes)) {
@@ -459,18 +459,36 @@ function DetailForm({ item }: { item: SupplementItem }) {
           <View style={{ ...row, gap: 10 }}>
             <View style={fill}>
               <Button
-                label={confirm ? s.confirmRemove : s.remove}
+                label={s.remove}
                 icon={Trash2}
                 variant="danger"
                 style={{ minHeight: 56 }}
                 disabled={supplements.remove.isPending}
-                onPress={() => {
-                  if (!confirm) return setConfirm(true);
+                onPress={() =>
+                  // Removes right away; Undo in the snackbar adds it back.
                   supplements.remove.mutate(item.id, {
-                    onSuccess: back,
+                    onSuccess: () => {
+                      back();
+                      showToast(format(s.removed, { name: item.name }), {
+                        label: copy.undo,
+                        run: () =>
+                          supplements.add.mutate({
+                            id: randomUUID(),
+                            name: item.name,
+                            dose: item.dose,
+                            unit: item.unit,
+                            ...(item.reminderHour !== undefined
+                              ? { reminderHour: item.reminderHour }
+                              : {}),
+                            ...(item.catalogId
+                              ? { catalogId: item.catalogId }
+                              : {}),
+                          }),
+                      });
+                    },
                     onError: () => setError(s.failed),
-                  });
-                }}
+                  })
+                }
               />
             </View>
             <View style={fill}>
@@ -489,7 +507,6 @@ function DetailForm({ item }: { item: SupplementItem }) {
       <SupplementFields
         draft={draft}
         change={(next) => {
-          setConfirm(false);
           setDraft((current) => ({ ...current, ...next }));
         }}
       />

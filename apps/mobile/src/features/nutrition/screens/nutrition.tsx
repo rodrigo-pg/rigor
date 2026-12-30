@@ -24,10 +24,10 @@ import {
   Target,
   Trash2,
   UtensilsCrossed,
-  X,
 } from "lucide-react-native";
 import { useState } from "react";
 import { Pressable, View } from "react-native";
+import { haptic } from "../../../lib/haptics";
 import { copy } from "../../../lib/i18n";
 import { backendEnabled } from "../../../lib/supabase";
 import {
@@ -55,6 +55,7 @@ import {
   Toggle,
   useColors,
 } from "../../../ui";
+import { showToast } from "../../../ui/snackbar";
 import { onboarding } from "../../onboarding";
 import { useNutrition } from "..";
 import { useMealPlan } from "../plan";
@@ -510,7 +511,6 @@ export function FoodToday() {
   const { nutrition: data, saved } = useMealPlan();
   const profile = onboarding((s) => s.profile);
   const [trainingOverride, setTraining] = useState<boolean>();
-  const [removing, setRemoving] = useState<string>();
   const colors = useColors();
   const training =
     trainingOverride ??
@@ -707,32 +707,31 @@ export function FoodToday() {
                           {t.macros.protein.toLowerCase()}
                         </Text>
                       </View>
-                      {/* Two taps to delete: the trash turns into a confirm pill. */}
-                      {removing === entry.id ? (
-                        <>
-                          <IconAction
-                            label={t.cancel}
-                            icon={X}
-                            onPress={() => setRemoving(undefined)}
-                          />
-                          <PillButton
-                            label={t.removeShort}
-                            icon={Trash2}
-                            onPress={() =>
-                              data.remove.mutate(entry.id, {
-                                onSettled: () => setRemoving(undefined),
-                              })
-                            }
-                          />
-                        </>
-                      ) : (
-                        <IconAction
-                          label={t.remove}
-                          icon={Trash2}
-                          disabled={data.remove.isPending}
-                          onPress={() => setRemoving(entry.id)}
-                        />
-                      )}
+                      {/* Deletes right away; the snackbar offers Undo. */}
+                      <IconAction
+                        label={t.remove}
+                        icon={Trash2}
+                        disabled={data.remove.isPending}
+                        onPress={() =>
+                          data.remove.mutate(entry.id, {
+                            onSuccess: () => {
+                              haptic.tap();
+                              showToast(t.removed, {
+                                label: copy.undo,
+                                run: () =>
+                                  data.add.mutate({
+                                    title: entry.title,
+                                    slot: entry.slot,
+                                    kcal: entry.kcal,
+                                    protein: entry.protein,
+                                    carbs: entry.carbs,
+                                    fat: entry.fat,
+                                  }),
+                              });
+                            },
+                          })
+                        }
+                      />
                     </View>
                   ))}
                 </Card>
