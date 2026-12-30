@@ -84,6 +84,8 @@ export function BlockCard({
   done?: { minutes: number };
 }) {
   const names = block.kind === "mobility" ? block.items : [];
+  const [open, setOpen] = useState(false);
+  const c = useColors();
   return (
     <Card>
       <View style={row}>
@@ -103,15 +105,56 @@ export function BlockCard({
       <Text size={12} tone="muted">
         {blockHint(block)}
       </Text>
+      {/* Positions as a short list (name · hold time); the rest folds. */}
       {names.length > 0 && (
-        <Text size={12} tone="muted" numberOfLines={2}>
-          {names
-            .map((id) => {
-              const entry = item(id);
-              return entry ? exerciseName(locale, entry) : id;
-            })
-            .join(" · ")}
-        </Text>
+        <View style={{ gap: 0 }}>
+          {(open ? names : names.slice(0, 3)).map((id, index) => {
+            const entry = item(id);
+            return (
+              <View
+                key={id}
+                style={{
+                  ...row,
+                  minHeight: 34,
+                  borderTopWidth: index ? 1 : 0,
+                  borderTopColor: c.border,
+                }}
+              >
+                <View
+                  style={{
+                    width: 6,
+                    height: 6,
+                    borderRadius: 3,
+                    backgroundColor: c.ice,
+                  }}
+                />
+                <Text size={13} style={fill} numberOfLines={1}>
+                  {entry ? exerciseName(locale, entry) : id}
+                </Text>
+                <Text size={12} tone="muted">
+                  {holdText(id)}
+                </Text>
+              </View>
+            );
+          })}
+          {names.length > 3 && (
+            <Pressable
+              accessibilityRole="button"
+              hitSlop={8}
+              onPress={() => setOpen(!open)}
+              style={({ pressed }) => ({
+                paddingTop: 8,
+                opacity: pressed ? 0.6 : 1,
+              })}
+            >
+              <Text size={13} weight="semibold" tone="accent">
+                {open
+                  ? h.showLess
+                  : format(h.showMore, { count: names.length - 3 })}
+              </Text>
+            </Pressable>
+          )}
+        </View>
       )}
     </Card>
   );

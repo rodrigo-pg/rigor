@@ -210,6 +210,8 @@ export const ptBR = {
     minutes: "{minutes} min",
     hold: "{seconds} s",
     holdSides: "{seconds} s cada lado",
+    showMore: "Ver mais {count}",
+    showLess: "Ver menos",
     logCardio: "Registrar cardio",
     logMobility: "Concluir mobilidade",
     time: "Tempo",
@@ -358,16 +360,10 @@ export const ptBR = {
     consent:
       "Suplementos são dados de saúde. Autorize o uso para registrar e acompanhar.",
     allow: "Autorizar e salvar",
-    catalogTitle: "O que diz a evidência",
+    catalogTitle: "Suplementos comuns",
     disclaimer:
       "Informação educativa, não é prescrição. Converse com um nutricionista ou médico antes de começar um suplemento.",
     use: "Usar este",
-    evidence: {
-      strong: "Evidência forte",
-      convenience: "Conveniência",
-      lab: "Depende de exame",
-      limited: "Evidência limitada",
-    },
     units: {
       g: "g",
       mg: "mg",
@@ -380,12 +376,9 @@ export const ptBR = {
     catalog: {
       creatine: [
         "Creatina monoidratada",
-        "Melhora força e ganho de massa com treino. Doses estudadas: 3 a 5 g por dia, em qualquer horário.",
+        "Melhora força e ganho de massa com treino.",
       ],
-      caffeine: [
-        "Cafeína",
-        "Melhora o desempenho. Faixa estudada: 3 a 6 mg por kg, 30 a 60 min antes do treino. Evite à noite.",
-      ],
+      caffeine: ["Cafeína", "Melhora o desempenho. Evite à noite."],
       protein: [
         "Proteína em pó (whey ou vegetal)",
         "É alimento: ajuda a bater a meta de proteína. Registre também como refeição.",
@@ -1989,6 +1982,8 @@ export const en: Copy = {
     minutes: "{minutes} min",
     hold: "{seconds} s",
     holdSides: "{seconds} s each side",
+    showMore: "Show {count} more",
+    showLess: "Show less",
     logCardio: "Log cardio",
     logMobility: "Finish mobility",
     time: "Time",
@@ -2136,16 +2131,10 @@ export const en: Copy = {
     consent:
       "Supplements are health data. Allow their use to log and track them.",
     allow: "Allow and save",
-    catalogTitle: "What the evidence says",
+    catalogTitle: "Common supplements",
     disclaimer:
       "Educational information, not a prescription. Talk to a dietitian or physician before starting a supplement.",
     use: "Use this",
-    evidence: {
-      strong: "Strong evidence",
-      convenience: "Convenience",
-      lab: "Depends on lab tests",
-      limited: "Limited evidence",
-    },
     units: {
       g: "g",
       mg: "mg",
@@ -2158,12 +2147,9 @@ export const en: Copy = {
     catalog: {
       creatine: [
         "Creatine monohydrate",
-        "Improves strength and muscle gain with training. Studied doses: 3 to 5 g a day, any time.",
+        "Improves strength and muscle gain with training.",
       ],
-      caffeine: [
-        "Caffeine",
-        "Improves performance. Studied range: 3 to 6 mg per kg, 30 to 60 min before training. Avoid at night.",
-      ],
+      caffeine: ["Caffeine", "Improves performance. Avoid at night."],
       protein: [
         "Protein powder (whey or plant)",
         "It's food: it helps hit your protein target. Log it as a meal too.",
@@ -3720,6 +3706,8 @@ export const es: Copy = {
     minutes: "{minutes} min",
     hold: "{seconds} s",
     holdSides: "{seconds} s cada lado",
+    showMore: "Ver {count} más",
+    showLess: "Ver menos",
     logCardio: "Registrar cardio",
     logMobility: "Terminar movilidad",
     time: "Tiempo",
@@ -3868,16 +3856,10 @@ export const es: Copy = {
     consent:
       "Los suplementos son datos de salud. Autoriza su uso para registrarlos y seguirlos.",
     allow: "Autorizar y guardar",
-    catalogTitle: "Qué dice la evidencia",
+    catalogTitle: "Suplementos comunes",
     disclaimer:
       "Información educativa, no es una prescripción. Habla con un nutricionista o médico antes de empezar un suplemento.",
     use: "Usar este",
-    evidence: {
-      strong: "Evidencia fuerte",
-      convenience: "Conveniencia",
-      lab: "Depende de análisis",
-      limited: "Evidencia limitada",
-    },
     units: {
       g: "g",
       mg: "mg",
@@ -3890,12 +3872,9 @@ export const es: Copy = {
     catalog: {
       creatine: [
         "Creatina monohidrato",
-        "Mejora la fuerza y la ganancia de masa con entreno. Dosis estudiadas: 3 a 5 g al día, a cualquier hora.",
+        "Mejora la fuerza y la ganancia de masa con entreno.",
       ],
-      caffeine: [
-        "Cafeína",
-        "Mejora el rendimiento. Rango estudiado: 3 a 6 mg por kg, 30 a 60 min antes de entrenar. Evítala de noche.",
-      ],
+      caffeine: ["Cafeína", "Mejora el rendimiento. Evítala de noche."],
       protein: [
         "Proteína en polvo (whey o vegetal)",
         "Es alimento: ayuda a llegar a tu meta de proteína. Regístrala también como comida.",

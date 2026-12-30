@@ -365,22 +365,12 @@ export function SupplementNew() {
       {catalog.length > 0 && (
         <>
           <Label>{s.catalogTitle}</Label>
-          {catalog.map(({ id, evidence }) => {
+          {catalog.map(({ id }) => {
             const [title = id, info = ""] = s.catalog[id];
             const selected = catalogId === id;
             return (
               <Card key={id} tone={selected ? "dangerSurface" : "surface"}>
-                <View style={row}>
-                  <Text weight="semibold" style={fill}>
-                    {title}
-                  </Text>
-                  <Text
-                    size={11}
-                    tone={evidence === "strong" ? "success" : "muted"}
-                  >
-                    {s.evidence[evidence]}
-                  </Text>
-                </View>
+                <Text weight="semibold">{title}</Text>
                 <Text size={13} tone="muted">
                   {info}
                 </Text>
