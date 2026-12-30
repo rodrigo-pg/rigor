@@ -33,6 +33,7 @@ import {
   ProgressBar,
   row,
   Screen,
+  SelectField,
   StackedBars,
   Text,
   useColors,
@@ -463,21 +464,15 @@ export function Strength() {
       <Text tone="muted">{t.strengthUnavailable}</Text>
       {/* The filter only helps with more than one gym. */}
       {gyms.items.length > 1 && (
-        <View style={{ ...row, flexWrap: "wrap" }}>
-          <Chip
-            label={t.allGyms}
-            selected={!gymId}
-            onPress={() => setGymId(undefined)}
-          />
-          {gyms.items.map((gym) => (
-            <Chip
-              key={gym.id}
-              label={gym.name}
-              selected={gym.id === gymId}
-              onPress={() => setGymId(gym.id)}
-            />
-          ))}
-        </View>
+        <SelectField
+          label={t.gymLabel}
+          value={gymId ?? ""}
+          options={[
+            { value: "", label: t.allGyms },
+            ...gyms.items.map((gym) => ({ value: gym.id, label: gym.name })),
+          ]}
+          onChange={(value) => setGymId(value || undefined)}
+        />
       )}
       {query.isError ? (
         <Button

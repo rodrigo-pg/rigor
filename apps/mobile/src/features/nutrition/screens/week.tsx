@@ -199,8 +199,8 @@ export function Week() {
               </Text>
             </Card>
           </View>
-          <Card tone="iceSurface" style={{ ...row, alignItems: "flex-start" }}>
-            <Icon glyph={Sparkles} tone="ice" size={20} />
+          <Card callout style={{ ...row, alignItems: "flex-start" }}>
+            <Icon glyph={Sparkles} tone="accent" size={20} />
             <Text style={fill}>
               {review.accepted === "apply"
                 ? format(t.applied, { change: signed(review.change) })
@@ -225,7 +225,7 @@ export function Week() {
         <Loading label={t.loading} block />
       ) : (
         <Card style={{ ...row, alignItems: "flex-start" }}>
-          <Icon glyph={CalendarClock} tone="ice" size={20} />
+          <Icon glyph={CalendarClock} tone="accent" size={20} />
           <Text style={fill}>
             {backendEnabled && hasProfile ? t.empty : t.setup}
           </Text>

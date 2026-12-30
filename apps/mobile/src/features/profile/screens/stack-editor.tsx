@@ -150,7 +150,7 @@ export function StackEditor({
   return (
     <>
       {backendEnabled && gymId && (
-        <Card tone="iceSurface">
+        <Card callout>
           <ListLink
             glyph={Camera}
             title={t.scanTitle}

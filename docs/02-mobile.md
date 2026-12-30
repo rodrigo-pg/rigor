@@ -142,3 +142,9 @@ A academia costuma ter sinal ruim. O treino em andamento **funciona 100% offline
 - Biome para lint/format; `tsc --noEmit` no CI.
 - Teste de componente para cada componente de `ui/`; teste de tela para os caminhos críticos (onboarding, treino, paywall).
 - Maestro: fluxos E2E "onboarding → plano → primeiro treino", "registrar série offline e sincronizar", "comprar assinatura (sandbox)".
+
+## Componentes de acabamento (dez/2026)
+- `Skeleton`/`SkeletonCard` e `Loading`: carregamento com shimmer no lugar do conteúdo (sem tela em branco nem spinner com texto).
+- `SelectField`: uma escolha entre muitas opções abre uma folha inferior com a lista (tipo de refeição, grupo muscular, academia, unidade do suplemento, lugar do treino).
+- `Card callout`: destaque informativo com superfície elevada e borda vermelha à esquerda (substitui os antigos cartões azuis).
+- `DailyTiles` (Hoje): garrafa de água que enche com o progresso e "+ 250 ml"; cápsulas dos suplementos do dia.

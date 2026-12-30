@@ -50,6 +50,7 @@ import {
   Ring,
   row,
   Screen,
+  SkeletonCard,
   Text,
   Toggle,
   useColors,
@@ -60,8 +61,8 @@ import { useMealPlan } from "../plan";
 import { mealSlotLabel, nutritionNumber } from "../presentation";
 import { GoalRow } from "./goal-row";
 import { PacePicker, PaceSummary } from "./pace";
-import { SupplementsCard, SupplementsLine } from "./supplements";
-import { WaterCard, WaterLine } from "./water";
+import { SupplementsCard } from "./supplements";
+import { WaterCard } from "./water";
 
 const setup = copy.foodSetup;
 const t = copy.foodDiary;
@@ -289,7 +290,7 @@ export function Preferences() {
           </Text>
         </Card>
       )}
-      <Card tone="iceSurface">
+      <Card callout>
         <Toggle label={setup.consent} value={consent} onChange={setConsent} />
         <Text tone="muted" size={12}>
           {setup.privacy}
@@ -359,12 +360,6 @@ function MacroBars({
           compact={compact}
         />
       ))}
-      {compact && (
-        <>
-          <WaterLine />
-          <SupplementsLine />
-        </>
-      )}
     </View>
   );
 }
@@ -481,6 +476,8 @@ export function NutritionSummary() {
       : null;
   const used = sumMeals(data.meals);
   const open = () => router.push("/alimentacao");
+  // Shimmer while the day loads instead of the "set up" card flashing.
+  if (backendEnabled && data.query.isPending) return <SkeletonCard lines={3} />;
   if (!target)
     return (
       <Card>
@@ -490,8 +487,6 @@ export function NutritionSummary() {
           subtitle={t.setupHome}
           onPress={open}
         />
-        <WaterLine />
-        <SupplementsLine />
       </Card>
     );
   return (

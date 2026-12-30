@@ -377,8 +377,8 @@ export function Wizard({ step }: { step: Step }) {
           <Text size={12} tone="muted">
             {t.minutes}
           </Text>
-          <Card tone="iceSurface" style={row}>
-            <Display size={38} tone="ice">
+          <Card callout style={row}>
+            <Display size={38} tone="accent">
               {Math.floor(draft.durationMin / 3) - 2}–
               {Math.floor(draft.durationMin / 3)}
             </Display>
@@ -432,9 +432,9 @@ export function Wizard({ step }: { step: Step }) {
             />
           ))}
           {targets ? (
-            <Card tone="iceSurface">
+            <Card callout>
               <Label>{copy.foodDiary.training}</Label>
-              <Display size={36} tone="ice">
+              <Display size={36} tone="accent">
                 {nutritionNumber(targets.training.kcal)} kcal
               </Display>
               <Text size={13} tone="muted">
@@ -524,7 +524,7 @@ export function Wizard({ step }: { step: Step }) {
               />
             ))}
           </View>
-          <Card tone="iceSurface">
+          <Card callout>
             <Toggle
               label={food.consent}
               value={diet.consent}

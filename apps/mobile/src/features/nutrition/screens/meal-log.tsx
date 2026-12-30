@@ -11,8 +11,6 @@ import {
   fill,
   Header,
   IconAction,
-  Label,
-  PillButton,
   row,
   Screen,
   Text,
@@ -56,7 +54,6 @@ export function MealLog() {
   const [slot, setSlot] = useState(
     params.slot ?? slotForHour(new Date().getHours()),
   );
-  const [picking, setPicking] = useState(!params.slot);
   const [foods, setFoods] = useState<FoodPortion[]>([]);
   const [form, setForm] = useState<Form>({
     title: params.title ?? "",
@@ -126,29 +123,7 @@ export function MealLog() {
         </>
       }
     >
-      {picking ? (
-        <>
-          <Label>{t.mealType}</Label>
-          <SlotPicker
-            value={slot}
-            onChange={(value) => {
-              setSlot(value);
-              if (params.slot) setPicking(false);
-            }}
-          />
-        </>
-      ) : (
-        <View style={row}>
-          <View style={fill}>
-            <Label>{t.mealType}</Label>
-          </View>
-          <PillButton
-            label={`${mealSlotLabel(slot)} · ${t.change}`}
-            tone="text"
-            onPress={() => setPicking(true)}
-          />
-        </View>
-      )}
+      <SlotPicker value={slot} onChange={setSlot} />
       <FoodSearch onAdd={(food) => setFoods([...foods, food])} />
       {foods.length > 0 && (
         <Card style={{ gap: 0, paddingVertical: 4 }}>

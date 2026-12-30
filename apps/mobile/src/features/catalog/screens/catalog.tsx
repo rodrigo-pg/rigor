@@ -31,6 +31,7 @@ import {
   Note,
   row,
   Screen,
+  SelectField,
   Text,
   useColors,
 } from "../../../ui";
@@ -234,16 +235,15 @@ export function Library() {
               />
             )}
           </View>
-          <View style={{ ...row, flexWrap: "wrap", gap: 6 }}>
-            {[all, ...muscleGroups].map((name) => (
-              <Chip
-                key={name}
-                label={name === all ? t.all : muscleName(locale, name)}
-                selected={muscle === name}
-                onPress={() => setMuscle(name)}
-              />
-            ))}
-          </View>
+          <SelectField
+            label={t.muscleLabel}
+            value={muscle}
+            options={[all, ...muscleGroups].map((name) => ({
+              value: name,
+              label: name === all ? t.all : muscleName(locale, name),
+            }))}
+            onChange={setMuscle}
+          />
           <View>
             {result.length ? (
               result.map((ex, index) => (
@@ -330,7 +330,7 @@ export function MobilityScreen() {
               <Text style={{ flex: 1 }}>{exerciseStep(locale, step)}</Text>
             </View>
           ))}
-          <Card tone="iceSurface">
+          <Card callout>
             <Text size={13}>{t.whenMobility}</Text>
           </Card>
         </>

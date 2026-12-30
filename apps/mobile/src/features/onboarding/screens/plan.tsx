@@ -347,9 +347,9 @@ export function ReadyPlan() {
         {t.adjustGym}
       </Text>
       {targets && diet && (
-        <Card tone="iceSurface">
-          <Label tone="ice">{t.dietTitle}</Label>
-          <Display size={30} tone="ice">
+        <Card callout>
+          <Label tone="accent">{t.dietTitle}</Label>
+          <Display size={30} tone="accent">
             {nutritionNumber(targets.training.kcal)} kcal
           </Display>
           <Text size={13}>
@@ -512,7 +512,7 @@ export function Principle() {
             <Label>{t.found}</Label>
             <Text>{contentText(locale, item[2])}</Text>
           </Card>
-          <Card tone="iceSurface">
+          <Card callout>
             <Label>{t.howUsed}</Label>
             <Text>{contentText(locale, item[5])}</Text>
           </Card>
@@ -839,7 +839,7 @@ export function Account({ login = false }: { login?: boolean }) {
             )}
         </>
       ) : (
-        <Card tone="iceSurface">
+        <Card callout>
           <Text>{a.unavailable}</Text>
         </Card>
       )}

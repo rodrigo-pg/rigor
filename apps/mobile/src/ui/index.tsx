@@ -2,6 +2,7 @@ import { type Color, fonts, palette, type Theme } from "@rigor/design-tokens";
 import {
   ArrowLeft,
   Check,
+  ChevronDown,
   ChevronRight,
   Info,
   type LucideIcon,
@@ -16,12 +17,16 @@ import {
   type ReactElement,
   type ReactNode,
   useContext,
+  useEffect,
+  useRef,
   useState,
 } from "react";
 import {
-  ActivityIndicator,
   Alert,
+  Animated,
+  Easing,
   KeyboardAvoidingView,
+  Modal,
   Text as NativeText,
   Platform,
   Pressable,
@@ -359,11 +364,14 @@ export function Header({
 export function Card({
   children,
   tone = "surface",
+  callout = false,
   style,
   ...rest
 }: Omit<ViewProps, "style"> & {
   children: ReactNode;
   tone?: Color;
+  /** Highlighted info (tips, projections): raised surface + red edge. */
+  callout?: boolean;
   style?: StyleProp<ViewStyle>;
 }) {
   const c = useColors();
@@ -372,10 +380,13 @@ export function Card({
       {...rest}
       style={[
         {
-          backgroundColor: c[tone],
+          backgroundColor: callout ? c.raised : c[tone],
           borderRadius: 14,
-          borderWidth: tone === "surface" ? 1 : 0,
+          borderWidth: tone === "surface" && !callout ? 1 : 0,
           borderColor: c.border,
+          ...(callout
+            ? { borderLeftWidth: 3, borderLeftColor: c.primary }
+            : {}),
           padding: 14,
           gap: 8,
         },
@@ -984,6 +995,81 @@ export function ActionTile({
  * Loading state: spinner + short text. `block` centers it in the screen for
  * full-page loads; the inline form sits inside cards and lists.
  */
+/**
+ * Shimmer placeholder: a soft light band sweeps over the shape while data
+ * loads, so the layout stays in place instead of going blank.
+ */
+export function Skeleton({
+  width = "100%",
+  height = 14,
+  radius = 8,
+}: {
+  width?: number | `${number}%`;
+  height?: number;
+  radius?: number;
+}) {
+  const c = useColors();
+  const sweep = useRef(new Animated.Value(0)).current;
+  const [size, setSize] = useState(0);
+  useEffect(() => {
+    const loop = Animated.loop(
+      Animated.timing(sweep, {
+        toValue: 1,
+        duration: 1300,
+        easing: Easing.inOut(Easing.quad),
+        useNativeDriver: Platform.OS !== "web",
+      }),
+    );
+    loop.start();
+    return () => loop.stop();
+  }, [sweep]);
+  const band = Math.max(60, size * 0.45);
+  const translateX = sweep.interpolate({
+    inputRange: [0, 1],
+    outputRange: [-band, size + band],
+  });
+  return (
+    <View
+      onLayout={(event) => setSize(event.nativeEvent.layout.width)}
+      style={{
+        width,
+        height,
+        borderRadius: radius,
+        backgroundColor: c.raised,
+        overflow: "hidden",
+      }}
+    >
+      {/* Three stacked bands fake a soft gradient edge. */}
+      {[1, 0.6, 0.3].map((ratio) => (
+        <Animated.View
+          key={ratio}
+          style={{
+            position: "absolute",
+            top: 0,
+            bottom: 0,
+            left: (band * (1 - ratio)) / 2,
+            width: band * ratio,
+            backgroundColor: c.border,
+            opacity: 0.35,
+            transform: [{ translateX }],
+          }}
+        />
+      ))}
+    </View>
+  );
+}
+/** Card-shaped shimmer: a title line and two text lines. */
+export function SkeletonCard({ lines = 2 }: { lines?: number }) {
+  return (
+    <Card>
+      <Skeleton width="45%" height={16} />
+      {Array.from({ length: lines }, (_, index) => (
+        <Skeleton key={index} width={index % 2 ? "70%" : "90%"} height={12} />
+      ))}
+    </Card>
+  );
+}
+/** Data loading: shimmer placeholders (three cards, or two lines inline). */
 export function Loading({
   label,
   block = false,
@@ -991,21 +1077,164 @@ export function Loading({
   label: string;
   block?: boolean;
 }) {
-  const c = useColors();
   return (
     <View
+      accessible
       accessibilityLiveRegion="polite"
       accessibilityLabel={label}
-      style={
-        block
-          ? { alignItems: "center", gap: 14, paddingVertical: 72 }
-          : { ...row, gap: 10, paddingVertical: 6 }
-      }
+      style={{ gap: block ? 12 : 8, paddingVertical: block ? 4 : 2 }}
     >
-      <ActivityIndicator color={c.primary} size={block ? "large" : "small"} />
-      <Text tone="muted" size={block ? 15 : 13}>
+      {block ? (
+        [3, 2, 2].map((lines, index) => (
+          <SkeletonCard key={index} lines={lines} />
+        ))
+      ) : (
+        <>
+          <Skeleton width="80%" />
+          <Skeleton width="55%" />
+        </>
+      )}
+    </View>
+  );
+}
+export type SelectOption<T extends string> = {
+  value: T;
+  label: string;
+  description?: string;
+};
+/**
+ * One choice among many: a field with the current value that opens a
+ * bottom sheet with the options (instead of a wall of chips).
+ */
+export function SelectField<T extends string>({
+  label,
+  value,
+  options,
+  onChange,
+  placeholder,
+}: {
+  label: string;
+  value: T | undefined;
+  options: readonly SelectOption<T>[];
+  onChange: (value: T) => void;
+  placeholder?: string;
+}) {
+  const c = useColors();
+  const [open, setOpen] = useState(false);
+  const current = options.find((item) => item.value === value);
+  return (
+    <View style={{ gap: 5 }}>
+      <Text size={13} tone="muted">
         {label}
       </Text>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={`${label}: ${current?.label ?? placeholder ?? ""}`}
+        onPress={() => setOpen(true)}
+        style={({ pressed }) => ({
+          ...row,
+          minHeight: 52,
+          paddingHorizontal: 14,
+          borderRadius: 12,
+          borderWidth: 1,
+          borderColor: c.border,
+          backgroundColor: c.surface,
+          opacity: pressed ? 0.75 : 1,
+        })}
+      >
+        <View style={fill}>
+          <Text weight="semibold" tone={current ? "text" : "muted"}>
+            {current?.label ?? placeholder ?? ""}
+          </Text>
+          {current?.description && (
+            <Text size={12} tone="muted" numberOfLines={1}>
+              {current.description}
+            </Text>
+          )}
+        </View>
+        <Icon glyph={ChevronDown} tone="muted" size={18} />
+      </Pressable>
+      <Modal
+        visible={open}
+        transparent
+        animationType="slide"
+        onRequestClose={() => setOpen(false)}
+      >
+        <Pressable
+          accessibilityLabel={label}
+          onPress={() => setOpen(false)}
+          style={{ flex: 1, backgroundColor: "rgba(0,0,0,0.55)" }}
+        />
+        <SafeAreaView
+          edges={["bottom"]}
+          style={{
+            backgroundColor: c.surface,
+            borderTopLeftRadius: 20,
+            borderTopRightRadius: 20,
+            maxHeight: "70%",
+            width: "100%",
+            maxWidth: 540,
+            alignSelf: "center",
+          }}
+        >
+          <View
+            style={{
+              alignSelf: "center",
+              width: 40,
+              height: 4,
+              borderRadius: 2,
+              backgroundColor: c.border,
+              marginTop: 8,
+            }}
+          />
+          <Text
+            weight="semibold"
+            style={{ paddingHorizontal: 20, paddingVertical: 14 }}
+          >
+            {label}
+          </Text>
+          <ScrollView contentContainerStyle={{ paddingBottom: 12 }}>
+            {options.map((item) => {
+              const selected = item.value === value;
+              return (
+                <Pressable
+                  key={item.value}
+                  accessibilityRole="radio"
+                  aria-checked={selected}
+                  onPress={() => {
+                    onChange(item.value);
+                    setOpen(false);
+                  }}
+                  style={({ pressed }) => ({
+                    ...row,
+                    minHeight: 52,
+                    paddingHorizontal: 20,
+                    paddingVertical: 10,
+                    borderTopWidth: 1,
+                    borderTopColor: c.border,
+                    backgroundColor: pressed ? c.raised : "transparent",
+                  })}
+                >
+                  <View style={fill}>
+                    <Text
+                      weight={selected ? "semibold" : "regular"}
+                      tone={selected ? "accent" : "text"}
+                    >
+                      {item.label}
+                    </Text>
+                    {item.description && (
+                      <Text size={12} tone="muted">
+                        {item.description}
+                      </Text>
+                    )}
+                  </View>
+                  {selected && <Icon glyph={Check} tone="accent" size={18} />}
+                </Pressable>
+              );
+            })}
+          </ScrollView>
+        </SafeAreaView>
+      </Modal>
     </View>
   );
 }

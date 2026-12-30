@@ -80,7 +80,7 @@ export function PaceSummary({
   const difference = goal.rest.kcal - keep.rest.kcal;
   const capped = Math.abs(goal.weeklyKg) < pace - 0.05;
   return (
-    <Card tone="iceSurface">
+    <Card callout>
       <Text size={13}>
         {format(setup.paceKcal, {
           kcal: `${difference > 0 ? "+" : "−"}${nutritionNumber(Math.abs(difference))}`,

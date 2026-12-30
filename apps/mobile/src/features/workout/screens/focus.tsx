@@ -41,7 +41,7 @@ export function FocusMode() {
       <Display>{c.headline}</Display>
       <Text tone="muted">{c.intro}</Text>
       {!focusAvailable && (
-        <Card tone="iceSurface">
+        <Card callout>
           <Text>{c.unavailable}</Text>
         </Card>
       )}

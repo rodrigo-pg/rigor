@@ -64,7 +64,7 @@ export function Gyms() {
       <Display>{t.whereYouTrain}</Display>
       <Text tone="muted">{t.adaptHint}</Text>
       {near && (
-        <Card tone="iceSurface">
+        <Card callout>
           <Text weight="semibold">{format(t.nearby, { name: near.name })}</Text>
           <Text tone="muted">{t.nearbyHint}</Text>
           <Button

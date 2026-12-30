@@ -62,12 +62,14 @@ import {
   Ring,
   row,
   Screen,
+  SelectField,
   Symbol,
   Text,
   useColors,
 } from "../../../ui";
 import { useBillingStatus } from "../../billing";
 import { QuotaWarning } from "../../billing/screens/paywall";
+import { DailyTiles } from "../../nutrition/screens/daily-tiles";
 import { NutritionSummary } from "../../nutrition/screens/nutrition";
 import { decimal, onboarding } from "../../onboarding";
 import { useGyms } from "../../profile/gyms";
@@ -218,8 +220,8 @@ function PlaceLine({ place }: { place: Place | undefined }) {
   const [year, month, day] = place.until.split("-").map(Number);
   const until = new Date(year ?? 0, (month ?? 1) - 1, day ?? 1);
   return (
-    <Card tone="iceSurface" style={{ ...row, paddingVertical: 10 }}>
-      <Icon glyph={MapPin} tone="ice" size={18} />
+    <Card callout style={{ ...row, paddingVertical: 10 }}>
+      <Icon glyph={MapPin} tone="accent" size={18} />
       <Text size={13} style={fill}>
         {place.travel
           ? format(d.travelUntil, {
@@ -259,6 +261,12 @@ export function Today() {
   const day =
     raw && adjusted(raw, duration, place ? place.plates : profile?.plates);
   const resume = active && inProgress(active) ? active : undefined;
+  const title = day
+    ? format(d.workout, {
+        label: day.label,
+        focus: contentText(locale, day.focus),
+      })
+    : d.yourWorkout;
   const planStartedAt = onboarding((s) => s.planStartedAt);
   const scheduled =
     profile?.days ?? program?.days.map((item) => item.weekday) ?? [];
@@ -326,13 +334,14 @@ export function Today() {
             weeks: program.weeks,
           })}
       </Label>
-      <Display>
-        {day
-          ? format(d.workout, {
-              label: day.label,
-              focus: contentText(locale, day.focus),
-            })
-          : d.yourWorkout}
+      {/* One line: the size follows the title length and shrinks to fit. */}
+      <Display
+        size={title.length > 20 ? 30 : title.length > 15 ? 34 : 40}
+        numberOfLines={1}
+        adjustsFontSizeToFit
+        minimumFontScale={0.7}
+      >
+        {title}
       </Display>
       {program && !resume && <PlaceLine place={place} />}
       {program && (
@@ -480,6 +489,7 @@ export function Today() {
             />
           ))}
       {day && <NutritionSummary />}
+      {day && <DailyTiles />}
       {!resume && <StreakLink />}
       {syncError && <Text tone="warning">{syncError}</Text>}
       {start.error && start.error.message !== "BILLING_FREE_QUOTA_EXCEEDED" && (
@@ -531,8 +541,6 @@ export function Adjust() {
   const day = plannedDay(program, history, profile, place);
   const preview =
     day && adjusted(day, minutes, place ? place.plates : profile?.plates);
-  const same = (item: Choice) =>
-    choice?.kind === item.kind && choice.gymId === item.gymId;
   const options: (Choice & { title: string; description: string })[] = [
     ...gyms.map((gym) => ({
       kind: "gym" as const,
@@ -577,24 +585,30 @@ export function Adjust() {
         ))}
       </View>
       {/* "Treinar em outro lugar": only the coming sessions adapt. */}
-      <Label>{d.placeTitle}</Label>
-      <Option
-        title={d.placeUsual}
-        description={profile?.gymName ?? d.noGym}
-        icon={Dumbbell}
-        selected={!choice}
-        onPress={() => setChoice(undefined)}
+      <SelectField
+        label={d.placeTitle}
+        value={choice ? (choice.gymId ?? choice.kind) : "usual"}
+        options={[
+          {
+            value: "usual",
+            label: d.placeUsual,
+            description: profile?.gymName ?? d.noGym,
+          },
+          ...options.map((item) => ({
+            value: item.gymId ?? item.kind,
+            label: item.title,
+            description: item.description,
+          })),
+        ]}
+        onChange={(value) => {
+          const found = options.find(
+            (item) => (item.gymId ?? item.kind) === value,
+          );
+          if (!found) return setChoice(undefined);
+          const { title: _title, description: _description, ...item } = found;
+          setChoice(item);
+        }}
       />
-      {options.map(({ title, description, ...item }) => (
-        <Option
-          key={item.gymId ?? item.kind}
-          title={title}
-          description={description}
-          icon={MapPin}
-          selected={same(item)}
-          onPress={() => setChoice(item)}
-        />
-      ))}
       {choice && (
         <>
           <Label>{d.placeHowLong}</Label>
@@ -1293,8 +1307,8 @@ export function EffortScreen() {
         />
       ))}
       {preview && (
-        <Card tone="iceSurface">
-          <Label tone="ice">{f.projection}</Label>
+        <Card callout>
+          <Label tone="accent">{f.projection}</Label>
           <Text>
             {isTimed(preview.exercise.id)
               ? format(f.secondsShort, { count: preview.reps })
@@ -1472,8 +1486,8 @@ export function Summary() {
           </Card>
         ))}
       </View>
-      <Card tone="iceSurface">
-        <Label tone="ice">{f.summary}</Label>
+      <Card callout>
+        <Label tone="accent">{f.summary}</Label>
         <Text>
           {!session.entries.length
             ? format(copy.hybrid.blocksBody, {
@@ -1488,7 +1502,7 @@ export function Summary() {
         </Text>
         {!features.workoutSummary ? null : ai.query.data?.status === "ready" ? (
           <>
-            <Label tone="ice">{f.aiSummary}</Label>
+            <Label tone="accent">{f.aiSummary}</Label>
             <Text weight="semibold">{ai.query.data.headline}</Text>
             <Text>{ai.query.data.body}</Text>
           </>

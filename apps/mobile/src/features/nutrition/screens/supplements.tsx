@@ -29,6 +29,7 @@ import {
   Note,
   row,
   Screen,
+  SelectField,
   Text,
   useColors,
 } from "../../../ui";
@@ -185,17 +186,15 @@ function SupplementFields({
         maxLength={7}
         onChangeText={(dose) => change({ dose })}
       />
-      <Label>{s.unit}</Label>
-      <View style={{ ...row, flexWrap: "wrap", gap: 6 }}>
-        {supplementUnits.map((item) => (
-          <Chip
-            key={item}
-            label={s.units[item]}
-            selected={draft.unit === item}
-            onPress={() => change({ unit: item })}
-          />
-        ))}
-      </View>
+      <SelectField
+        label={s.unit}
+        value={draft.unit}
+        options={supplementUnits.map((item) => ({
+          value: item,
+          label: s.units[item],
+        }))}
+        onChange={(unit) => change({ unit })}
+      />
       <Label>{s.reminder}</Label>
       <View style={{ ...row, flexWrap: "wrap", gap: 6 }}>
         <Chip

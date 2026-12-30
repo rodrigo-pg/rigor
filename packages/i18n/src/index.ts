@@ -282,6 +282,7 @@ export const ptBR = {
     invalid: "Use de 50 a 2.000 ml.",
     failed: "Não deu para registrar. Tente de novo.",
     line: "Água · {done} de {target} L",
+    ofTarget: "de {target} L",
   },
   activities: {
     title: "Registrar atividade",
@@ -398,6 +399,7 @@ export const ptBR = {
       ],
     },
     line: "Suplementos · {done} de {total}",
+    takenToday: "tomados hoje",
   },
   foodSetup: {
     goalModes: {
@@ -1345,6 +1347,7 @@ export const ptBR = {
     strengthUnavailable:
       "Pontuação de força indisponível. Veja suas maiores cargas registradas.",
     allGyms: "Todas as academias",
+    gymLabel: "Academia",
     retryRecords: "Tentar carregar os recordes novamente",
     loadingRecords: "Carregando recordes…",
     noLoads: "Nenhuma carga registrada.",
@@ -1546,6 +1549,7 @@ export const ptBR = {
     searchExample: "Ex.: agachamento",
     all: "Todos",
     myGym: "Só da minha academia",
+    muscleLabel: "Grupo muscular",
     loadKinds: {
       body: "Peso do corpo",
       bar: "Barra",
@@ -2038,6 +2042,7 @@ export const en: Copy = {
     invalid: "Use 50 to 2,000 ml.",
     failed: "Couldn't log it. Try again.",
     line: "Water · {done} of {target} L",
+    ofTarget: "of {target} L",
   },
   activities: {
     title: "Log activity",
@@ -2151,6 +2156,7 @@ export const en: Copy = {
       multivitamin: ["Multivitamin", "Little effect if your diet is varied."],
     },
     line: "Supplements · {done} of {total}",
+    takenToday: "taken today",
   },
   foodSetup: {
     goalModes: {
@@ -3076,6 +3082,7 @@ export const en: Copy = {
     strengthUnavailable:
       "Strength score unavailable. Here are your heaviest logged loads.",
     allGyms: "All gyms",
+    gymLabel: "Gym",
     retryRecords: "Try loading records again",
     loadingRecords: "Loading records…",
     noLoads: "No loads logged.",
@@ -3267,6 +3274,7 @@ export const en: Copy = {
     searchExample: "E.g. squat",
     all: "All",
     myGym: "Only my gym",
+    muscleLabel: "Muscle group",
     loadKinds: {
       body: "Bodyweight",
       bar: "Barbell",
@@ -3748,6 +3756,7 @@ export const es: Copy = {
     invalid: "Usa de 50 a 2.000 ml.",
     failed: "No se pudo registrar. Inténtalo de nuevo.",
     line: "Agua · {done} de {target} L",
+    ofTarget: "de {target} L",
   },
   activities: {
     title: "Registrar actividad",
@@ -3861,6 +3870,7 @@ export const es: Copy = {
       multivitamin: ["Multivitamínico", "Poco efecto si tu dieta es variada."],
     },
     line: "Suplementos · {done} de {total}",
+    takenToday: "tomados hoy",
   },
   foodSetup: {
     goalModes: {
@@ -4811,6 +4821,7 @@ export const es: Copy = {
     strengthUnavailable:
       "Puntuación de fuerza no disponible. Mira tus mayores cargas registradas.",
     allGyms: "Todos los gimnasios",
+    gymLabel: "Gimnasio",
     retryRecords: "Intentar cargar los récords de nuevo",
     loadingRecords: "Cargando récords…",
     noLoads: "Ninguna carga registrada.",
@@ -5009,6 +5020,7 @@ export const es: Copy = {
     searchExample: "Ej.: sentadilla",
     all: "Todos",
     myGym: "Solo de mi gimnasio",
+    muscleLabel: "Grupo muscular",
     loadKinds: {
       body: "Peso corporal",
       bar: "Barra",

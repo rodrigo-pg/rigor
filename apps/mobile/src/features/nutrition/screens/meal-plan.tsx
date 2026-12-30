@@ -213,7 +213,7 @@ export function Menu() {
               onPress={() => shift(i)}
             />
           ))}
-          <Card tone="iceSurface">
+          <Card callout>
             <Text>{t.swap}</Text>
             {!result.closeToTarget && <Text tone="warning">{t.offTarget}</Text>}
             <Note>{t.disclaimer}</Note>
