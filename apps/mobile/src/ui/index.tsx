@@ -1,4 +1,5 @@
 import { type Color, fonts, palette, type Theme } from "@rigor/design-tokens";
+import { QueryClientContext } from "@tanstack/react-query";
 import {
   ArrowLeft,
   Check,
@@ -31,6 +32,7 @@ import {
   Text as NativeText,
   Platform,
   Pressable,
+  RefreshControl,
   ScrollView,
   type StyleProp,
   Switch,
@@ -314,6 +316,7 @@ export function Screen({
   tab = false,
   bodyStyle,
   plainFooter = false,
+  refresh = false,
 }: {
   children: ReactNode;
   header?: ReactNode;
@@ -322,8 +325,22 @@ export function Screen({
   bodyStyle?: StyleProp<ViewStyle>;
   /** Footer without the divider line (e.g. welcome screen actions). */
   plainFooter?: boolean;
+  /** Pull to refresh: refetches every query the screen is showing. */
+  refresh?: boolean;
 }) {
   const c = useColors();
+  // Context, not useQueryClient: the root error screen renders outside the
+  // provider and must not throw.
+  const cache = useContext(QueryClientContext);
+  const [refreshing, setRefreshing] = useState(false);
+  const pull = async () => {
+    setRefreshing(true);
+    try {
+      await cache?.refetchQueries({ type: "active" });
+    } finally {
+      setRefreshing(false);
+    }
+  };
   return (
     <SafeAreaView
       edges={
@@ -338,6 +355,16 @@ export function Screen({
         {header}
         <ScrollView
           keyboardShouldPersistTaps="handled"
+          refreshControl={
+            refresh ? (
+              <RefreshControl
+                refreshing={refreshing}
+                onRefresh={() => void pull()}
+                tintColor={c.primary}
+                colors={[c.primary]}
+              />
+            ) : undefined
+          }
           contentContainerStyle={[
             { flexGrow: 1, padding: 20, gap: 16 },
             bodyStyle,

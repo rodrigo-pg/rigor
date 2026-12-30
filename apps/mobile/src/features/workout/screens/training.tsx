@@ -302,6 +302,7 @@ export function Today() {
   return (
     <Screen
       tab
+      refresh
       footer={
         day && !resume ? (
           <Button

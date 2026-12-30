@@ -60,7 +60,7 @@ export function Profile() {
   const registered = Boolean(account && account !== t.accountGuest);
   const billing = useBillingStatus(registered);
   return (
-    <Screen tab>
+    <Screen tab refresh>
       <View style={row}>
         <Avatar name={t.title} />
         <View style={fill}>

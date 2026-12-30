@@ -537,7 +537,7 @@ export function FoodToday() {
     router.push({ pathname: "/nutricao/registrar", params });
   return (
     <View style={fill}>
-      <Screen tab>
+      <Screen tab refresh>
         <View style={row}>
           <Display style={fill}>{copy.today.nutrition}</Display>
           <PillButton

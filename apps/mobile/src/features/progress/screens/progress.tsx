@@ -246,7 +246,7 @@ export function Progress() {
         )
       : undefined;
   return (
-    <Screen tab>
+    <Screen tab refresh>
       <View style={row}>
         <Display style={fill}>{t.title}</Display>
         {recapDate && (
