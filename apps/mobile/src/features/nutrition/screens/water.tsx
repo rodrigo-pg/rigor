@@ -53,10 +53,8 @@ export function WaterCard() {
         else haptic.tap();
       },
       onError: (cause) => {
-        if (!(cause instanceof WaterConsentRequired)) {
-          setError(w.failed);
-          setPending(undefined);
-        }
+        // Server errors already rolled back and showed a toast.
+        if (!(cause instanceof WaterConsentRequired)) setPending(undefined);
       },
     });
   };

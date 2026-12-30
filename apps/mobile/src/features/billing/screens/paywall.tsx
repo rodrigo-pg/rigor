@@ -150,7 +150,7 @@ export function Paywall() {
           <Text tone="muted">{b.storeOnly}</Text>
         </Card>
       ) : offers.isFetching ? (
-        <Loading label={b.loadingPrices} />
+        <Loading label={b.loadingPrices} shape="options" count={2} />
       ) : offers.isError ? (
         <>
           <Button
@@ -302,7 +302,7 @@ export function ActiveSubscription() {
               />
             </>
           ) : status.isFetching ? (
-            <Loading label={b.checking} block />
+            <Loading label={b.checking} />
           ) : (
             <>
               <Text tone="muted">{b.noneConfirmed}</Text>

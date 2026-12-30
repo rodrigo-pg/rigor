@@ -84,7 +84,7 @@ export function Gyms() {
         </Card>
       )}
       {query.isFetching && !items.length ? (
-        <Loading label={t.loading} />
+        <Loading label={t.loading} shape="cards" count={2} />
       ) : query.isError ? (
         <ErrorState
           message={copy.loadError}
@@ -154,7 +154,7 @@ export function Gym() {
     >
       {!creating && !item ? (
         query.isFetching ? (
-          <Loading label={t.loading} />
+          <Loading label={t.loading} shape="list" count={3} />
         ) : (
           <Text tone="muted">{t.notFound}</Text>
         )
@@ -222,7 +222,7 @@ export function Gym() {
                 onPress={() => void records.query.refetch()}
               />
             ) : records.query.isLoading ? (
-              <Loading label={t.loadingRecords} />
+              <Loading label={t.loadingRecords} shape="list" count={3} />
             ) : records.items.some((record) => record.metric === "heaviest") ? (
               <Card>
                 {records.items

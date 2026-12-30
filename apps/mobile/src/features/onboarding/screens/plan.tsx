@@ -435,7 +435,7 @@ export function Subscribe() {
           <Text tone="muted">{b.storeOnly}</Text>
         </Card>
       ) : offers.isFetching ? (
-        <Loading label={b.loadingPrices} />
+        <Loading label={b.loadingPrices} shape="options" count={2} />
       ) : offers.isError ? (
         <>
           <Button

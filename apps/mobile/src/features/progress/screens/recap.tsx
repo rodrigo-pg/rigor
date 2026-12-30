@@ -169,7 +169,7 @@ export function Recap() {
       {!valid ? (
         <Text>{t.invalid}</Text>
       ) : loading ? (
-        <Loading label={t.loading} block />
+        <Loading label={t.loading} shape="recap" />
       ) : query.isError ? (
         <ErrorState
           message={t.failed}

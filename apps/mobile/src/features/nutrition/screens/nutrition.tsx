@@ -51,7 +51,6 @@ import {
   Ring,
   row,
   Screen,
-  SkeletonCard,
   Text,
   Toggle,
   useColors,
@@ -480,7 +479,7 @@ export function NutritionSummary() {
   const open = () => router.push("/alimentacao");
   // Shimmer while the day loads instead of the "set up" card flashing.
   if (backendEnabled && data.query.isPending)
-    return <SkeletonCard lines={3} label={t.loading} />;
+    return <Loading label={t.loading} shape="summary" />;
   if (!target)
     return (
       <Card>
@@ -550,7 +549,7 @@ export function FoodToday() {
           />
         </View>
         {data.query.isFetching && !data.profile ? (
-          <Loading label={t.loading} block />
+          <Loading label={t.loading} shape="diet" />
         ) : data.query.isError ? (
           <ErrorState
             message={t.loadFailed}
@@ -709,37 +708,29 @@ export function FoodToday() {
                       <IconAction
                         label={t.remove}
                         icon={Trash2}
-                        disabled={data.remove.isPending}
-                        onPress={() =>
-                          data.remove.mutate(entry.id, {
-                            onSuccess: () => {
-                              haptic.tap();
-                              showToast(t.removed, {
-                                label: copy.undo,
-                                run: () =>
-                                  data.add.mutate({
-                                    title: entry.title,
-                                    slot: entry.slot,
-                                    kcal: entry.kcal,
-                                    protein: entry.protein,
-                                    carbs: entry.carbs,
-                                    fat: entry.fat,
-                                  }),
-                              });
-                            },
-                          })
-                        }
+                        onPress={() => {
+                          // Instant: the meal leaves the list now; Undo adds it back.
+                          haptic.tap();
+                          data.remove.mutate(entry.id);
+                          showToast(t.removed, {
+                            label: copy.undo,
+                            run: () =>
+                              data.add.mutate({
+                                title: entry.title,
+                                slot: entry.slot,
+                                kcal: entry.kcal,
+                                protein: entry.protein,
+                                carbs: entry.carbs,
+                                fat: entry.fat,
+                              }),
+                          });
+                        }}
                       />
                     </View>
                   ))}
                 </Card>
               );
             })}
-            {data.remove.isError && (
-              <Text tone="warning" accessibilityRole="alert">
-                {t.removeFailed}
-              </Text>
-            )}
           </>
         )}
       </Screen>

@@ -161,11 +161,6 @@ export function SupplementsCard() {
           {s.empty}
         </Text>
       )}
-      {toggle.isError && (
-        <Text size={12} tone="warning" accessibilityRole="alert">
-          {s.failed}
-        </Text>
-      )}
     </Card>
   );
 }

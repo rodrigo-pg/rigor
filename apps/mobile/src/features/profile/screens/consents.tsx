@@ -36,7 +36,7 @@ export function Consents() {
     <Card>
       <Label>{s.consents}</Label>
       {query.isPending ? (
-        <Loading label={s.loading} block />
+        <Loading label={s.loading} shape="cards" count={4} />
       ) : query.isError ? (
         <ErrorState
           message={copy.loadError}

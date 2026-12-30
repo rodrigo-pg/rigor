@@ -222,7 +222,7 @@ export function Week() {
           <Note>{t.advice}</Note>
         </>
       ) : query.isPending && query.fetchStatus !== "idle" ? (
-        <Loading label={t.loading} block />
+        <Loading label={t.loading} shape="review" />
       ) : (
         <Card style={{ ...row, alignItems: "flex-start" }}>
           <Icon glyph={CalendarClock} tone="accent" size={20} />

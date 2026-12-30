@@ -646,6 +646,7 @@ export const ptBR = {
   retry: "Tentar de novo",
   undo: "Desfazer",
   loadError: "Não deu para carregar agora.",
+  saveFailed: "Não deu para salvar. Tente de novo.",
   offline: "Sem conexão · seus registros ficam salvos no aparelho",
   crash: {
     title: "Algo deu errado",
@@ -2414,6 +2415,7 @@ export const en: Copy = {
   retry: "Try again",
   undo: "Undo",
   loadError: "Couldn't load right now.",
+  saveFailed: "Couldn't save. Try again.",
   offline: "Offline · your logs stay on this device",
   crash: {
     title: "Something went wrong",
@@ -4139,6 +4141,7 @@ export const es: Copy = {
   retry: "Intentar de nuevo",
   undo: "Deshacer",
   loadError: "No se pudo cargar ahora.",
+  saveFailed: "No se pudo guardar. Inténtalo de nuevo.",
   offline: "Sin conexión · tus registros quedan en el dispositivo",
   crash: {
     title: "Algo salió mal",

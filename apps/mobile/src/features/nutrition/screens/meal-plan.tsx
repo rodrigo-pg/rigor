@@ -302,7 +302,7 @@ export function Shopping() {
           onRetry={() => void query.refetch()}
         />
       ) : query.isFetching && !query.data ? (
-        <Loading label={t.loading} block />
+        <Loading label={t.loading} shape="options" count={6} />
       ) : items.length ? (
         [...new Set(items.map((item) => item.category))].map((category) => (
           <View key={category} style={{ gap: 8 }}>

@@ -5,8 +5,10 @@ import { randomUUID } from "expo-crypto";
 import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
 import { api } from "../../lib/api";
+import { copy } from "../../lib/i18n";
 import { storage } from "../../lib/storage";
 import { backendEnabled } from "../../lib/supabase";
+import { showToast } from "../../ui/snackbar";
 import { checklist } from "./checklist";
 
 type Local = {
@@ -104,7 +106,25 @@ export function useNutrition(date = todayDate()) {
       const res = await api.v1.nutrition["meal-logs"]({ id }).delete();
       if (res.error) throw new Error("Não deu para remover a refeição.");
     },
-    onSuccess: () => cache.invalidateQueries({ queryKey: key }),
+    // Gone from the list at once; a server error brings it back with a toast.
+    onMutate: async (id) => {
+      if (!backendEnabled) return;
+      const day = [...key, date, zone];
+      await cache.cancelQueries({ queryKey: day });
+      const previous = cache.getQueryData<typeof query.data>(day);
+      if (previous)
+        cache.setQueryData(day, {
+          ...previous,
+          items: previous.items.filter((meal) => meal.id !== id),
+        });
+      return { previous };
+    },
+    onError: (_error, _id, context) => {
+      if (context?.previous)
+        cache.setQueryData([...key, date, zone], context.previous);
+      showToast(copy.foodDiary.removeFailed);
+    },
+    onSettled: () => cache.invalidateQueries({ queryKey: key }),
   });
   const disable = useMutation({
     mutationFn: async () => {

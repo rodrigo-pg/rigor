@@ -282,7 +282,7 @@ export function Progress() {
             onRetry={() => void overview.query.refetch()}
           />
         ) : overview.query.isLoading ? (
-          <Loading label={t.loading} />
+          <Loading label={t.loading} shape="grid" count={6} />
         ) : overview.data?.muscles.length ? (
           <View style={{ ...row, flexWrap: "wrap", rowGap: 14, columnGap: 18 }}>
             {overview.data.muscles.map(({ name, done, goal }) => {
@@ -491,7 +491,7 @@ export function Strength() {
           onRetry={() => void query.refetch()}
         />
       ) : query.isLoading ? (
-        <Loading label={t.loadingRecords} />
+        <Loading label={t.loadingRecords} shape="list" count={4} />
       ) : records.length ? (
         <Card>
           {records.map(({ exerciseId, value }) => (

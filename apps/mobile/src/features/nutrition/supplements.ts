@@ -3,8 +3,10 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
 import { api } from "../../lib/api";
+import { copy } from "../../lib/i18n";
 import { storage } from "../../lib/storage";
 import { backendEnabled } from "../../lib/supabase";
+import { showToast } from "../../ui/snackbar";
 import { todayDate } from ".";
 
 type Local = { items: Supplement[]; taken: Record<string, string[]> };
@@ -105,6 +107,7 @@ export function useSupplements(date = todayDate()) {
     },
     onError: (_error, _input, context) => {
       if (context?.previous) cache.setQueryData(key, context.previous);
+      showToast(copy.supplements.failed);
     },
     onSettled: refresh,
   });

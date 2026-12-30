@@ -1151,31 +1151,228 @@ export function SkeletonCard({
     </Card>
   );
 }
-/** Data loading: shimmer placeholders (three cards, or two lines inline). */
+/** Shapes of the screens that load, so the shimmer matches the real UI. */
+export type LoadingShape =
+  | "lines"
+  | "cards"
+  | "list"
+  | "options"
+  | "grid"
+  | "diet"
+  | "review"
+  | "recap"
+  | "summary";
+const Bone = ({ w = "100%", h = 12 }: { w?: `${number}%`; h?: number }) => (
+  <Skeleton width={w} height={h} />
+);
+/** Row like ListLink: title over subtitle, chevron space on the right. */
+const RowSkeleton = () => (
+  <View style={{ ...row, minHeight: 50 }}>
+    <View style={{ flex: 1, gap: 6 }}>
+      <Bone w="55%" h={14} />
+      <Bone w="35%" />
+    </View>
+    <Skeleton width={12} height={12} radius={6} />
+  </View>
+);
+function ShapeSkeleton({
+  shape,
+  count,
+}: {
+  shape: LoadingShape;
+  count: number;
+}) {
+  const repeat = (render: (index: number) => ReactNode) =>
+    Array.from({ length: count }, (_, index) => (
+      <Fragment key={index}>{render(index)}</Fragment>
+    ));
+  switch (shape) {
+    case "cards":
+      return (
+        <View style={{ gap: 12 }}>
+          {repeat(() => (
+            <Card>
+              <RowSkeleton />
+            </Card>
+          ))}
+        </View>
+      );
+    case "list":
+      return (
+        <Card style={{ gap: 0, paddingVertical: 4 }}>
+          {repeat(() => (
+            <RowSkeleton />
+          ))}
+        </Card>
+      );
+    case "options":
+      // Option boxes (plans, checklist items).
+      return (
+        <View style={{ gap: 10 }}>
+          {repeat(() => (
+            <Skeleton height={64} radius={14} />
+          ))}
+        </View>
+      );
+    case "grid":
+      // Two columns: name and count over a bar (muscles of the week).
+      return (
+        <View style={{ ...row, flexWrap: "wrap", rowGap: 14, columnGap: 18 }}>
+          {repeat(() => (
+            <View style={{ width: "46%", gap: 8 }}>
+              <View style={{ ...row, justifyContent: "space-between" }}>
+                <Bone w="45%" h={14} />
+                <Bone w="20%" h={14} />
+              </View>
+              <Skeleton height={8} radius={4} />
+            </View>
+          ))}
+        </View>
+      );
+    case "diet":
+      // Goal card (ring + macro bars), water card, log card with 3 tiles.
+      return (
+        <View style={{ gap: 16 }}>
+          <Card style={{ ...row, gap: 18 }}>
+            <Skeleton width={110} height={110} radius={55} />
+            <View style={{ flex: 1, gap: 14 }}>
+              {[0, 1, 2].map((index) => (
+                <View key={index} style={{ gap: 6 }}>
+                  <View style={{ ...row, justifyContent: "space-between" }}>
+                    <Bone w="40%" />
+                    <Bone w="25%" />
+                  </View>
+                  <Skeleton height={6} radius={3} />
+                </View>
+              ))}
+            </View>
+          </Card>
+          <Card>
+            <Bone w="30%" h={14} />
+            <Skeleton height={8} radius={4} />
+            <View style={{ ...row, gap: 8 }}>
+              {[0, 1, 2].map((index) => (
+                <View key={index} style={{ flex: 1 }}>
+                  <Skeleton height={48} radius={12} />
+                </View>
+              ))}
+            </View>
+          </Card>
+          <Card>
+            <Bone w="40%" h={14} />
+            <View style={{ ...row, gap: 8 }}>
+              {[0, 1, 2].map((index) => (
+                <View key={index} style={{ flex: 1 }}>
+                  <Skeleton height={76} radius={12} />
+                </View>
+              ))}
+            </View>
+          </Card>
+        </View>
+      );
+    case "summary":
+      // Home "Alimentação de hoje": ring and three compact macro bars.
+      return (
+        <Card style={{ ...row, gap: 14 }}>
+          <Skeleton width={92} height={92} radius={46} />
+          <View style={{ flex: 1, gap: 10 }}>
+            <Bone w="55%" />
+            {[0, 1, 2].map((index) => (
+              <View key={index} style={{ gap: 5 }}>
+                <View style={{ ...row, justifyContent: "space-between" }}>
+                  <Bone w="35%" />
+                  <Bone w="25%" />
+                </View>
+                <Skeleton height={5} radius={3} />
+              </View>
+            ))}
+          </View>
+        </Card>
+      );
+    case "review":
+      // Date label, big title, trend card with bars, two stat cards.
+      return (
+        <View style={{ gap: 16 }}>
+          <Bone w="35%" />
+          <Skeleton width="80%" height={36} radius={6} />
+          <Card>
+            <View style={{ ...row, justifyContent: "space-between" }}>
+              <Bone w="35%" />
+              <Bone w="25%" />
+            </View>
+            <View style={{ ...row, alignItems: "flex-end", gap: 8 }}>
+              {[40, 64, 52, 72, 58, 80].map((height, index) => (
+                <View key={index} style={{ flex: 1 }}>
+                  <Skeleton height={height} radius={6} />
+                </View>
+              ))}
+            </View>
+          </Card>
+          <View style={{ ...row, gap: 10 }}>
+            {[0, 1].map((index) => (
+              <Card key={index} style={{ flex: 1 }}>
+                <Bone w="60%" />
+                <Skeleton width="50%" height={26} radius={6} />
+                <Bone w="70%" />
+              </Card>
+            ))}
+          </View>
+        </View>
+      );
+    case "recap":
+      // Title and three stat tiles.
+      return (
+        <View style={{ gap: 16 }}>
+          <Skeleton width="70%" height={36} radius={6} />
+          <View style={{ ...row, gap: 10 }}>
+            {[0, 1, 2].map((index) => (
+              <Card key={index} style={{ flex: 1 }}>
+                <Bone w="60%" />
+                <Skeleton width="70%" height={26} radius={6} />
+              </Card>
+            ))}
+          </View>
+          <Card>
+            <Bone w="90%" />
+            <Bone w="60%" />
+          </Card>
+        </View>
+      );
+    default:
+      return (
+        <View style={{ gap: 8 }}>
+          <Bone w="80%" />
+          <Bone w="55%" />
+        </View>
+      );
+  }
+}
+/**
+ * Data loading: shimmer in the shape of what will appear (`shape`), so the
+ * placeholder doesn't promise a different layout. `block` = old three cards.
+ */
 export function Loading({
   label,
   block = false,
+  shape,
+  count = 3,
 }: {
   label: string;
   block?: boolean;
+  shape?: LoadingShape;
+  count?: number;
 }) {
   return (
     <View
       accessible
       accessibilityLiveRegion="polite"
       accessibilityLabel={label}
-      style={{ gap: block ? 12 : 8, paddingVertical: block ? 4 : 2 }}
+      style={{ paddingVertical: 2 }}
     >
-      {block ? (
-        [3, 2, 2].map((lines, index) => (
-          <SkeletonCard key={index} lines={lines} />
-        ))
-      ) : (
-        <>
-          <Skeleton width="80%" />
-          <Skeleton width="55%" />
-        </>
-      )}
+      <ShapeSkeleton
+        shape={shape ?? (block ? "cards" : "lines")}
+        count={count}
+      />
     </View>
   );
 }
